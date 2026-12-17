@@ -646,12 +646,15 @@ namespace Saganrpg.Tools
                 StartWalking("mode7", 0, 0);
                 // against the map's top border: the leader can't move up, yet every held tick counts
                 _game.PlaceParty(new Vector2I(1200, 0), Direction.Up);
-                for (int i = 0; i < 99; i++) _player.SimulateTick(Direction.Up);
-                var stuck = _game.Leader!.PixelPos;
+                for (int i = 0; i < 98; i++) _player.SimulateTick(Direction.Up);
+                var at98 = _game.Leader!.PixelPos;
                 _player.SimulateTick(Direction.Up);
-                Check(_game.Leader.PixelPos == stuck || _game.CurrentScreen != null, "setup: the leader should be pressed against the wall");
+                var at99 = _game.Leader.PixelPos;
+                // both ticks stepped (no fight yet, 99 counted) and the leader didn't move: it is pressed against the wall
+                Check(_game.CurrentScreen == null && _game.Encounters.Count == 99, $"setup: screen {_game.CurrentScreen?.GetType().Name}, count {_game.Encounters.Count}");
+                Check(at98 == at99, $"setup: the leader should be pressed against the wall, moved {at98} to {at99}");
+                _player.SimulateTick(Direction.Up);
                 Check(Combat != null, $"screen after 100 wall ticks: {_game.CurrentScreen?.GetType().Name}, count {_game.Encounters.Count}");
-                Check(_game.Leader.PixelPos == stuck, $"the leader moved {stuck} to {_game.Leader.PixelPos}");
             }
             finally { ResetGame(); }
         }
