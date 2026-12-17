@@ -24,6 +24,7 @@ namespace Saganrpg.Combat
             if (_game == null) { GD.PushError("CombatDirector: no Game"); return; }
             _game.EncounterRequested += OnEncounter;
             _game.DebugEncounterRequested += OnDebugEncounter;
+            _game.RandomEncounterRequested += OnRandomEncounter;
         }
 
         public override void _ExitTree()
@@ -31,12 +32,21 @@ namespace Saganrpg.Combat
             if (_game == null || !IsInstanceValid(_game)) return;
             _game.EncounterRequested -= OnEncounter;
             _game.DebugEncounterRequested -= OnDebugEncounter;
+            _game.RandomEncounterRequested -= OnRandomEncounter;
         }
 
         void OnEncounter(NpcSpawn spawn)
         {
             if (spawn.Character == null) { GD.PushWarning($"CombatDirector: {spawn.Name} has no character"); return; }
             Begin(new[] { spawn.Character }, spawn);
+        }
+
+        void OnRandomEncounter()
+        {
+            var party = _game?.CurrentMap?.EncounterParty;
+            if (_game == null || _game.CurrentScreen != null || party == null || party.Count == 0) return;
+            GD.Print($"Random encounter on {_game.CurrentMap!.MapName}");
+            Begin(party.ToList(), null);
         }
 
         void OnDebugEncounter()

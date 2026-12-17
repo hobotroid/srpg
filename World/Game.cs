@@ -40,6 +40,15 @@ namespace Saganrpg.World
         /// <summary>Source of every combat roll; tests replace it with a scripted one.</summary>
         public IRandom CombatRandom { get; set; } = new MasterRandom();
 
+        /// <summary>Source of the random-encounter thresholds; tests replace it, then call <see cref="NewGame"/> or Encounters.Reset().</summary>
+        public IRandom EncounterRandom { get; set; } = new MasterRandom();
+
+        /// <summary>Counts walking ticks toward the next random fight.</summary>
+        public EncounterCounter Encounters { get; private set; } = null!;
+
+        /// <summary>The leader walked long enough on a map with an encounter party: start a random fight (handled by the combat director).</summary>
+        [Signal] public delegate void RandomEncounterRequestedEventHandler();
+
         /// <summary>The debug key (R) was released on the map: start a debug fight (handled by Plan 3's director).</summary>
         [Signal] public delegate void DebugEncounterRequestedEventHandler();
 
@@ -123,7 +132,11 @@ namespace Saganrpg.World
                 if (a.GetParent() == null) a.Free();
         }
 
-        public override void _Ready() => Party = PartyState.Boot();
+        public override void _Ready()
+        {
+            Party = PartyState.Boot();
+            Encounters = new EncounterCounter(EncounterRandom);
+        }
 
         /// <summary>Starts over: closes any screen, boots a fresh party, forgets opened boxes and defeated NPCs,
         /// and arrives on the plane at its start.</summary>
@@ -139,6 +152,7 @@ namespace Saganrpg.World
             Party = PartyState.Boot();
             OpenedBoxes.Clear();
             DefeatedNpcs.Clear();
+            Encounters = new EncounterCounter(EncounterRandom);
             ChangeMap(Main.BootMap);
         }
 

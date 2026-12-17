@@ -114,6 +114,13 @@ namespace Saganrpg.World
             if (map == null || leader == null) return;
 
             bool moved = false;
+            if (held != null && !Game.InputLocked && Game.CurrentScreen == null && map.EncounterParty.Count > 0
+                && Game.Encounters.Tick())
+            {
+                leader.Stop();
+                Game.EmitSignal(Game.SignalName.RandomEncounterRequested);
+                return;
+            }
             if (held is { } dir && !Game.InputLocked)
             {
                 var result = leader.Step(dir);

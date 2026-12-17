@@ -22,6 +22,8 @@ namespace Saganrpg.World
         [Export] public string BackgroundPath { get; set; } = "";
         /// <summary>Names of tile layers whose every non-empty cell blocks (a map-tile-sized rect).</summary>
         [Export] public Godot.Collections.Array<string> CollidableLayers { get; set; } = new();
+        /// <summary>The enemies of a random encounter on this map, in order; empty = no random encounters here.</summary>
+        [Export] public Godot.Collections.Array<Saganrpg.Data.CharacterData> EncounterParty { get; set; } = new();
 
         public Node2D? Actors => GetNodeOrNull<Node2D>(ActorsNodeName);
 

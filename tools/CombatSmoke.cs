@@ -62,6 +62,12 @@ namespace Saganrpg.Tools
             Run(nameof(DebugKeyIgnoredOnScreens), DebugKeyIgnoredOnScreens);
             Run(nameof(PartyWipeGameOver), PartyWipeGameOver);
             Run(nameof(DeadMemberRevivedAfterWin), DeadMemberRevivedAfterWin);
+            Run(nameof(WalkingStartsAFight), WalkingStartsAFight);
+            Run(nameof(WallWalkingCounts), WallWalkingCounts);
+            Run(nameof(NoCountOnQuietMaps), NoCountOnQuietMaps);
+            Run(nameof(NoCountWhileLocked), NoCountWhileLocked);
+            Run(nameof(CounterResetsAfterAFight), CounterResetsAfterAFight);
+            Run(nameof(NewGameResetsTheCounter), NewGameResetsTheCounter);
         }
 
         /// <summary>Runs a case with Pace instant (unless the case changes it), and always puts Pace back to normal.</summary>
@@ -309,6 +315,7 @@ namespace Saganrpg.Tools
         void ResetGame()
         {
             _game.CombatRandom = new MasterRandom();
+            _game.EncounterRandom = new MasterRandom();
             _game.NewGame();
             _player.SimulateTick(null); // let a closed screen's unlock take effect
         }
@@ -601,6 +608,130 @@ namespace Saganrpg.Tools
             Check(party.Hp["carl"] == 12 && party.Mp["carl"] == 3, $"WriteBack {party.Hp["carl"]}/{party.Mp["carl"]}");
             Check(!party.Hp.ContainsKey(ghost.Id) || ghost.Id == "file ghost" && party.Hp.Count == 2, "WriteBack must not add enemies");
             _game.NewGame();
+        }
+
+        /// <summary>A fresh game on <paramref name="map"/> whose encounter thresholds are 100 + each of <paramref name="rolls"/>.</summary>
+        void StartWalking(string map, params int[] rolls)
+        {
+            _game.EncounterRandom = new ScriptedRandom(rolls);
+            _game.NewGame();
+            if (map != Main.BootMap) _game.ChangeMap(map);
+        }
+
+        /// <summary>One held-arrow tick; alternates up and down so a long walk stays near its start (no portals).</summary>
+        void WalkTick(int i) => _player.SimulateTick(i % 2 == 0 ? Direction.Up : Direction.Down);
+
+        void WalkingStartsAFight()
+        {
+            try
+            {
+                StartWalking("mode7", 0, 0);
+                Check(_game.Encounters.Threshold == 100, $"threshold {_game.Encounters.Threshold}");
+                for (int i = 0; i < 99; i++) WalkTick(i);
+                Check(_game.CurrentScreen == null && _game.Encounters.Count == 99, $"after 99 ticks: {_game.CurrentScreen?.GetType().Name}, count {_game.Encounters.Count}");
+                WalkTick(99);
+                var s = Combat;
+                Check(s != null, $"screen after tick 100: {_game.CurrentScreen?.GetType().Name}");
+                if (s == null) return;
+                Check(EnemyNames(s).SequenceEqual(new[] { "File Ghost", "File Ghost", "File Ghost" }), "three File Ghosts");
+                Check(_game.Encounters.Count == 0, $"count after the fire {_game.Encounters.Count}");
+            }
+            finally { ResetGame(); }
+        }
+
+        void WallWalkingCounts()
+        {
+            try
+            {
+                StartWalking("mode7", 0, 0);
+                // against the map's top border: the leader can't move up, yet every held tick counts
+                _game.PlaceParty(new Vector2I(1200, 0), Direction.Up);
+                for (int i = 0; i < 99; i++) _player.SimulateTick(Direction.Up);
+                var stuck = _game.Leader!.PixelPos;
+                _player.SimulateTick(Direction.Up);
+                Check(_game.Leader.PixelPos == stuck || _game.CurrentScreen != null, "setup: the leader should be pressed against the wall");
+                Check(Combat != null, $"screen after 100 wall ticks: {_game.CurrentScreen?.GetType().Name}, count {_game.Encounters.Count}");
+                Check(_game.Leader.PixelPos == stuck, $"the leader moved {stuck} to {_game.Leader.PixelPos}");
+            }
+            finally { ResetGame(); }
+        }
+
+        void NoCountOnQuietMaps()
+        {
+            try
+            {
+                StartWalking(Main.BootMap, 0, 0);
+                Check(_game.CurrentMap!.EncounterParty.Count == 0, "plane2 should have no encounter party");
+                for (int i = 0; i < 300; i++) WalkTick(i);
+                Check(_game.CurrentScreen == null && _game.Encounters.Count == 0, $"after 300 ticks: {_game.CurrentScreen?.GetType().Name}, count {_game.Encounters.Count}");
+            }
+            finally { ResetGame(); }
+        }
+
+        void NoCountWhileLocked()
+        {
+            try
+            {
+                StartWalking("mode7", 0, 0);
+                for (int i = 0; i < 10; i++) WalkTick(i);
+                Check(_game.Encounters.Count == 10, $"count {_game.Encounters.Count}");
+                _game.EmitSignal(Game.SignalName.InteractRequested, _game.CurrentMap!.Actors!.GetNode<NpcSpawn>("Npc_townsman"));
+                Check(Dialog != null, "dialog open");
+                for (int i = 0; i < 200; i++) WalkTick(i);
+                Check(_game.Encounters.Count == 10 && Dialog != null, $"counted behind the dialog: {_game.Encounters.Count}");
+                _game.CloseScreen();
+                _player.SimulateTick(null);
+                for (int i = 0; i < 5; i++) WalkTick(i);
+                Check(_game.Encounters.Count == 15, $"after the dialog closed: count {_game.Encounters.Count}");
+                _game.LockInput();                       // locked with no screen open (a script holding input)
+                for (int i = 0; i < 200; i++) WalkTick(i);
+                Check(_game.Encounters.Count == 15 && _game.CurrentScreen == null, $"counted while locked: {_game.Encounters.Count}");
+            }
+            finally { _game.UnlockInput(); ResetGame(); }
+        }
+
+        void CounterResetsAfterAFight()
+        {
+            try
+            {
+                StartWalking("mode7", 0, 5, 9);
+                _game.CombatRandom = new LowRandom();
+                for (int i = 0; i < 99; i++) WalkTick(i);
+                var before = _game.Leader!.PixelPos;
+                WalkTick(99);
+                var s = Combat;
+                Check(s != null, "first fight didn't start");
+                if (s == null) return;
+                Check(_game.Leader.PixelPos == before, $"the leader moved on the firing tick: {before} to {_game.Leader.PixelPos}");
+                Check(_game.Encounters.Count == 0 && _game.Encounters.Threshold == 105, $"count {_game.Encounters.Count}, threshold {_game.Encounters.Threshold}");
+                // three ghosts, one Millions and Millions each
+                for (int turn = 0; turn < 6 && Combat != null; turn++) { WinTheFight(Combat, true); }
+                Check(Dialog?.Text == "You've done it!", $"after the fight: {_game.CurrentScreen?.GetType().Name}");
+                Dialog?.Press("accept");
+                Dialog?.Press("accept");
+                Check(_game.CurrentScreen == null, $"screen after the win: {_game.CurrentScreen?.GetType().Name}");
+                // the arrow is still held across the unlock tick: nothing counts until input is free again
+                _player.SimulateTick(Direction.Up);
+                Check(_game.Encounters.Count == 0, $"counted on the tick the lock ended: {_game.Encounters.Count}");
+                for (int i = 0; i < 104; i++) WalkTick(i);
+                Check(_game.CurrentScreen == null && _game.Encounters.Count == 104, $"too early: {_game.CurrentScreen?.GetType().Name}, count {_game.Encounters.Count}");
+                WalkTick(104);
+                Check(Combat != null, $"second fight at the new threshold: {_game.CurrentScreen?.GetType().Name}");
+            }
+            finally { ResetGame(); }
+        }
+
+        void NewGameResetsTheCounter()
+        {
+            try
+            {
+                StartWalking("mode7", 0, 7);
+                for (int i = 0; i < 50; i++) WalkTick(i);
+                Check(_game.Encounters.Count == 50, $"count {_game.Encounters.Count}");
+                _game.NewGame();
+                Check(_game.Encounters.Count == 0 && _game.Encounters.Threshold == 107, $"after NewGame: count {_game.Encounters.Count}, threshold {_game.Encounters.Threshold}");
+            }
+            finally { ResetGame(); }
         }
     }
 }
