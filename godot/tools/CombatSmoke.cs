@@ -45,6 +45,7 @@ namespace Saganrpg.Tools
             Run(nameof(KeysIgnoredWhileTurnPlays), KeysIgnoredWhileTurnPlays);
             Run(nameof(ConditionChangesFrame), ConditionChangesFrame);
             Run(nameof(DeadMemberDisabled), DeadMemberDisabled);
+            Run(nameof(BarsFollowEvents), BarsFollowEvents);
         }
 
         /// <summary>Runs a case with Pace instant (unless the case changes it), and always puts Pace back to normal.</summary>
@@ -145,15 +146,15 @@ namespace Saganrpg.Tools
             Check(s.CurrentBox == targets && targets.Visible, "Attack opens targets");
             Check(targets.Position == new Vector2(122, 352) && targets.Size == new Vector2(117, 115), $"targets box {targets.Position} {targets.Size}");
             Check(targets.ItemLabels.SequenceEqual(new[] { "Townsman" }), $"targets {string.Join(",", targets.ItemLabels)}");
-            Check(s.PointerVisible && Near(s.PointerPosition, new Vector2(50, 216 - 101)), $"pointer {s.PointerVisible} at {s.PointerPosition}");
+            Check(s.PointerVisible && Near(s.PointerPosition, new Vector2(50, 216 - 53)), $"pointer {s.PointerVisible} at {s.PointerPosition}");
             Check(s.SelectorVisible, "selector visible while choosing a target");
             s.Press("move_right");
             Check(targets.ItemLabels.SequenceEqual(b.Party.Select(c => c.Name)) && targets.SelectedIndex == 0, $"party targets {string.Join(",", targets.ItemLabels)}");
-            Check(Near(s.PointerPosition, new Vector2(542, 192 - 101)), $"pointer at Carl {s.PointerPosition}");
+            Check(Near(s.PointerPosition, new Vector2(542, 192 - 53)), $"pointer at Carl {s.PointerPosition}");
             s.Press("move_down");
-            Check(Near(s.PointerPosition, new Vector2(542, 240 - 101)), $"pointer at Phil {s.PointerPosition}");
+            Check(Near(s.PointerPosition, new Vector2(542, 240 - 53)), $"pointer at Phil {s.PointerPosition}");
             s.Press("move_left");
-            Check(targets.ItemLabels.SequenceEqual(new[] { "Townsman" }) && Near(s.PointerPosition, new Vector2(50, 115)), "back to the enemy side");
+            Check(targets.ItemLabels.SequenceEqual(new[] { "Townsman" }) && Near(s.PointerPosition, new Vector2(50, 163)), "back to the enemy side");
             s.Press("cancel");
             Check(s.CurrentBox == s.Box("actions") && !targets.Visible && !s.PointerVisible, "Z in targets goes back to actions");
             Check(b.PlannedFor(b.Party[0]) == null, "nothing planned");
@@ -239,6 +240,35 @@ namespace Saganrpg.Tools
             Check(ghost.Hp == 200, $"ghost Hp {ghost.Hp}");
             Check(s.ViewOf(ghost).Sprite.Animation == "invulnerable", $"ghost animation {s.ViewOf(ghost).Sprite.Animation}");
             Check(!s.Playing && s.InputEnabled, "turn completes");
+        }
+
+        /// <summary>Bars move with the event being played, not to the end-of-turn values: three ghosts hit Carl for 21
+        /// each, then Carl casts Full Heal (10 MP) on himself.</summary>
+        void BarsFollowEvents()
+        {
+            Pace.Current = Pace.Mode.Manual;
+            var (s, b) = Open(new LowRandom(), new[] { GhostData, GhostData, GhostData });
+            var carl = b.Party[0];
+            var played = new List<(TurnEvent Event, int Hp, int Sp)>();
+            s.EventPlayed += e => played.Add((e, s.HpBar(0).Value, s.SpBar(0).Value));
+            s.Press("accept");                                   // Carl
+            s.Box("actions").Select(1); s.Press("accept");       // Science
+            Check(s.Box("science").ItemLabels.Count == 2 && s.Box("science").ItemLabels[1] == "Full Heal", "Carl's second spell is Full Heal");
+            s.Box("science").Select(1); s.Press("accept");       // Full Heal → party side
+            Check(s.Box("targets").SelectedIndex == 0, "Full Heal starts on Carl");
+            s.Press("accept");                                   // on Carl
+            s.Press("accept"); s.Box("actions").Select(3); s.Press("accept");   // Phil passes
+            while (Pace.Flush()) { }
+            Check(!s.Playing && played.Count > 0, $"turn played ({played.Count} events)");
+
+            var hits = played.Where(p => p.Event is AttackResolved a && a.Target == carl).ToList();
+            Check(hits.Select(h => h.Hp).SequenceEqual(new[] { 79, 58, 37 }), $"Carl's HP bar per hit: {string.Join(",", hits.Select(h => h.Hp))}");
+            int heal = played.FindIndex(p => p.Event is EffectResolved e && e.Source == carl);
+            Check(heal > 0, "Carl's Full Heal played");
+            if (heal <= 0) return;
+            Check(played.Take(heal).All(p => p.Sp == 50), $"Carl's SP bar dropped before his spell: {string.Join(",", played.Take(heal).Select(p => p.Sp))}");
+            Check(played[heal].Sp == 40 && played[heal].Hp == 100, $"after Full Heal: hp {played[heal].Hp} sp {played[heal].Sp}");
+            Check(carl.Hp == 100 && carl.Mp == 40, $"carl {carl.Hp}/{carl.Mp}");
         }
 
         void DeadMemberDisabled()

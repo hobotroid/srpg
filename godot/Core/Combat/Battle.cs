@@ -135,20 +135,23 @@ namespace Saganrpg.Core.Combat
             switch (action)
             {
                 case AttackAction:
-                    events.Add(new AttackResolved(source, target, CombatRules.Attack(source, target, _rng)));
+                {
+                    var result = CombatRules.Attack(source, target, _rng);
+                    events.Add(new AttackResolved(source, target, result, target.Hp));
                     break;
+                }
                 case SpellAction s:
                 {
                     source.Mp -= s.Spell.MpCost;
                     var (change, blocked) = CombatRules.ApplyEffect(s.Spell.Effect, s.Spell.Amount, target);
-                    events.Add(new EffectResolved(source, target, s.Spell.Name, change, blocked));
+                    events.Add(new EffectResolved(source, target, s.Spell.Name, change, blocked, target.Hp, source.Mp));
                     break;
                 }
                 case ItemAction i:
                 {
                     if (--_inventory[i.Item.Id] <= 0) _inventory.Remove(i.Item.Id);
                     var (change, blocked) = CombatRules.ApplyEffect(i.Item.Effect, i.Item.Amount, target);
-                    events.Add(new EffectResolved(source, target, i.Item.Name, change, blocked));
+                    events.Add(new EffectResolved(source, target, i.Item.Name, change, blocked, target.Hp, source.Mp));
                     break;
                 }
             }
@@ -197,7 +200,7 @@ namespace Saganrpg.Core.Combat
                     var spell = c.Spells.FirstOrDefault(s => string.Equals(s.Name, act.Value, StringComparison.OrdinalIgnoreCase));
                     if (spell == null) break;
                     var (change, blocked) = CombatRules.ApplyEffect(spell.Effect, spell.Amount, c);
-                    events.Add(new EffectResolved(c, c, spell.Name, change, blocked));
+                    events.Add(new EffectResolved(c, c, spell.Name, change, blocked, c.Hp, c.Mp));
                     break;
             }
         }

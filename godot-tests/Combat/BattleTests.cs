@@ -275,6 +275,21 @@ namespace Saganrpg.Core.Tests
         }
 
         [Fact]
+        public void Events_CarryHpAfterEachHit()
+        {
+            var carl = Member("Carl", 0); var g0 = Ghost(0); var g1 = Ghost(1); var g2 = Ghost(2);
+            // each ghost targets Carl; shuffle keeps g0, g1, g2, Carl; three hits for 20, 25, 30
+            var rng = new ScriptedRandom(0, 0, 0, 0, 0, 0, 0, Hit, 20, Hit, 25, Hit, 30);
+            var b = MakeBattle(new[] { carl }, new[] { g0, g1, g2 }, rng);
+            b.BeginTurn();
+            b.Plan(new PassAction(carl));
+            var hits = Of<AttackResolved>(b.ExecuteTurn());
+            Assert.Equal(new[] { 80, 55, 25 }, hits.Select(h => h.TargetHp));
+            Assert.Equal(25, carl.Hp);
+            rng.AssertDone();
+        }
+
+        [Fact]
         public void Spell_PaysMp()
         {
             var zap = new SpellInfo("Zap", "damage", 5, 4);
@@ -285,7 +300,7 @@ namespace Saganrpg.Core.Tests
             b.Plan(new SpellAction(carl, zap, ghost));
             var ev = b.ExecuteTurn();
             Assert.Equal(6, carl.Mp);
-            Assert.Equal(new EffectResolved(carl, ghost, "Zap", -5, false), Of<EffectResolved>(ev).Single());
+            Assert.Equal(new EffectResolved(carl, ghost, "Zap", -5, false, TargetHp: 195, SourceMp: 6), Of<EffectResolved>(ev).Single());
             Assert.Equal(195, ghost.Hp);
             rng.AssertDone();
         }
@@ -343,7 +358,7 @@ namespace Saganrpg.Core.Tests
             b.Plan(new ItemAction(carl, Bomb, ghost));
             var ev = b.ExecuteTurn();
             Assert.Empty(inv);
-            Assert.Equal(new EffectResolved(carl, ghost, "Bomb", -50, false), Of<EffectResolved>(ev).Single());
+            Assert.Equal(new EffectResolved(carl, ghost, "Bomb", -50, false, TargetHp: 150, SourceMp: 10), Of<EffectResolved>(ev).Single());
             Assert.Equal(150, ghost.Hp);
             rng.AssertDone();
         }
@@ -375,7 +390,7 @@ namespace Saganrpg.Core.Tests
             var tail = ev.Skip(ev.Count - 3).ToList();
             Assert.Equal(new ConditionFired(ghost, ghost.Conditions[0]), tail[0]);
             Assert.Equal(new FrameChanged(ghost, "invulnerable"), tail[1]);
-            Assert.Equal(new EffectResolved(ghost, ghost, "Full Heal", 160, false), tail[2]);
+            Assert.Equal(new EffectResolved(ghost, ghost, "Full Heal", 160, false, TargetHp: 200, SourceMp: 0), tail[2]);
             Assert.Equal(200, ghost.Hp);
             Assert.Equal(2, ghost.InvulnerableTurns);
             rng.AssertDone();

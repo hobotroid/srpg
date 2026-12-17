@@ -34,7 +34,8 @@ namespace Saganrpg.Combat
         public static readonly Vector2 HpBarPos = new(9, 90), SpBarPos = new(0, 100);
         public static readonly Color HpColor = new("#ff0000"), SpColor = new("#0000ff");
 
-        /// <summary>The speech-bubble pointer over the chosen target, 5 px above its 96-px-tall tile.</summary>
+        /// <summary>The speech-bubble pointer over the chosen target, 5 px above it. Master's selector and pointer
+        /// bitmaps were 48×48 (copying 48×96 into them clipped the lower tile), so both draw one 48-px tile.</summary>
         public const int PointerTile = 68, PointerGap = 5;
         public static readonly int[] SelectorTiles = { 350, 351, 352, 353, 354, 355, 337, 336, 335, 334, 333 };
         public const double SelectorFrameSeconds = 0.06;
@@ -105,7 +106,7 @@ namespace Saganrpg.Combat
             {
                 Name = "TargetPointer",
                 Centered = false,
-                Texture = UiGraphics.Tile48(PointerTile, new Vector2I(UiGraphics.Tile48Size, 2 * UiGraphics.Tile48Size)),
+                Texture = UiGraphics.Tile48(PointerTile),
                 Visible = false,
             };
             s.AddChild(s._pointer);
@@ -183,7 +184,7 @@ namespace Saganrpg.Combat
             var f = new SpriteFrames();
             f.SetAnimationSpeed("default", 1 / SelectorFrameSeconds);
             foreach (var t in SelectorTiles)
-                f.AddFrame("default", UiGraphics.Tile48(t, new Vector2I(UiGraphics.Tile48Size, 2 * UiGraphics.Tile48Size)));
+                f.AddFrame("default", UiGraphics.Tile48(t));
             return f;
         }
 
@@ -352,7 +353,7 @@ namespace Saganrpg.Combat
                 if (!target.IsDead)
                 {
                     var home = _views[target].Home;
-                    _pointer.Position = new Vector2(home.X, home.Y - 2 * UiGraphics.Tile48Size - PointerGap);
+                    _pointer.Position = new Vector2(home.X, home.Y - UiGraphics.Tile48Size - PointerGap);
                     _pointer.Visible = true;
                 }
             }
@@ -403,11 +404,19 @@ namespace Saganrpg.Combat
             PlayEvent(0);
         }
 
+        /// <summary>Raised when an event's playback is done, before the next starts (a test hook).</summary>
+        public event Action<TurnEvent>? EventPlayed;
+
         /// <summary>Plays event <paramref name="i"/>; each event starts the next when its animation is done.</summary>
         void PlayEvent(int i)
         {
             if (i >= _events.Count) { TurnPlayed(); return; }
-            Action next = () => PlayEvent(i + 1);
+            var current = _events[i];
+            Action next = () =>
+            {
+                EventPlayed?.Invoke(current);
+                PlayEvent(i + 1);
+            };
             switch (_events[i])
             {
                 case ActionStarted e:
@@ -416,13 +425,19 @@ namespace Saganrpg.Combat
                 case AttackResolved e:
                     _views[e.Source].ShowAttack(() =>
                     {
-                        if (e.Result.Hit) _views[e.Target].ShowHit(() => { UpdateBars(); next(); });
-                        else { UpdateBars(); next(); }
+                        if (e.Result.Hit) _views[e.Target].ShowHit(() => { SetHpBar(e.Target, e.TargetHp); next(); });
+                        else next();
                     });
                     break;
                 case EffectResolved e:
-                    if (e.Change < 0 && !e.Blocked) _views[e.Target].ShowHit(() => { UpdateBars(); next(); });
-                    else { UpdateBars(); next(); }
+                    Action done = () =>
+                    {
+                        SetHpBar(e.Target, e.TargetHp);
+                        SetSpBar(e.Source, e.SourceMp);
+                        next();
+                    };
+                    if (e.Change < 0 && !e.Blocked) _views[e.Target].ShowHit(done);
+                    else done();
                     break;
                 case Died e:
                     if (e.Who.Side == Side.Enemy) _views[e.Who].ShowDeath(next);
@@ -445,15 +460,19 @@ namespace Saganrpg.Combat
             }
         }
 
-        /// <summary>Every party bar to its member's HP and MP (bars tween over 1 s in Normal pace).</summary>
-        void UpdateBars()
+        /// <summary>A party member's HP bar to the value an event carries. Events are resolved before playback, so
+        /// the combatant's live Hp is already the end-of-turn value and can't be used here. Bars tween over 1 s in
+        /// Normal pace; enemies have no bars.</summary>
+        void SetHpBar(Combatant c, int hp) => SetBar(_hpBars, c, hp);
+
+        void SetSpBar(Combatant c, int mp) => SetBar(_spBars, c, mp);
+
+        void SetBar(List<UiBar> bars, Combatant c, int value)
         {
-            for (int i = 0; i < _battle.Party.Count; i++)
-            {
-                var c = _battle.Party[i];
-                if (_hpBars[i].Value != c.Hp) _hpBars[i].SetValue(c.Hp, Pace.Animates);
-                if (_spBars[i].Value != c.Mp) _spBars[i].SetValue(c.Mp, Pace.Animates);
-            }
+            int i = _battle.Party.ToList().IndexOf(c);
+            if (i < 0) return;
+            var bar = bars[i];
+            if (bar.Value != value) bar.SetValue(value, Pace.Animates);
         }
 
         void TurnPlayed()
