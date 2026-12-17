@@ -2,11 +2,6 @@
 
 [ext_resource type="Texture2D" path="res://assets/tileset.png" id="1_11vru"]
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_5kp8r"]
-atlas = ExtResource("1_11vru")
-region = Rect2(288, 480, 144, 96)
-filter_clip = true
-
 [sub_resource type="AtlasTexture" id="AtlasTexture_upbec"]
 atlas = ExtResource("1_11vru")
 region = Rect2(288, 480, 144, 96)
@@ -17,13 +12,79 @@ atlas = ExtResource("1_11vru")
 region = Rect2(288, 480, 144, 96)
 filter_clip = true
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_combat_0"]
+atlas = ExtResource("1_11vru")
+region = Rect2(288, 480, 144, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_attack_0"]
+atlas = ExtResource("1_11vru")
+region = Rect2(384, 3888, 240, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_attack_1"]
+atlas = ExtResource("1_11vru")
+region = Rect2(0, 3936, 240, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_attack_2"]
+atlas = ExtResource("1_11vru")
+region = Rect2(240, 3984, 240, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_attack_3"]
+atlas = ExtResource("1_11vru")
+region = Rect2(480, 3984, 240, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_attack_4"]
+atlas = ExtResource("1_11vru")
+region = Rect2(0, 4032, 240, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_attack_5"]
+atlas = ExtResource("1_11vru")
+region = Rect2(240, 4080, 240, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_attack_6"]
+atlas = ExtResource("1_11vru")
+region = Rect2(480, 4080, 240, 96)
+filter_clip = true
+
 [resource]
 animations = [{
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_5kp8r")
+"texture": SubResource("AtlasTexture_tvrtle_attack_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tvrtle_attack_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tvrtle_attack_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tvrtle_attack_3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tvrtle_attack_4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tvrtle_attack_5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tvrtle_attack_6")
 }],
-"loop": 1,
+"loop": false,
+"name": &"attack",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tvrtle_combat_0")
+}],
+"loop": true,
 "name": &"combat",
 "speed": 6.25
 }, {
