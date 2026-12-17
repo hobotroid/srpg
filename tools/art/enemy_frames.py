@@ -4,8 +4,8 @@ write their SpriteFrames (data/frames/*.tres) and previews (docs/art/enemies/).
 Every frame is built from the creature's own pixels in the sheet: cut-out parts are moved, re-posed or redrawn
 in the creature's palette. Cut-outs turn by majority vote over a 4x upscale (rotate_majority) and get a clean
 one-pixel outline (clean_cutout), so nothing is smoothed and every colour is the source's own. (The one
-exceptions are Flitch's saw: the whirr, whose streaks lighten its gold, whose swooshes are the swipe's white
-and lavender and whose blur trails its teeth; and the shadow of the slot it turns in.)
+exception is the whirr of Flitch's saw: its streaks lighten its gold, its swooshes are the swipe's white and
+lavender and its blur trails its teeth.)
 
     tvrtle             combat: a hover            attack: the screen flares, a light cone fans out and fades
     chickitten(_purple) combat: a hop (crouch, up about 10 px, land)
@@ -13,10 +13,10 @@ and lavender and whose blur trails its teeth; and the shadow of the slot it turn
     maymum             combat: his right arm (the visible one) slowly rises into a gesture at the party;
                                the painted forearm and hand turn about a drawn elbow, at a few held angles
     flitch             combat: an eased bob       attack: the right arm swipes; both: his gold saw turns on
-                               its own axle in a slot in his crotch, its teeth running out from under his belt,
-                               down the near edge, round and back up under it; only the saw and the air below
-                               it move (slowly, whirring, in the idle; revving up, whirring harder and with a
-                               blur, in the attack)
+                               its own axle in his crotch, its teeth running out from under his belt, down the
+                               near edge in front of his thigh (which shows between them), round the bottom and
+                               on out of sight into his body; the far edge stays as drawn (slowly, whirring, in
+                               the idle; revving up, whirring harder and with a blur, in the attack)
     moon_pig           combat: a fast scuttle back and forth on busily alternating legs
 
 Placement: frames go into 48-px cells that are fully transparent and referenced by nothing (no region in
@@ -608,9 +608,10 @@ FL_FOREARM = [(603, 566), (618, 562), (636, 563), (648, 567), (649, 584), (634, 
               (624, 619), (596, 619), (586, 603), (588, 590), (600, 580)]
 FL_ELBOW = (648, 575)
 # His saw is a gold disc mounted in his crotch, seen nearly edge-on, its top running up under his belt. It
-# turns on its own axle, so its silhouette never moves: its teeth travel along the rim, out from under the
-# belt's rivet row at the top left, down the near (left, lit) edge, round the bottom, up the far edge and back
-# under the belt at the top right. FL_RIM traces the rim through the tooth tips in that order (sheet
+# turns on its own axle: its teeth travel along the rim, out from under the belt's rivet row at the top left,
+# down the near (left, lit) edge in front of his left thigh, round the bottom in the air between his legs and
+# up the far edge, which is sunk in his body: there, from FL_HIDDEN_FROM on, the teeth run on out of sight and
+# the far edge stays as drawn. FL_RIM traces the rim through the tooth tips in that order (sheet
 # coordinates); FL_RIM_CLOSE closes the outline out of sight, inside the belt and torso.
 FL_RIM = [(583, 617), (581, 621), (579.6, 624.6), (577, 626.9), (573, 628.1), (569.4, 629.6), (567.6, 632),
           (567.1, 636), (568, 639), (567, 647), (566, 657), (566, 670), (568, 675), (574, 681), (575, 688),
@@ -618,6 +619,7 @@ FL_RIM = [(583, 617), (581, 621), (579.6, 624.6), (577, 626.9), (573, 628.1), (5
           (609.8, 674.6), (608.2, 670.6), (605, 666.5), (602, 662), (599, 655), (599, 648), (600, 640),
           (600.5, 634), (601, 626)]
 FL_RIM_CLOSE = [(606, 622), (606, 606), (578, 606), (578, 614)]
+FL_HIDDEN_FROM = (610, 676)       # where the far rim goes into his right thigh
 # the belt, in front of the disc: its rivet row and everything above, and below that, everything from the
 # disc's right-hand edge on (row: the belt's first column)
 FL_BELT_ROW = 623
@@ -639,7 +641,6 @@ FL_GOLD, FL_GOLD_DK, FL_WHITE = (237, 208, 71, 255), (211, 161, 62, 255), (255, 
 FL_STREAK = {FL_GOLD: (lerp(FL_GOLD, FL_WHITE, 0.8), lerp(FL_GOLD, FL_WHITE, 0.45)),
              FL_GOLD_DK: (lerp(FL_GOLD_DK, FL_WHITE, 0.65), lerp(FL_GOLD_DK, FL_WHITE, 0.35))}
 FL_SMEAR_NEAR = lerp(FL_GOLD, FL_WHITE, 0.35)     # the teeth's blur trailing into the near rim's gullets
-FL_GULLET = (58, 38, 12, 255)     # a gullet seen into the slot the saw turns in: deep shadow
 FL_AIR = 9                        # px out from the tip line the air below the saw can whirr
 FL_ARC_EVERY = 2                  # teeth from one whirr arc in the air to the next
 FL_SWOOSH_EDGE = (214, 206, 246)  # a swoosh's outer edge: the swipe's lavender
@@ -771,19 +772,17 @@ class FlitchSaw:
         self.box = (slice(by.min() - 2, by.max() + 3), slice(bx.min() - 2, bx.max() + 3))
         self.face = still.copy()
         self.face[self.box] = inpaint(still[self.box], ~keep[self.box], outline=False)
-        # what shows through a gullet grows in from outside the blade: belt, thigh or the gap between his
-        # legs, never the rivets' gold and white
-        self.behind = inpaint(still, self.redraw | (near4 & (white | gold | gold_dk)))
-        self.front, self.envelope = front, envelope
-        # the saw turns in a slot sunk in his body: where it meets him, flesh or belt, its edge stays put (an
-        # outline along the tip line) and a gullet shows the slot's shadow, so nothing of him moves but the saw.
-        # Only below him, in the air between his legs, do its gullets open.
-        self.free = envelope & ~front & (self.behind[..., 3] == 0)
-        self.slot_line = envelope & ~front & np.all(self.behind == np.array(BLACK, np.uint8), axis=2)
+        # what shows through a gullet: his body as drawn (thigh and belt in the drawn gullets), grown in where
+        # the blade covered it, and the gap between his legs; never the rivets' gold and white
+        self.behind = inpaint(still, drawn | (near4 & (white | gold | gold_dk)))
+        self.front, self.envelope, self.drawn = front, envelope, drawn
+        # the far rim from where it goes into his right thigh: its teeth are out of sight, the blade there as
+        # drawn
+        hy, hx = FL_HIDDEN_FROM[1] - oy, FL_HIDDEN_FROM[0] - ox
+        self.hidden = zone & (self.along >= self.along[hy, hx])
         outside = ~envelope & ~front
         static = np.where(self.redraw[..., None], self.behind, still)
         alpha = static[..., 3]
-        self.rim_edge = envelope & ~front & (_n4(outside & (alpha == 255)) > 0)
         # the air round the free rim (reached through air only), with each pixel's distance out from the tip
         # line and place along the rim
         open_air = outside & (alpha == 0)
@@ -801,8 +800,9 @@ class FlitchSaw:
         self.light = np.array(FL_LIGHT) / math.hypot(*FL_LIGHT)
 
     def disc(self, phase):
-        """The disc's pixels with its teeth `phase` teeth along."""
-        return self.envelope & (self.dist >= _fl_notch((self.along - phase) % 1.0))
+        """The saw's pixels with its teeth `phase` teeth along (the hidden far edge as drawn)."""
+        return ((self.envelope & ~self.hidden & (self.dist >= _fl_notch((self.along - phase) % 1.0)))
+                | (self.hidden & self.drawn))
 
     def facing(self, m):
         """How squarely each pixel's nearest stretch of m's outline faces the light (-1 .. 1)."""
@@ -823,9 +823,6 @@ class FlitchSaw:
         fac = self.facing(m)
         out = img.copy()
         out[self.redraw] = self.behind[self.redraw]
-        slot = self.envelope & ~self.front & ~m & ~self.free
-        out[slot] = FL_GULLET
-        out[slot & (self.rim_edge | self.slot_line)] = BLACK
         vis = m & ~self.front
         out[vis] = self.face[vis]
         near, far = vis & self.near, vis & ~self.near
@@ -848,7 +845,7 @@ class FlitchSaw:
                 out[head & under] = hi
         if smear > 0 and speed > 0:
             cover = sum(self.disc(phase - speed * t).astype(float) for t in (0.25, 0.5, 0.75, 1.0)) / 4
-            trail = (cover > 0) & ~m & self.redraw & ~self.rim_edge
+            trail = (cover > 0) & ~m & self.redraw
             blur = canvas(out.shape[1], out.shape[0])
             blur[trail & self.near] = FL_SMEAR_NEAR
             blur[trail & ~self.near] = FL_GOLD_DK
