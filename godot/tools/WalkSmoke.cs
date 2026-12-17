@@ -59,7 +59,94 @@ namespace Saganrpg.Tools
             SmallMapCamera();
             Trolley();
             Interaction();
+            Reachability();
         }
+
+        /// <summary>Every map can be reached on foot from the boot map: a BFS over (map, arrival) states, where each
+        /// state's portals count only if a flood fill of the leader's walking from the arrival point touches them.
+        /// Also checks that every portal of every reached map is touchable on foot from some arrival.</summary>
+        void Reachability()
+        {
+            var queue = new Queue<(string Map, string? Arrival)>();
+            var seen = new HashSet<(string, string?)>();
+            var touched = new Dictionary<string, HashSet<string>>();
+            queue.Enqueue(("plane2", null));
+            seen.Add(("plane2", null));
+            while (queue.Count > 0)
+            {
+                var (mapName, arrival) = queue.Dequeue();
+                _game.ChangeMap(mapName, arrival);
+                var reach = FloodFill(Map.Collision, Leader.FeetLocal, Leader.PixelPos, Leader.Data.Speed, Leader.CollisionHandle);
+                if (!touched.TryGetValue(mapName, out var set)) touched[mapName] = set = new HashSet<string>();
+                foreach (var portal in reach.Portals.OfType<Portal>())
+                {
+                    set.Add(portal.Id);
+                    var next = (portal.Destination, (string?)portal.ArrivalId);
+                    if (seen.Add(next)) queue.Enqueue(next);
+                }
+                GD.Print($"reach {mapName} (arrival {arrival ?? "start"} at {Leader.PixelPos}): {reach.Visited.Count} spots, portals [{string.Join(",", reach.Portals.OfType<Portal>().Select(p => p.Id))}]");
+            }
+            var missing = ImportMaps.MapNames.Where(m => !touched.ContainsKey(m)).ToList();
+            Check(missing.Count == 0, $"maps not reachable on foot from plane2: [{string.Join(",", missing)}]");
+            foreach (var (mapName, ids) in touched)
+            {
+                _game.ChangeMap(mapName);
+                foreach (var p in Objects<Portal>(Map))
+                    Check(ids.Contains(p.Id), $"{mapName}/{p.Id}: not touchable on foot from any arrival");
+            }
+        }
+
+        /// <summary>Every top-left the walker reaches from <paramref name="start"/> stepping <paramref name="speed"/> px
+        /// at a time (exactly MoveRules' lattice), and the portal tags it walks into. Blockers other than the walker's
+        /// own (<paramref name="selfHandle"/>) stop it; portals are entered, not walked through.</summary>
+        public static (HashSet<Vector2I> Visited, HashSet<object> Portals) FloodFill(CollisionWorld world, RectI feet, Vector2I start, int speed, int selfHandle)
+        {
+            // Bucket blockers by 96px cells: CollisionWorld.Hits is linear and maps have thousands of tile blockers.
+            const int cell = 96;
+            var buckets = new Dictionary<(int, int), List<(RectI Rect, BlockerKind Kind, object? Tag)>>();
+            foreach (var h in world.Hits(new RectI(int.MinValue / 4, int.MinValue / 4, int.MaxValue / 2, int.MaxValue / 2)))
+            {
+                if (h.Handle == selfHandle) continue;
+                for (int cx = FloorDiv(h.Rect.X, cell); cx <= FloorDiv(h.Rect.X + h.Rect.W - 1, cell); cx++)
+                    for (int cy = FloorDiv(h.Rect.Y, cell); cy <= FloorDiv(h.Rect.Y + h.Rect.H - 1, cell); cy++)
+                    {
+                        if (!buckets.TryGetValue((cx, cy), out var list)) buckets[(cx, cy)] = list = new();
+                        list.Add((h.Rect, h.Kind, h.Tag));
+                    }
+            }
+
+            var visited = new HashSet<Vector2I> { start };
+            var portals = new HashSet<object>();
+            var queue = new Queue<Vector2I>();
+            queue.Enqueue(start);
+            var steps = new[] { new Vector2I(0, -speed), new Vector2I(0, speed), new Vector2I(-speed, 0), new Vector2I(speed, 0) };
+            while (queue.Count > 0)
+            {
+                var p = queue.Dequeue();
+                foreach (var s in steps)
+                {
+                    var n = p + s;
+                    if (visited.Contains(n)) continue;
+                    var probe = feet.Offset(n.X, n.Y);
+                    bool blocked = false;
+                    for (int cx = FloorDiv(probe.X, cell); cx <= FloorDiv(probe.X + probe.W - 1, cell); cx++)
+                        for (int cy = FloorDiv(probe.Y, cell); cy <= FloorDiv(probe.Y + probe.H - 1, cell); cy++)
+                            if (buckets.TryGetValue((cx, cy), out var list))
+                                foreach (var b in list)
+                                    if (b.Rect.Intersects(probe))
+                                    {
+                                        blocked = true;
+                                        if (b.Kind == BlockerKind.Portal && b.Tag != null) portals.Add(b.Tag);
+                                    }
+                    if (blocked) continue;
+                    visited.Add(n);
+                    queue.Enqueue(n);
+                }
+            }
+            return (visited, portals);
+        }
+
+        static int FloorDiv(int a, int b) => a >= 0 ? a / b : -((-a + b - 1) / b);
 
         void Boot()
         {
