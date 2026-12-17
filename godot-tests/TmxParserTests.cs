@@ -89,6 +89,22 @@ namespace Saganrpg.Core.Tests
             Assert.All(m.Layers, l => Assert.Equal(l.Width * l.Height, l.Gids.Length));
         }
 
+        [Theory]
+        [InlineData("<tile gid=\"1\"/><tile gid=\"1\"/><tile gid=\"1\"/>")]
+        [InlineData("<tile gid=\"1\"/><tile gid=\"1\"/><tile gid=\"1\"/><tile gid=\"1\"/><tile gid=\"1\"/>")]
+        public void Layer_WrongTileCount_Throws(string tiles)
+        {
+            var xml = "<map width=\"2\" height=\"2\" tilewidth=\"24\" tileheight=\"24\"><layer name=\"L\" width=\"2\" height=\"2\"><data>" + tiles + "</data></layer></map>";
+            Assert.Throws<System.FormatException>(() => TmxParser.Parse(xml));
+        }
+
+        [Fact]
+        public void Layer_MissingData_Throws()
+        {
+            var xml = "<map width=\"2\" height=\"2\" tilewidth=\"24\" tileheight=\"24\"><layer name=\"L\" width=\"2\" height=\"2\"/></map>";
+            Assert.Throws<System.FormatException>(() => TmxParser.Parse(xml));
+        }
+
         [Fact]
         public void RectI_EdgeTouch_NoIntersect()
         {

@@ -53,16 +53,13 @@ namespace Saganrpg.Core.Tmx
             var data = el.Element("data");
             if (data != null && (data.Attribute("encoding") != null || data.Attribute("compression") != null))
                 throw new NotSupportedException("Only uncompressed <tile gid=...> layer data is supported");
+            var name = (string?)el.Attribute("name") ?? "";
+            if (data == null) throw new FormatException($"Layer '{name}' has no <data>");
+            var tiles = data.Elements("tile").ToList();
+            if (tiles.Count != w * h)
+                throw new FormatException($"Layer '{name}' has {tiles.Count} tiles, expected {w * h}");
             var gids = new int[w * h];
-            if (data != null)
-            {
-                int i = 0;
-                foreach (var t in data.Elements("tile"))
-                {
-                    if (i >= gids.Length) break;
-                    gids[i++] = Int(t, "gid");
-                }
-            }
+            for (int i = 0; i < gids.Length; i++) gids[i] = Int(tiles[i], "gid");
             return new TmxLayer((string?)el.Attribute("name") ?? "", w, h, gids, Props(el), order);
         }
 
@@ -72,9 +69,7 @@ namespace Saganrpg.Core.Tmx
             int w = Int(o, "width"), h = Int(o, "height");
             if (gid != 0 && o.Attribute("width") == null && o.Attribute("height") == null)
             {
-                TmxTileset? best = null;
-                foreach (var t in tilesets)
-                    if (t.FirstGid <= gid && (best == null || t.FirstGid > best.FirstGid)) best = t;
+                var best = TmxTileset.ForGid(tilesets, gid);
                 if (best != null) { w = best.TileWidth; h = best.TileHeight; }
             }
             return new TmxObject((string?)o.Attribute("name"), (string?)o.Attribute("type"),
