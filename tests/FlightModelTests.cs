@@ -1,0 +1,112 @@
+using System;
+using Saganrpg.Core;
+using Saganrpg.Core.World;
+using Xunit;
+
+namespace Saganrpg.Core.Tests
+{
+    public class FlightModelTests
+    {
+        private static FlightModel Model(float x = 500, float y = 500) => new FlightModel(x, y, 2400, 2400);
+
+        [Fact]
+        public void StartsAtMinAltitudeFacingNorth()
+        {
+            var m = Model();
+            Assert.Equal(100, m.Altitude);
+            Assert.Equal(0, m.Heading);
+        }
+
+        [Fact]
+        public void ForwardMovesNorthAtSpeed()
+        {
+            var m = Model();
+            m.Tick(true, false, false, false, false, false);
+            Assert.Equal(500, m.X, 3);
+            Assert.Equal(490, m.Y, 3);
+        }
+
+        [Fact]
+        public void RightTurnsClockwise()
+        {
+            var m = Model();
+            for (int i = 0; i < 30; i++) m.Tick(false, false, false, true, false, false);
+            Assert.Equal(MathF.PI / 2, m.Heading, 3);
+            m.Tick(true, false, false, false, false, false);
+            Assert.Equal(510, m.X, 2);
+            Assert.Equal(500, m.Y, 2);
+        }
+
+        [Fact]
+        public void BackMovesAgainstHeading()
+        {
+            var m = Model();
+            m.Tick(false, true, false, false, false, false);
+            Assert.Equal(500, m.X, 3);
+            Assert.Equal(510, m.Y, 3);
+        }
+
+        [Fact]
+        public void AltitudeClampsTo100And400()
+        {
+            var m = Model();
+            m.Tick(false, false, false, false, false, true);
+            Assert.Equal(100, m.Altitude);
+            for (int i = 0; i < 50; i++) m.Tick(false, false, false, false, true, false);
+            Assert.Equal(400, m.Altitude);
+        }
+
+        [Fact]
+        public void CentreClampsInsideMap()
+        {
+            var m = Model(500, 30);
+            m.Tick(true, false, false, false, false, false);
+            Assert.Equal(24, m.Y, 3);
+        }
+
+        [Fact]
+        public void AirshipRectRounds()
+        {
+            Assert.Equal(new RectI(76, 177, 48, 48), Model(100.4f, 200.6f).AirshipRect);
+        }
+
+        [Fact]
+        public void LeaderTopLeftPutsFeetUnderAirship()
+        {
+            var pos = FlightModel.LeaderTopLeft(new RectI(76, 177, 48, 48), new RectI(6, 25, 36, 15), 48);
+            Assert.Equal((76, 200), pos);
+        }
+
+        private static readonly RectI Feet = new RectI(6, 25, 36, 15);
+
+        [Fact]
+        public void CanLandOnClearGround()
+        {
+            Assert.True(Model(100, 200).CanLand(new CollisionWorld(), Feet, 48));
+        }
+
+        [Fact]
+        public void CannotLandOnABlocker()
+        {
+            var m = Model(100, 200);
+            var ship = m.AirshipRect;
+
+            var underShip = new CollisionWorld();
+            underShip.Add(new RectI(ship.X + 10, ship.Y + 10, 8, 8), BlockerKind.Solid, null);
+            Assert.False(m.CanLand(underShip, Feet, 48));
+
+            var (lx, ly) = FlightModel.LeaderTopLeft(ship, Feet, 48);
+            var underFeet = new CollisionWorld();
+            underFeet.Add(new RectI(lx + Feet.X + 5, ly + Feet.Y + 5, 8, 8), BlockerKind.Box, null);
+            Assert.False(m.CanLand(underFeet, Feet, 48));
+        }
+
+        [Fact]
+        public void CannotLandPastTheMapEdge()
+        {
+            // Airship fits (bottom at 2400) but the feet rect lands below the map bottom.
+            var m = Model(500, 2376);
+            Assert.False(m.CanLand(new CollisionWorld(), Feet, 48));
+        }
+    }
+}

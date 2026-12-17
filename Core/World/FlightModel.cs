@@ -1,0 +1,72 @@
+#nullable enable
+using System;
+using System.Linq;
+
+namespace Saganrpg.Core.World
+{
+    /// <summary>Airship position, heading and altitude for the Mode 7 flight, in map pixels.</summary>
+    public sealed class FlightModel
+    {
+        public const float Speed = 10;
+        public const float TurnRate = MathF.PI / 60;
+        public const float Climb = 10;
+        public const float MinAltitude = 100;
+        public const float MaxAltitude = 400;
+        public const int Half = 24;
+
+        private readonly int _mapWidth;
+        private readonly int _mapHeight;
+
+        public float X { get; private set; }
+        public float Y { get; private set; }
+        /// <summary>Radians; 0 is map north (-y), turning right is clockwise.</summary>
+        public float Heading { get; private set; }
+        public float Altitude { get; private set; } = MinAltitude;
+
+        public FlightModel(float x, float y, int mapWidth, int mapHeight)
+        {
+            X = x;
+            Y = y;
+            _mapWidth = mapWidth;
+            _mapHeight = mapHeight;
+        }
+
+        public void Tick(bool forward, bool back, bool left, bool right, bool up, bool down)
+        {
+            if (left) Heading -= TurnRate;
+            if (right) Heading += TurnRate;
+
+            float dir = (forward ? 1 : 0) - (back ? 1 : 0);
+            X += MathF.Sin(Heading) * Speed * dir;
+            Y -= MathF.Cos(Heading) * Speed * dir;
+            X = Math.Clamp(X, Half, _mapWidth - Half);
+            Y = Math.Clamp(Y, Half, _mapHeight - Half);
+
+            if (up) Altitude += Climb;
+            if (down) Altitude -= Climb;
+            Altitude = Math.Clamp(Altitude, MinAltitude, MaxAltitude);
+        }
+
+        /// <summary>The 48x48 airship footprint, top-left at the rounded centre minus 24.</summary>
+        public RectI AirshipRect =>
+            new RectI((int)MathF.Round(X) - Half, (int)MathF.Round(Y) - Half, Half * 2, Half * 2);
+
+        /// <summary>
+        /// Leader top-left that puts the leader's feet rect just under the airship, centred horizontally
+        /// (x = airship.X + 24 - leaderWidth/2, y = airship.Bottom - feetLocal.Y).
+        /// </summary>
+        public static (int X, int Y) LeaderTopLeft(RectI airship, RectI feetLocal, int leaderWidth) =>
+            (airship.X + Half - leaderWidth / 2, airship.Y + airship.H - feetLocal.Y);
+
+        /// <summary>True when the airship and the leader's feet rect are inside the map and hit no blocker.</summary>
+        public bool CanLand(CollisionWorld world, RectI feetLocal, int leaderWidth)
+        {
+            var ship = AirshipRect;
+            var (lx, ly) = LeaderTopLeft(ship, feetLocal, leaderWidth);
+            var feet = feetLocal.Offset(lx, ly);
+            return Inside(ship) && Inside(feet) && !world.Hits(ship).Any() && !world.Hits(feet).Any();
+        }
+
+        private bool Inside(RectI r) => r.X >= 0 && r.Y >= 0 && r.X + r.W <= _mapWidth && r.Y + r.H <= _mapHeight;
+    }
+}
