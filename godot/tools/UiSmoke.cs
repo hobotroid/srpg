@@ -23,6 +23,8 @@ namespace Saganrpg.Tools
         PlayerController _player = null!;
         readonly List<Node?> _screenChanges = new();
         readonly List<NpcSpawn> _encounters = new();
+        /// <summary>Whether the smoke's encounter handler takes the input lock, like a real handler must.</summary>
+        bool _lockOnEncounter = true;
 
         public override void _Ready()
         {
@@ -43,7 +45,11 @@ namespace Saganrpg.Tools
             _player = main.GetNode<PlayerController>("PlayerController");
             _player.SetPhysicsProcess(false); // only simulated ticks from here on
             _game.ScreenChanged += s => _screenChanges.Add(s);
-            _game.EncounterRequested += spawn => _encounters.Add(spawn);
+            _game.EncounterRequested += spawn =>
+            {
+                _encounters.Add(spawn);
+                if (_lockOnEncounter) _game.LockInput(); // what a real (deferred) combat handler must do
+            };
 
             Check(_game.ScreenHost != null && _game.ScreenHost.Theme != null, "ScreenHost missing or has no theme");
 
@@ -60,6 +66,7 @@ namespace Saganrpg.Tools
             Run(nameof(EmptyScriptClosesCleanly), EmptyScriptClosesCleanly);
 
             Run(nameof(TownsmanFight), TownsmanFight);
+            Run(nameof(FightWithoutHandlerUnlocks), FightWithoutHandlerUnlocks);
             Run(nameof(TownsmanDecline), TownsmanDecline);
             Run(nameof(HeldKeyReleaseIgnored), HeldKeyReleaseIgnored);
             Run(nameof(BoxMoney), BoxMoney);
@@ -403,13 +410,33 @@ namespace Saganrpg.Tools
             Press("accept", "Agreed.");
             Check(_game.CurrentScreen == null, $"screen after Agreed.: {_game.CurrentScreen?.GetType().Name}");
             Check(_encounters.Count == 1 && _encounters[0] == townsman, $"encounters [{string.Join(",", _encounters.Select(e => e.Name))}]");
-            // the encounter handler owns the lock: nothing unlocks until it opens a screen or calls UnlockInput
+            // the handler took the lock: nothing unlocks until it opens a screen or calls UnlockInput
             _player.SimulateTick(null);
             _player.SimulateTick(null);
-            Check(_game.InputLocked, "input unlocked after the encounter request with no handler unlocking");
+            Check(_game.InputLocked, "input unlocked although the encounter handler took the lock");
             _game.UnlockInput();
             _player.SimulateTick(null);
             Check(!_game.InputLocked, "input locked after UnlockInput");
+        }
+
+        /// <summary>With no handler that takes the lock (real play until combat exists), the fight request must not
+        /// freeze the map.</summary>
+        void FightWithoutHandlerUnlocks()
+        {
+            _game.ChangeMap("mode7");
+            _encounters.Clear();
+            _lockOnEncounter = false;
+            try
+            {
+                Interact(Actor<NpcSpawn>("Npc_townsman"));
+                Press("move_down", "townsman");
+                Press("accept", "townsman");
+                Press("accept", "Agreed.");
+                Check(_encounters.Count == 1, $"encounters {_encounters.Count}");
+                _player.SimulateTick(null);
+                Check(_game.CurrentScreen == null && !_game.InputLocked, "map still locked after a fight request nobody handles");
+            }
+            finally { _lockOnEncounter = true; }
         }
 
         /// <summary>A key held down before the dialog opened is ignored when it's released.</summary>

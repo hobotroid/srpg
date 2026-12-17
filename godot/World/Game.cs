@@ -19,8 +19,9 @@ namespace Saganrpg.World
         /// <summary>A screen opened (the screen) or closed (null).</summary>
         [Signal] public delegate void ScreenChangedEventHandler(Node? screen);
         /// <summary>A conversation ended in a fight with <paramref name="source"/>'s character (handled by Plan 3).
-        /// Input is locked (<see cref="LockInput"/>) when this is emitted and the handler owns that lock: it must
-        /// open a screen or call <see cref="UnlockInput"/>, or the map stays frozen.</summary>
+        /// The dialog's close has asked for an unlock that takes effect at the end of this tick. A handler must, inside
+        /// this callback, either open a screen (<see cref="OpenScreen"/>) or call <see cref="LockInput"/> and later
+        /// <see cref="UnlockInput"/>; with no handler the map simply gets its input back.</summary>
         [Signal] public delegate void EncounterRequestedEventHandler(NpcSpawn source);
         /// <summary>The menu key (P) was released on the map: open the character screen.</summary>
         [Signal] public delegate void MenuRequestedEventHandler();
