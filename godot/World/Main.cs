@@ -3,7 +3,7 @@ using Godot;
 
 namespace Saganrpg.World
 {
-    /// <summary>Main scene: hosts the current map, the camera and the player controller; boots on the plane.</summary>
+    /// <summary>Main scene: hosts the current map, the camera, the player controller and the screen layer; boots on the plane.</summary>
     public partial class Main : Node
     {
         public const string BootMap = "plane2";
@@ -12,6 +12,7 @@ namespace Saganrpg.World
         {
             var game = Game.Instance!;
             game.MapHost = GetNode("MapHost");
+            game.ScreenHost = GetNode<Control>("UiLayer/ScreenHost");
             game.ChangeMap(BootMap);
         }
 

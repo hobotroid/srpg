@@ -14,6 +14,14 @@ namespace Saganrpg.Tools
         /// <summary>True when the tool was started with the user arg <c>--force</c> (after <c>--</c> on the command line).</summary>
         public static bool Force => System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--force") >= 0;
 
+        /// <summary>The value after user arg <paramref name="name"/> (e.g. <c>-- --out D:/shots</c>), or null.</summary>
+        public static string UserArg(string name)
+        {
+            var args = OS.GetCmdlineUserArgs();
+            int i = System.Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        }
+
         /// <summary>The one-time import tools must not clobber editor edits: true if <paramref name="resPath"/> doesn't
         /// exist yet or <c>--force</c> was given; otherwise prints that it was skipped.</summary>
         public static bool ShouldWrite(string resPath)

@@ -1,0 +1,52 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://Ui/UiBar.cs" id="1"]
+[ext_resource type="Texture2D" uid="uid://332xjt8ps4db" path="res://assets/tileset24.png" id="2"]
+[ext_resource type="FontFile" uid="uid://duv453n65g5qu" path="res://assets/fonts/chicago_normal.ttf" id="3"]
+
+[sub_resource type="AtlasTexture" id="LeftCap"]
+atlas = ExtResource("2")
+region = Rect2(168, 0, 7, 8)
+
+[sub_resource type="AtlasTexture" id="RightCap"]
+atlas = ExtResource("2")
+region = Rect2(185, 0, 7, 8)
+
+[node name="UiBar" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 88.0
+offset_bottom = 8.0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Fill" type="ColorRect" parent="."]
+layout_mode = 0
+offset_right = 88.0
+offset_bottom = 8.0
+mouse_filter = 2
+color = Color(1, 0, 0, 1)
+
+[node name="RightCap" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 81.0
+offset_right = 88.0
+offset_bottom = 8.0
+mouse_filter = 2
+texture = SubResource("RightCap")
+
+[node name="LeftCap" type="TextureRect" parent="."]
+layout_mode = 0
+offset_right = 7.0
+offset_bottom = 8.0
+mouse_filter = 2
+texture = SubResource("LeftCap")
+
+[node name="Text" type="Label" parent="."]
+layout_mode = 0
+offset_left = -5.0
+offset_top = -6.0
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0)
+theme_override_fonts/font = ExtResource("3")
+theme_override_font_sizes/font_size = 8

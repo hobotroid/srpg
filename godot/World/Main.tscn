@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://World/Main.cs" id="1"]
 [ext_resource type="Script" path="res://World/PlayerController.cs" id="2"]
+[ext_resource type="Theme" path="res://Ui/ui_theme.tres" id="3"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1")
@@ -13,3 +14,16 @@ anchor_mode = 0
 
 [node name="PlayerController" type="Node" parent="."]
 script = ExtResource("2")
+
+[node name="UiLayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="ScreenHost" type="Control" parent="UiLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("3")

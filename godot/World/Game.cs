@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using Saganrpg.Core;
 using Saganrpg.Core.World;
+using Saganrpg.Ui;
 using Saganrpg.World.Objects;
 
 namespace Saganrpg.World
@@ -15,6 +16,8 @@ namespace Saganrpg.World
         /// <summary>Asks for an interaction with an NPC, box or airship (handled by later plans).</summary>
         [Signal] public delegate void InteractRequestedEventHandler(MapObject target);
         [Signal] public delegate void MapChangedEventHandler(string mapName);
+        /// <summary>A screen opened (the screen) or closed (null).</summary>
+        [Signal] public delegate void ScreenChangedEventHandler(Node? screen);
 
         public PartyState Party { get; private set; } = null!;
         public GameMap? CurrentMap { get; private set; }
@@ -36,6 +39,42 @@ namespace Saganrpg.World
 
         /// <summary>Node new maps are added under (Main's MapHost).</summary>
         public Node? MapHost { get; set; }
+
+        /// <summary>Control screens are added under (Main's UiLayer/ScreenHost, which carries the UI theme).</summary>
+        public Control? ScreenHost { get; set; }
+        /// <summary>The open screen, if any. Only one is open at a time.</summary>
+        public Screen? CurrentScreen { get; private set; }
+
+        /// <summary>Frees any open screen, shows <paramref name="s"/> and locks map input.</summary>
+        public void OpenScreen(Screen s)
+        {
+            if (ScreenHost == null) { GD.PushError("Game.OpenScreen: no ScreenHost"); s.QueueFree(); return; }
+            if (s == CurrentScreen) return;
+            if (CurrentScreen != null) Discard(CurrentScreen);
+            CurrentScreen = s;
+            ScreenHost.AddChild(s);
+            InputLocked = true;
+            _unlockPending = false; // a screen closed earlier this tick must not unlock under this one
+            s.OnOpened();
+            EmitSignal(SignalName.ScreenChanged, s);
+        }
+
+        /// <summary>Frees the open screen and releases the input lock at the end of the tick. No-op if none is open.</summary>
+        public void CloseScreen()
+        {
+            if (CurrentScreen == null) return;
+            Discard(CurrentScreen);
+            CurrentScreen = null;
+            UnlockInput();
+            EmitSignal(SignalName.ScreenChanged, default(Variant)); // null screen
+        }
+
+        /// <summary>Detach now, free later: the screen may be the one whose key handler is running.</summary>
+        static void Discard(Screen s)
+        {
+            s.GetParent()?.RemoveChild(s);
+            s.QueueFree();
+        }
 
         /// <summary>The party's characters on the map, leader first (same order as Party.Members).</summary>
         public List<MapCharacter> PartyActors { get; } = new();

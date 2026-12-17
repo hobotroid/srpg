@@ -1,0 +1,82 @@
+#nullable enable
+using System.Collections.Generic;
+using Godot;
+using Saganrpg.Core;
+using Saganrpg.Core.Ui;
+using Saganrpg.World;
+
+namespace Saganrpg.Ui
+{
+    /// <summary>Master's Screen + GameInputScreen: a full-screen layer of named <see cref="MenuBox"/>es, one of
+    /// them current. Keys fire on release: arrows move in the current box, accept/cancel run its actions.
+    /// Open and close screens through <see cref="Game.OpenScreen"/> / <see cref="Game.CloseScreen"/>.</summary>
+    public abstract partial class Screen : Control
+    {
+        static readonly (string Action, Direction Dir)[] MoveActions =
+        {
+            ("move_up", Direction.Up), ("move_down", Direction.Down),
+            ("move_left", Direction.Left), ("move_right", Direction.Right),
+        };
+
+        readonly Dictionary<string, MenuBox> _boxes = new();
+
+        public MenuBox? CurrentBox { get; private set; }
+
+        protected Screen()
+        {
+            MouseFilter = MouseFilterEnum.Ignore;
+            SetAnchorsPreset(LayoutPreset.FullRect);
+        }
+
+        public MenuBox Box(string name) =>
+            _boxes.TryGetValue(name, out var box) ? box : throw new KeyNotFoundException($"{GetType().Name} has no box '{name}'");
+
+        protected MenuBox AddBox(string name, Rect2I rect, MenuLayout layout, int columns = 0)
+        {
+            var box = MenuBox.Create(rect, layout, columns);
+            box.Name = name;
+            _boxes[name] = box;
+            AddChild(box);
+            return box;
+        }
+
+        /// <summary>Makes <paramref name="name"/> the current box, selects its first enabled item and shows the
+        /// pointer there only (and only if it has items).</summary>
+        protected void SwitchBox(string name)
+        {
+            var box = Box(name);
+            foreach (var b in _boxes.Values)
+                if (b != box) b.SetCurrent(false);
+            CurrentBox = box;
+            box.SetCurrent(true);
+        }
+
+        /// <summary>Called by Game.OpenScreen once the screen is in the ScreenHost.</summary>
+        public virtual void OnOpened() { }
+
+        /// <summary>Acts on a released key: move_*, accept or cancel. Anything else, or no current box, does nothing.</summary>
+        public void Press(StringName action)
+        {
+            var box = CurrentBox;
+            if (box == null) return;
+            if (action == "accept") { box.Accept(); return; }
+            if (action == "cancel") { box.Cancel(); return; }
+            foreach (var (a, d) in MoveActions)
+                if (action == a) { box.Move(d); return; }
+        }
+
+        static readonly StringName[] KeyActions = { "accept", "cancel", "move_up", "move_down", "move_left", "move_right" };
+
+        public override void _UnhandledInput(InputEvent e)
+        {
+            if (Game.Instance?.CurrentScreen != this || e.IsEcho()) return;
+            foreach (var action in KeyActions)
+            {
+                if (!e.IsActionReleased(action)) continue;
+                GetViewport()?.SetInputAsHandled();
+                Press(action);
+                return;
+            }
+        }
+    }
+}
