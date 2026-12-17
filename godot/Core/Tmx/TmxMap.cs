@@ -22,8 +22,13 @@ namespace Saganrpg.Core.Tmx
     public sealed record TmxLayer(string Name, int Width, int Height, int[] Gids,
         IReadOnlyDictionary<string, string> Properties, int Order);
 
+    /// <summary>Width/Height fall back to the gid's tile size when the TMX omits them;
+    /// HasExplicitSize says whether both width and height attributes were present.</summary>
     public sealed record TmxObject(string? Name, string? Type, int Gid, int X, int Y, int Width, int Height,
-        IReadOnlyDictionary<string, string> Properties);
+        IReadOnlyDictionary<string, string> Properties)
+    {
+        public bool HasExplicitSize { get; init; }
+    }
 
     public sealed record TmxObjectGroup(string Name, IReadOnlyList<TmxObject> Objects, int Order);
 

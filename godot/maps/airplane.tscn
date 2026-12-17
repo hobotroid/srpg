@@ -9,711 +9,481 @@
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_vxdkb"]
 atlas = ExtResource("6_3555j")
-region = Rect2(240, 1056, 48, 48)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_jllx3"]
-atlas = ExtResource("6_3555j")
-region = Rect2(624, 1056, 48, 48)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_mb56b"]
-atlas = ExtResource("6_3555j")
-region = Rect2(672, 1056, 48, 48)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_rhlt2"]
-atlas = ExtResource("6_3555j")
-region = Rect2(384, 1056, 48, 48)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_yvoov"]
-atlas = ExtResource("6_3555j")
-region = Rect2(288, 672, 48, 48)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_1mcvs"]
-atlas = ExtResource("6_3555j")
 region = Rect2(240, 1104, 48, 48)
 
-[node name="airplane" type="Node2D" unique_id=533208933]
+[node name="airplane" type="Node2D" unique_id=1338775628]
 script = ExtResource("1_xcysl")
 MapName = "airplane"
 PixelSize = Vector2i(4800, 4800)
 BackgroundPath = "res://assets/gfx/blue_sky_with_clouds.jpg"
 CollidableLayers = Array[String](["collision layer"])
 
-[node name="Tile Layer 1" type="TileMapLayer" parent="." unique_id=1206267227]
+[node name="Tile Layer 1" type="TileMapLayer" parent="." unique_id=1569787551]
 tile_map_data = PackedByteArray("AAAHAAQAAQABABcAAAAIAAQAAQADABcAAAAJAAQAAQAEABcAAAAKAAQAAQACABcAAAALAAQAAQADABgAAAAHAAUAAQABABgAAAAIAAUAAQABABgAAAAJAAUAAQABABgAAAAKAAUAAQABABgAAAALAAUAAQABABgAAAAHAAYAAQABABgAAAAIAAYAAQABABgAAAAJAAYAAQABABgAAAAKAAYAAQABABgAAAALAAYAAQABABgAAAAHAAcAAQABABgAAAAIAAcAAQABABgAAAAJAAcAAQABABgAAAAKAAcAAQABABgAAAALAAcAAQABABgAAAAHAAgAAQABABgAAAAIAAgAAQABABgAAAAJAAgAAQABABgAAAAKAAgAAQABABgAAAALAAgAAQABABgAAAAHAAkAAQABABgAAAAIAAkAAQABABgAAAAJAAkAAQABABgAAAAKAAkAAQABABgAAAALAAkAAQABABgAAAAHAAoAAQABABgAAAAIAAoAAQABABgAAAAJAAoAAQABABgAAAAKAAoAAQABABgAAAALAAoAAQABABgAAAAHAAsAAQABABgAAAAIAAsAAQABABgAAAAJAAsAAQABABgAAAAKAAsAAQABABgAAAALAAsAAQABABgAAAAHAAwAAQABABgAAAAIAAwAAQABABgAAAAJAAwAAQABABgAAAAKAAwAAQABABgAAAALAAwAAQABABgAAAAHAA0AAQABABgAAAAIAA0AAQABABgAAAAJAA0AAQABABgAAAAKAA0AAQABABgAAAALAA0AAQABABgAAAAHAA4AAQABABgAAAAIAA4AAQABABgAAAAJAA4AAQABABgAAAAKAA4AAQABABgAAAALAA4AAQABABgAAAAHAA8AAQABABgAAAAIAA8AAQABABgAAAAJAA8AAQABABgAAAAKAA8AAQABABgAAAALAA8AAQABABgAAAAHABAAAQABABkAAAAIABAAAQACABkAAAAJABAAAQACABkAAAAKABAAAQACABkAAAALABAAAQADABkAAAA=")
 tile_set = ExtResource("2_gonwi")
 
-[node name="collision layer" type="TileMapLayer" parent="." unique_id=433038765]
+[node name="collision layer" type="TileMapLayer" parent="." unique_id=1066139188]
 tile_map_data = PackedByteArray("AAAGAAQAAQAAABcAAAAMAAQAAQAEABgAAAAGAAUAAQAAABgAAAAMAAUAAQACABgAAAAGAAYAAQAAABgAAAAMAAYAAQACABgAAAAGAAcAAQAAABgAAAAMAAcAAQACABgAAAAGAAgAAQAAABgAAAAMAAgAAQACABgAAAAGAAkAAQAAABgAAAAMAAkAAQACABgAAAAGAAoAAQAAABgAAAAMAAoAAQACABgAAAAGAAsAAQAAABgAAAAMAAsAAQACABgAAAAGAAwAAQAAABgAAAAMAAwAAQACABgAAAAGAA0AAQAAABgAAAAMAA0AAQACABgAAAAGAA4AAQAAABgAAAAMAA4AAQACABgAAAAGAA8AAQAAABgAAAAMAA8AAQACABgAAAAGABAAAQAAABkAAAAMABAAAQAEABkAAAA=")
 tile_set = ExtResource("2_gonwi")
 
-[node name="Actors" type="Node2D" parent="." unique_id=1184957399]
+[node name="Actors" type="Node2D" parent="." unique_id=1735683336]
 y_sort_enabled = true
 
-[node name="PlayerStart" type="Node2D" parent="Actors" unique_id=1777150697]
+[node name="PlayerStart" type="Node2D" parent="Actors" unique_id=711390487]
 position = Vector2(432, 432)
 script = ExtResource("3_foetq")
 Size = Vector2i(48, 48)
 
-[node name="Wall" type="Node2D" parent="Actors" unique_id=1142962764]
+[node name="Wall" type="Node2D" parent="Actors" unique_id=1121680288]
 position = Vector2(337, 801)
 script = ExtResource("4_xb1tw")
 Size = Vector2i(239, 12)
 
-[node name="Wall_2" type="Node2D" parent="Actors" unique_id=1252396118]
+[node name="Wall_2" type="Node2D" parent="Actors" unique_id=458606652]
 position = Vector2(337, 214)
 script = ExtResource("4_xb1tw")
 Size = Vector2i(239, 12)
 
-[node name="Prop" type="Node2D" parent="Actors" unique_id=1687966181]
-position = Vector2(481, 613)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop" unique_id=739702903]
-texture = SubResource("AtlasTexture_vxdkb")
-centered = false
-
-[node name="Prop_2" type="Node2D" parent="Actors" unique_id=1033907603]
-position = Vector2(740, 502)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_2" unique_id=928686380]
-texture = SubResource("AtlasTexture_vxdkb")
-centered = false
-
-[node name="Prop_3" type="Node2D" parent="Actors" unique_id=59005085]
-position = Vector2(480, 669)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_3" unique_id=358500173]
-texture = SubResource("AtlasTexture_vxdkb")
-centered = false
-
-[node name="Prop_4" type="Node2D" parent="Actors" unique_id=990525263]
-position = Vector2(767, 661)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_4" unique_id=1816981910]
-texture = SubResource("AtlasTexture_vxdkb")
-centered = false
-
-[node name="Prop_5" type="Node2D" parent="Actors" unique_id=830830518]
-position = Vector2(336, 519)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_5" unique_id=1460486707]
-texture = SubResource("AtlasTexture_vxdkb")
-centered = false
-
-[node name="Prop_6" type="Node2D" parent="Actors" unique_id=2110580900]
-position = Vector2(688, 663)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_6" unique_id=970820245]
-texture = SubResource("AtlasTexture_vxdkb")
-centered = false
-
-[node name="Prop_7" type="Node2D" parent="Actors" unique_id=21658386]
-position = Vector2(648, 525)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_7" unique_id=650231567]
-texture = SubResource("AtlasTexture_vxdkb")
-centered = false
-
-[node name="Prop_8" type="Node2D" parent="Actors" unique_id=277171440]
-position = Vector2(663, 403)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_8" unique_id=1425965690]
-texture = SubResource("AtlasTexture_vxdkb")
-centered = false
-
-[node name="Prop_9" type="Node2D" parent="Actors" unique_id=1729028132]
-position = Vector2(667, 779)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_9" unique_id=1466579402]
-texture = SubResource("AtlasTexture_jllx3")
-centered = false
-
-[node name="Prop_10" type="Node2D" parent="Actors" unique_id=2015632720]
-position = Vector2(739, 777)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_10" unique_id=874036454]
-texture = SubResource("AtlasTexture_jllx3")
-centered = false
-
-[node name="Prop_11" type="Node2D" parent="Actors" unique_id=1609007432]
-position = Vector2(320, 431)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_11" unique_id=1802010874]
-texture = SubResource("AtlasTexture_jllx3")
-centered = false
-
-[node name="Prop_12" type="Node2D" parent="Actors" unique_id=252604313]
-position = Vector2(747, 835)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_12" unique_id=667842324]
-texture = SubResource("AtlasTexture_jllx3")
-centered = false
-
-[node name="Prop_13" type="Node2D" parent="Actors" unique_id=692301984]
-position = Vector2(681, 825)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_13" unique_id=356507135]
-texture = SubResource("AtlasTexture_jllx3")
-centered = false
-
-[node name="Prop_14" type="Node2D" parent="Actors" unique_id=744920766]
-position = Vector2(724, 383)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_14" unique_id=194181779]
-texture = SubResource("AtlasTexture_mb56b")
-centered = false
-
-[node name="Prop_15" type="Node2D" parent="Actors" unique_id=1455283780]
-position = Vector2(793, 383)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_15" unique_id=1472976321]
-texture = SubResource("AtlasTexture_mb56b")
-centered = false
-
-[node name="Prop_16" type="Node2D" parent="Actors" unique_id=1734790324]
-position = Vector2(836, 443)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_16" unique_id=898064234]
-texture = SubResource("AtlasTexture_mb56b")
-centered = false
-
-[node name="Prop_17" type="Node2D" parent="Actors" unique_id=1121828922]
-position = Vector2(544, 622)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_17" unique_id=1772943740]
-texture = SubResource("AtlasTexture_mb56b")
-centered = false
-
-[node name="Prop_18" type="Node2D" parent="Actors" unique_id=1293819961]
-position = Vector2(865, 593)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_18" unique_id=1591737506]
-texture = SubResource("AtlasTexture_mb56b")
-centered = false
-
-[node name="Prop_19" type="Node2D" parent="Actors" unique_id=1291731065]
-position = Vector2(336, 661)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_19" unique_id=823331618]
-texture = SubResource("AtlasTexture_rhlt2")
-centered = false
-
-[node name="Prop_20" type="Node2D" parent="Actors" unique_id=1563044120]
-position = Vector2(384, 663)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_20" unique_id=651765457]
-texture = SubResource("AtlasTexture_yvoov")
-centered = false
-
-[node name="Prop_21" type="Node2D" parent="Actors" unique_id=1492778938]
-position = Vector2(192, 538)
-script = ExtResource("5_f2a7r")
-Collision = Rect2i(0, 47, 48, 1)
-Size = Vector2i(48, 48)
-
-[node name="Sprite" type="Sprite2D" parent="Actors/Prop_21" unique_id=879816713]
-texture = SubResource("AtlasTexture_yvoov")
-centered = false
-
-[node name="airplane_seat" type="Node2D" parent="Actors" unique_id=2076358007]
+[node name="airplane_seat" type="Node2D" parent="Actors" unique_id=1037871075]
 position = Vector2(336, 672)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat" unique_id=2146346002]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat" unique_id=1877350177]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_2" type="Node2D" parent="Actors" unique_id=1396904641]
+[node name="airplane_seat_2" type="Node2D" parent="Actors" unique_id=1584221988]
 position = Vector2(384, 672)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_2" unique_id=143121231]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_2" unique_id=1249919825]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_3" type="Node2D" parent="Actors" unique_id=1135769441]
+[node name="airplane_seat_3" type="Node2D" parent="Actors" unique_id=125110336]
 position = Vector2(384, 624)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_3" unique_id=1729774630]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_3" unique_id=305790377]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_4" type="Node2D" parent="Actors" unique_id=1011646795]
+[node name="airplane_seat_4" type="Node2D" parent="Actors" unique_id=1194681776]
 position = Vector2(336, 624)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_4" unique_id=1146342446]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_4" unique_id=578334601]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_5" type="Node2D" parent="Actors" unique_id=266169031]
+[node name="airplane_seat_5" type="Node2D" parent="Actors" unique_id=2106922754]
 position = Vector2(384, 720)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_5" unique_id=1668757364]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_5" unique_id=1732494711]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_6" type="Node2D" parent="Actors" unique_id=1840070512]
+[node name="airplane_seat_6" type="Node2D" parent="Actors" unique_id=1974930964]
 position = Vector2(336, 720)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_6" unique_id=1788289690]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_6" unique_id=1487496727]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_7" type="Node2D" parent="Actors" unique_id=24144702]
+[node name="airplane_seat_7" type="Node2D" parent="Actors" unique_id=1660021172]
 position = Vector2(384, 432)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_7" unique_id=1821666210]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_7" unique_id=725346601]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_8" type="Node2D" parent="Actors" unique_id=1404442134]
+[node name="airplane_seat_8" type="Node2D" parent="Actors" unique_id=113281363]
 position = Vector2(336, 432)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_8" unique_id=1109546300]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_8" unique_id=181934748]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_9" type="Node2D" parent="Actors" unique_id=1068442845]
+[node name="airplane_seat_9" type="Node2D" parent="Actors" unique_id=1718077948]
 position = Vector2(384, 480)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_9" unique_id=769633552]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_9" unique_id=1964619576]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_10" type="Node2D" parent="Actors" unique_id=508177441]
+[node name="airplane_seat_10" type="Node2D" parent="Actors" unique_id=1317441059]
 position = Vector2(336, 480)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_10" unique_id=1306187245]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_10" unique_id=2095603741]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_11" type="Node2D" parent="Actors" unique_id=1151692186]
+[node name="airplane_seat_11" type="Node2D" parent="Actors" unique_id=543422542]
 position = Vector2(384, 528)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_11" unique_id=1102322948]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_11" unique_id=1946154451]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_12" type="Node2D" parent="Actors" unique_id=531115155]
+[node name="airplane_seat_12" type="Node2D" parent="Actors" unique_id=1318816098]
 position = Vector2(336, 528)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_12" unique_id=952657316]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_12" unique_id=57397785]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_13" type="Node2D" parent="Actors" unique_id=677335233]
+[node name="airplane_seat_13" type="Node2D" parent="Actors" unique_id=1887745731]
 position = Vector2(384, 576)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_13" unique_id=1519293727]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_13" unique_id=1319882581]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_14" type="Node2D" parent="Actors" unique_id=1416388915]
+[node name="airplane_seat_14" type="Node2D" parent="Actors" unique_id=1262791128]
 position = Vector2(336, 576)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_14" unique_id=787291341]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_14" unique_id=1692727804]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_15" type="Node2D" parent="Actors" unique_id=328930569]
+[node name="airplane_seat_15" type="Node2D" parent="Actors" unique_id=1747177018]
 position = Vector2(480, 672)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_15" unique_id=250786930]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_15" unique_id=1574527254]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_16" type="Node2D" parent="Actors" unique_id=583734944]
+[node name="airplane_seat_16" type="Node2D" parent="Actors" unique_id=1389359986]
 position = Vector2(480, 432)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_16" unique_id=650721266]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_16" unique_id=225260227]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_17" type="Node2D" parent="Actors" unique_id=2115204908]
+[node name="airplane_seat_17" type="Node2D" parent="Actors" unique_id=1395126378]
 position = Vector2(528, 480)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_17" unique_id=1614877083]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_17" unique_id=1125693786]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_18" type="Node2D" parent="Actors" unique_id=1768396916]
+[node name="airplane_seat_18" type="Node2D" parent="Actors" unique_id=156857110]
 position = Vector2(480, 576)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_18" unique_id=161367249]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_18" unique_id=1240853843]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_19" type="Node2D" parent="Actors" unique_id=1839818109]
+[node name="airplane_seat_19" type="Node2D" parent="Actors" unique_id=1010117740]
 position = Vector2(528, 576)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_19" unique_id=1801471958]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_19" unique_id=208232043]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_20" type="Node2D" parent="Actors" unique_id=507402588]
+[node name="airplane_seat_20" type="Node2D" parent="Actors" unique_id=344839998]
 position = Vector2(480, 528)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_20" unique_id=1875287240]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_20" unique_id=803556221]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_21" type="Node2D" parent="Actors" unique_id=1002288918]
+[node name="airplane_seat_21" type="Node2D" parent="Actors" unique_id=347328143]
 position = Vector2(528, 528)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_21" unique_id=458692090]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_21" unique_id=269339601]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_22" type="Node2D" parent="Actors" unique_id=222902387]
+[node name="airplane_seat_22" type="Node2D" parent="Actors" unique_id=1138061316]
 position = Vector2(528, 672)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_22" unique_id=837467173]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_22" unique_id=972720905]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_23" type="Node2D" parent="Actors" unique_id=834263307]
+[node name="airplane_seat_23" type="Node2D" parent="Actors" unique_id=42850981]
 position = Vector2(480, 480)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_23" unique_id=180431829]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_23" unique_id=532506521]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_24" type="Node2D" parent="Actors" unique_id=903299586]
+[node name="airplane_seat_24" type="Node2D" parent="Actors" unique_id=874338956]
 position = Vector2(528, 624)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_24" unique_id=803448762]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_24" unique_id=762583771]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_25" type="Node2D" parent="Actors" unique_id=1775095791]
+[node name="airplane_seat_25" type="Node2D" parent="Actors" unique_id=792384642]
 position = Vector2(528, 432)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_25" unique_id=26966015]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_25" unique_id=26384834]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_26" type="Node2D" parent="Actors" unique_id=792376900]
+[node name="airplane_seat_26" type="Node2D" parent="Actors" unique_id=1873885532]
 position = Vector2(528, 720)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_26" unique_id=521134963]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_26" unique_id=1078038079]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_27" type="Node2D" parent="Actors" unique_id=181583345]
+[node name="airplane_seat_27" type="Node2D" parent="Actors" unique_id=498811058]
 position = Vector2(480, 720)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_27" unique_id=2007775328]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_27" unique_id=1691936734]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_28" type="Node2D" parent="Actors" unique_id=1028836076]
+[node name="airplane_seat_28" type="Node2D" parent="Actors" unique_id=594043128]
 position = Vector2(480, 624)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_28" unique_id=868381880]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_28" unique_id=1972184587]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_29" type="Node2D" parent="Actors" unique_id=501523999]
+[node name="airplane_seat_29" type="Node2D" parent="Actors" unique_id=1213806189]
 position = Vector2(384, 384)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_29" unique_id=148971207]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_29" unique_id=1635073196]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_30" type="Node2D" parent="Actors" unique_id=63774097]
+[node name="airplane_seat_30" type="Node2D" parent="Actors" unique_id=1472177046]
 position = Vector2(480, 384)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_30" unique_id=1275622354]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_30" unique_id=1943734225]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_31" type="Node2D" parent="Actors" unique_id=1043630944]
+[node name="airplane_seat_31" type="Node2D" parent="Actors" unique_id=1283573468]
 position = Vector2(528, 384)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_31" unique_id=1762844487]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_31" unique_id=1281427708]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_32" type="Node2D" parent="Actors" unique_id=1449332792]
+[node name="airplane_seat_32" type="Node2D" parent="Actors" unique_id=581694766]
 position = Vector2(336, 384)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_32" unique_id=483142639]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_32" unique_id=243601765]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_33" type="Node2D" parent="Actors" unique_id=178562084]
+[node name="airplane_seat_33" type="Node2D" parent="Actors" unique_id=2069269621]
 position = Vector2(384, 336)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_33" unique_id=876741592]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_33" unique_id=1862754333]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_34" type="Node2D" parent="Actors" unique_id=420008728]
+[node name="airplane_seat_34" type="Node2D" parent="Actors" unique_id=1052824373]
 position = Vector2(480, 336)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_34" unique_id=2039026392]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_34" unique_id=2115130783]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_35" type="Node2D" parent="Actors" unique_id=1673520147]
+[node name="airplane_seat_35" type="Node2D" parent="Actors" unique_id=387587165]
 position = Vector2(336, 336)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_35" unique_id=304629504]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_35" unique_id=1512890825]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_36" type="Node2D" parent="Actors" unique_id=264571190]
+[node name="airplane_seat_36" type="Node2D" parent="Actors" unique_id=2002533882]
 position = Vector2(528, 336)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_36" unique_id=594610030]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_36" unique_id=1109060039]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_37" type="Node2D" parent="Actors" unique_id=354290233]
+[node name="airplane_seat_37" type="Node2D" parent="Actors" unique_id=1516885496]
 position = Vector2(384, 288)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_37" unique_id=1561362877]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_37" unique_id=1636805019]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_38" type="Node2D" parent="Actors" unique_id=1634307521]
+[node name="airplane_seat_38" type="Node2D" parent="Actors" unique_id=129415755]
 position = Vector2(336, 288)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_38" unique_id=711321879]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_38" unique_id=1953902450]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_39" type="Node2D" parent="Actors" unique_id=1126527533]
+[node name="airplane_seat_39" type="Node2D" parent="Actors" unique_id=2000875963]
 position = Vector2(480, 288)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_39" unique_id=139390527]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_39" unique_id=267414641]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="airplane_seat_40" type="Node2D" parent="Actors" unique_id=2145707764]
+[node name="airplane_seat_40" type="Node2D" parent="Actors" unique_id=509777525]
 position = Vector2(528, 288)
 script = ExtResource("5_f2a7r")
 Collidable = true
 Collision = Rect2i(6, 40, 36, 5)
 Size = Vector2i(48, 48)
 
-[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_40" unique_id=107752732]
-texture = SubResource("AtlasTexture_1mcvs")
+[node name="Sprite" type="Sprite2D" parent="Actors/airplane_seat_40" unique_id=1176893244]
+texture = SubResource("AtlasTexture_vxdkb")
 centered = false
 
-[node name="rear overlap" type="TileMapLayer" parent="." unique_id=253218074]
+[node name="rear overlap" type="TileMapLayer" parent="." unique_id=256145293]
 tile_map_data = PackedByteArray("AAAGABAAAQAAABoAAAAHABAAAQABABoAAAAIABAAAQACABoAAAAJABAAAQACABoAAAAKABAAAQACABoAAAALABAAAQADABoAAAAMABAAAQAEABoAAAA=")
 tile_set = ExtResource("2_gonwi")

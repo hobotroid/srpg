@@ -11,8 +11,6 @@ namespace Saganrpg.Tools
     /// <summary>Headless check of the imported map scenes. Prints VERIFY OK and exits 0, else exits 1.</summary>
     public partial class ImportSmoke : Node
     {
-        public static readonly string[] MapNames = { "plane2", "mode7", "moon", "airplane", "castle", "dungeon", "dungeon2", "test" };
-
         int _failures;
 
         public override void _Ready()
@@ -45,7 +43,7 @@ namespace Saganrpg.Tools
         void Run()
         {
             var maps = new Dictionary<string, GameMap>();
-            foreach (var n in MapNames)
+            foreach (var n in ImportMaps.MapNames)
             {
                 var m = LoadMap(n);
                 if (m == null) continue;
@@ -81,8 +79,19 @@ namespace Saganrpg.Tools
                 if (maps.TryGetValue(n, out var m))
                     Check(Objects<Portal>(m).Any(), $"{n} needs at least one Portal");
 
+            foreach (var n in new[] { "castle", "dungeon", "dungeon2" })
+                if (maps.TryGetValue(n, out var m))
+                    Check(Objects<Portal>(m).Any(p => p.Destination == "mode7"), $"{n} needs a Portal to mode7");
+
             if (maps.TryGetValue("airplane", out var air))
+            {
                 Check(air.BackgroundPath.EndsWith("blue_sky_with_clouds.jpg"), $"airplane BackgroundPath '{air.BackgroundPath}'");
+                Check(Objects<PlayerStart>(air).Count() == 1, $"airplane PlayerStart count {Objects<PlayerStart>(air).Count()}");
+                // master never created gid objects without width/height (only character-typed ones)
+                Check(!Objects<Prop>(air).Any(p => !p.Collidable && p.Name.ToString().StartsWith("Prop")), "airplane has untyped width-less props");
+            }
+            if (maps.TryGetValue("plane2", out var p2))
+                Check(!Objects<Prop>(p2).Any(p => p.Position == new Vector2(564, 237)), "plane2 must not have the width-less prop at 564,237");
         }
 
         /// <summary>The rect a cell's tile is drawn at, the way TileMapLayer draws it:

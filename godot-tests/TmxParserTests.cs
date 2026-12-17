@@ -41,6 +41,16 @@ namespace Saganrpg.Core.Tests
         }
 
         [Fact]
+        public void Object_HasExplicitSize_ReflectsRawAttributes()
+        {
+            var objs = Load("plane2").ObjectGroups.SelectMany(g => g.Objects).ToList();
+            Assert.True(Find(Load("plane2"), "door").HasExplicitSize);
+            var gidOnly = objs.First(o => o.Gid == 3792);
+            Assert.False(gidOnly.HasExplicitSize);
+            Assert.Equal(48, gidOnly.Width); // size still filled from the tileset
+        }
+
+        [Fact]
         public void Plane2_TilesetForGid()
         {
             var m = Load("plane2");

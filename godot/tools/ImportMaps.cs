@@ -266,6 +266,12 @@ namespace Saganrpg.Tools
             if (ch != null || o.Gid != 0)
             {
                 if (o.Gid == 0) { Warn($"{ctx.Name}: object of type '{type}' has no gid; skipped {Describe(o)}"); return; }
+                // master's generic-object branch only fired when the TMX gave both width and height
+                if (ch == null && !o.HasExplicitSize)
+                {
+                    Warn($"{ctx.Name}: gid object without width/height was never created on master; skipped {Describe(o)}");
+                    return;
+                }
                 var size = ObjSize(ctx, o);
                 bool flag = Prop("collidable") == "1";
                 var prop = new Prop

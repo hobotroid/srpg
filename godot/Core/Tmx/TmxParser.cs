@@ -73,7 +73,10 @@ namespace Saganrpg.Core.Tmx
                 if (best != null) { w = best.TileWidth; h = best.TileHeight; }
             }
             return new TmxObject((string?)o.Attribute("name"), (string?)o.Attribute("type"),
-                gid, Int(o, "x"), Int(o, "y"), w, h, Props(o));
+                gid, Int(o, "x"), Int(o, "y"), w, h, Props(o))
+            {
+                HasExplicitSize = o.Attribute("width") != null && o.Attribute("height") != null,
+            };
         }
 
         static IReadOnlyDictionary<string, string> Props(XElement el)
