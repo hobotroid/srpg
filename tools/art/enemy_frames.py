@@ -4,11 +4,13 @@ write their SpriteFrames (data/frames/*.tres) and previews (docs/art/enemies/).
 Every frame is built from the creature's own pixels in the sheet: cut-out parts are moved, re-posed (rotated
 RotSprite-style, so outlines stay one pixel and nothing is smoothed) or redrawn in the creature's palette.
 
-    tvrtle             combat: its still          attack: the screen flares, a light cone fans out and fades
+    tvrtle             combat: a hover            attack: the screen flares, a light cone fans out and fades
     chickitten(_purple) combat: a hop (crouch, up about 10 px, land)
     dogs               combat: both weeners flaccid, then both erect
-    maymum             combat: his right arm (the visible one) slowly rises into a gesture at the party
-    flitch             combat: a gentle bob       attack: the crotch blade spins while the right arm swipes
+    maymum             combat: his right arm (the visible one) slowly rises into a gesture at the party;
+                               the forearm and hand are redrawn as pixel art for each key pose
+    flitch             combat: a gentle bob       attack: the right arm swipes; both: a new circular saw at
+                               the crotch, teeth placed per frame so it spins
     moon_pig           combat: a fast scuttle back and forth on busily alternating legs
 
 Placement: frames go into 48-px cells that are fully transparent and referenced by nothing (no region in
@@ -213,12 +215,29 @@ def tvrtle(sheet):
     sat = rgb.max(axis=2) - rgb.min(axis=2)
     screen = box & (still[..., 3] == 255) & ((sat > 40) | (rgb.min(axis=2) > 235))
 
+    SINK = 4              # the hover dips this far below the still's height
     W, H = 240, 96
     LIGHT = (255, 250, 214)
+    ground = still.copy()
+    ground[~is_shadow(still)] = 0
+
+    def shadow_for(d):
+        """The ground shadow, a little wider when the turtle hovers lower."""
+        s = ground.copy()
+        k = d // 2 + (1 if d >= 3 else 0)
+        if k:
+            for y in range(s.shape[0]):
+                xs = np.nonzero(s[y, :, 3])[0]
+                if len(xs):
+                    lo, hi = xs.min(), xs.max()
+                    s[y, max(0, lo - k):lo] = s[y, lo]
+                    s[y, hi + 1:hi + 1 + k] = s[y, hi]
+        return s
     APEX_X = 94
 
     def screen_lit(t):
         img = still.copy()
+        img[is_shadow(still)] = 0
         for y, x in zip(*np.nonzero(screen)):
             img[y, x, :3] = lerp(tuple(int(v) for v in img[y, x, :3]), LIGHT, t)
         return img
@@ -255,22 +274,28 @@ def tvrtle(sheet):
         c[c[..., 3] == 0] = 0
         return c
 
-    def frame(lit, length, alpha, phase):
-        img = canvas(W, H)
-        over(img, screen_lit(lit))
-        over(img, cone(length, alpha, phase))
-        return Frame(img)
+    def frame(d, lit=0.0, length=0.0, alpha=0.0, phase=0, w=W, duration=1.0):
+        """The turtle (and its broadcast) d px below the still's height, over its shadow."""
+        img = canvas(w, H + SINK)
+        over(img, shadow_for(d))
+        fly = canvas(W, H)
+        over(fly, screen_lit(lit))
+        over(fly, cone(length, alpha, phase))
+        over(img, fly[:, :w], 0, d)
+        return Frame(img, duration=duration)
 
+    # the hover: eased at the top and bottom
+    hover = [frame(d, w=TVRTLE[2]) for d in (0, 0, 1, 3, 4, 4, 3, 1)]
     attack = [
-        frame(0.55, 0.0, 0.0, 0),
-        frame(1.0, 0.0, 0.0, 0),
-        frame(1.0, 0.4, 0.85, 0),
-        frame(1.0, 1.0, 1.0, 1),
-        frame(1.0, 1.0, 1.0, 3),
-        frame(0.8, 1.0, 0.55, 2),
-        frame(0.4, 1.0, 0.25, 0),
+        frame(0, 0.55),
+        frame(1, 1.0),
+        frame(2, 1.0, 0.4, 0.85, 0),
+        frame(2, 1.0, 1.0, 1.0, 1),
+        frame(2, 1.0, 1.0, 1.0, 3),
+        frame(1, 0.8, 1.0, 0.55, 2),
+        frame(0, 0.4, 1.0, 0.25, 0),
     ]
-    return [Anim('tvrtle', 'combat', 6.25, True, [Frame(rect=TVRTLE)]),
+    return [Anim('tvrtle', 'combat', 7.0, True, hover),
             Anim('tvrtle', 'attack', 10.0, False, attack)]
 
 
@@ -371,9 +396,11 @@ def dogs(sheet):
 # the top edge of his forearm, which is also the outline of the thigh above it (sheet coordinates)
 MAY_FOREARM_TOP = [(40, 693), (44, 695), (50, 701), (60, 706), (66, 708), (81, 708), (90, 710),
                    (98, 713), (104, 717), (108, 718)]
-MAY_ELBOW = (17, 687)          # pivot of the forearm
-MAY_WRIST = (79, 712)          # pivot of the hand's flick
-MAY_ELBOW_KEEP = 9             # radius of the joint kept in place under the moving forearm
+MAY_ELBOW = (16, 684)          # centre of the elbow, where the redrawn forearm starts
+MAY_CUT = 684                  # sheet row where the upper arm ends and the redrawn elbow begins
+MAY_FOREARM = 62               # elbow to wrist
+MAY_HAND = 1.2                 # the hand outlines below are drawn at this scale
+MAY_LIGHT, MAY_MID, MAY_DARK = (231, 221, 207, 255), (205, 192, 175, 255), (160, 150, 137, 255)
 
 
 def maymum(sheet):
@@ -381,8 +408,6 @@ def maymum(sheet):
     ox, oy = MAYMUM[0], MAYMUM[1]
     H, W = still.shape[:2]
     top = [(x - ox, y - oy) for x, y in MAY_FOREARM_TOP]
-    elbow = (MAY_ELBOW[0] - ox + 0.5, MAY_ELBOW[1] - oy + 0.5)
-    wrist = (MAY_WRIST[0] - ox + 0.5, MAY_WRIST[1] - oy + 0.5)
 
     def line_y(x):
         for (x0, y0), (x1, y1) in zip(top, top[1:]):
@@ -410,19 +435,8 @@ def maymum(sheet):
                     fore[y, x] = True
                 if y > int(round(ly)):
                     gone[y, x] = True
-    piece = still.copy()
-    piece[~fore | sh] = 0
-    hand_mask = np.zeros((H, W), bool)
-    hand_mask[:, MAY_WRIST[0] - ox:] = True
-    hand = piece.copy()
-    hand[~hand_mask] = 0
-    arm = piece.copy()
-    arm[hand_mask] = 0
-
     base = still.copy()
-    ys, xs = np.mgrid[0:H, 0:W]
-    joint = (xs + 0.5 - elbow[0]) ** 2 + (ys + 0.5 - elbow[1]) ** 2 <= MAY_ELBOW_KEEP ** 2
-    base[gone & ~joint] = 0
+    base[gone] = 0
     # the thigh now meets the ground along the forearm's old top edge: give it a short shadow
     for x in range(top[0][0], top[-1][0] + 1):
         ly = int(round(line_y(x)))
@@ -434,45 +448,108 @@ def maymum(sheet):
         for x in range(20, 42):
             if sh[y, x] and base[y, x, 3] == 0:
                 base[y, x] = SHADOW
+    upper = (base[..., 3] == 255) & (np.arange(H)[:, None] < MAY_CUT - oy) & (np.arange(W)[None, :] <= 30)
 
-    def pose(deg, flick=0.0, duration=1.0):
-        if deg == 0 and flick == 0:
-            return Frame(rect=MAYMUM, duration=duration)
-        forearm = arm.copy()
-        over(forearm, rotate(hand, wrist, flick))
+    ys, xs = np.mgrid[0:H, 0:W]
+    px, py = xs + 0.5, ys + 0.5
+    C = (MAY_ELBOW[0] - ox + 0.5, MAY_ELBOW[1] - oy + 0.5)
+
+    def mask_of(pts=None, circle=None, ellipse=None):
+        im = Image.new('L', (W, H), 0)
+        d = ImageDraw.Draw(im)
+        if pts:
+            d.polygon([(x - 0.5, y - 0.5) for x, y in pts], fill=1)
+        if circle:
+            (cx, cy), r = circle
+            d.ellipse([cx - r - 0.5, cy - r - 0.5, cx + r - 0.5, cy + r - 0.5], fill=1)
+        if ellipse:
+            x0, y0, x1, y1 = ellipse
+            d.ellipse([x0, y0, x1, y1], fill=1)
+        return np.array(im, bool)
+
+    def edge(m, against):
+        """Pixels of m with a 4-neighbour outside `against`."""
+        o = np.pad(~against, 1, constant_values=True)
+        return m & (o[:-2, 1:-1] | o[2:, 1:-1] | o[1:-1, :-2] | o[1:-1, 2:])
+
+    def arm_pose(angle, open_hand=False, tilt=0.0, duration=1.0):
+        """The forearm and hand drawn fresh as pixel art: the forearm raised `angle` degrees above level,
+        bent at an elbow resting on the ground beside him."""
+        th = math.radians(angle)
+        d = (math.cos(th), -math.sin(th))
+        n = (-math.sin(th), -math.cos(th))          # the forearm's upper side
+        Wr = (C[0] + MAY_FOREARM * d[0], C[1] + MAY_FOREARM * d[1])
+        re, rw = 9.0, 7.0
+        fore_m = mask_of([(C[0] + n[0] * re, C[1] + n[1] * re), (Wr[0] + n[0] * rw, Wr[1] + n[1] * rw),
+                          (Wr[0] - n[0] * rw, Wr[1] - n[1] * rw), (C[0] - n[0] * re, C[1] - n[1] * re)],
+                         circle=(C, re))
+        # the hand, in its own frame from the wrist: u along the fingers, v towards the thumb side
+        ht = th + math.radians(tilt)
+        hd = (math.cos(ht), -math.sin(ht))
+        hn = (-math.sin(ht), -math.cos(ht))
+
+        def hp(u, v):
+            u, v = u * MAY_HAND, v * MAY_HAND
+            return (Wr[0] + hd[0] * u + hn[0] * v, Wr[1] + hd[1] * u + hn[1] * v)
+        if open_hand:
+            palm = [(-2, 6), (6, 7), (12, 6), (25, 7), (27, 4), (27, -3), (24, -6), (12, -7), (4, -7), (-2, -6)]
+            thumb = [(3, 6), (8, 12), (12, 14), (14, 12), (12, 8), (9, 6)]
+            lines = [((14, 3.5), (25, 3.5)), ((14, 0.5), (26, 0.5)), ((14, -2.5), (25, -2.5))]
+        else:
+            palm = [(-2, 6), (6, 7), (13, 6), (20, 5), (22, 2), (22, -3), (19, -6), (12, -7), (4, -7), (-2, -6)]
+            thumb = [(4, 6), (9, 9), (14, 9), (15, 7), (11, 5)]
+            lines = [((14, 2.5), (19, 2.0)), ((14, -0.5), (20, -0.5)), ((14, -3.5), (18, -3.5))]
+        palm_m = mask_of([hp(u, v) for u, v in palm])
+        thumb_m = mask_of([hp(u, v) for u, v in thumb])
+        hand_m = palm_m | thumb_m
+        # the elbow: the upper arm's end, rounded under it
+        cap_m = mask_of(ellipse=(3.5, MAY_CUT - oy - 6.5, 28.5, MAY_CUT - oy + 6.5))
+        cap_m &= py > MAY_CUT - oy - 1
+
         img = base.copy()
-        over(img, rotate(forearm, elbow, deg))
-        tidy_arm(img)
-        return Frame(img, duration=duration)
-
-    def tidy_arm(img):
-        """Close the outline round the moved elbow and forearm, and give them a drop shadow."""
-        zone = np.zeros((H, W), bool)
-        zone[100:, :70] = True
-        a = img[..., 3]
-        skin = (a == 255) & (img[..., :3].astype(int).sum(axis=2) > 60)
-        empty = (a < 255)
-        sp = np.pad(skin, 1)
-        touch = sp[:-2, 1:-1] | sp[2:, 1:-1] | sp[1:-1, :-2] | sp[1:-1, 2:]
-        img[zone & empty & touch] = BLACK
+        # flesh ramp by side: the light falls on the forearm's upper side
+        t = ((px - C[0]) * n[0] + (py - C[1]) * n[1])
+        along = np.clip(((px - C[0]) * d[0] + (py - C[1]) * d[1]) / MAY_FOREARM, 0, 1)
+        r = re + (rw - re) * along
+        tn = t / r
+        tone = np.where(tn > 0.45, 1, np.where(tn > -0.1, 0, np.where(tn > -0.55, 1, 2)))
+        th_ = ((px - Wr[0]) * hn[0] + (py - Wr[1]) * hn[1])
+        htone = np.where(th_ > 2, 0, np.where(th_ > -4, 1, 2))
+        ramp = [MAY_LIGHT, MAY_MID, MAY_DARK]
+        lower = cap_m | fore_m | hand_m
+        img[cap_m & ~fore_m & ~hand_m] = MAY_DARK
+        img[cap_m & ~fore_m & ~hand_m & (py < MAY_CUT - oy + 2)] = MAY_MID
+        for k in range(3):
+            img[fore_m & ~hand_m & (tone == k)] = ramp[k]
+            img[hand_m & (htone == k)] = ramp[k]
+        # finger creases, in the shadow tone
+        crease = Image.new('L', (W, H), 0)
+        cd = ImageDraw.Draw(crease)
+        for p0, p1 in lines:
+            a0, a1 = hp(*p0), hp(*p1)
+            cd.line([(a0[0] - 0.5, a0[1] - 0.5), (a1[0] - 0.5, a1[1] - 0.5)], fill=1)
+        img[np.array(crease, bool) & hand_m] = MAY_DARK
+        # where the thumb lies over the palm
+        img[edge(thumb_m & ~palm_m, thumb_m & ~palm_m | ~palm_m)] = MAY_DARK
+        # one outline: the forearm and hand against everything but the elbow; the elbow against the ground
+        front = fore_m | hand_m
+        line = edge(front, front | (cap_m & (py > C[1]))) | edge(cap_m & ~front, lower | upper)
+        img[line] = BLACK
+        # a drop shadow under what now lies on the ground
         solid = img[..., 3] == 255
         cast = np.zeros_like(solid)
-        cast[3:, :-2] = solid[:-3, 2:]
+        cast[2:, :-2] = solid[:-2, 2:]
+        zone = (py > MAY_CUT - oy - 2) & (px < 45)
         img[zone & cast & (img[..., 3] == 0)] = SHADOW
-
+        return Frame(img, duration=duration)
 
     frames = [
-        pose(0, duration=4.0),
-        pose(9),
-        pose(20),
-        pose(32),
-        pose(43),
-        pose(50, duration=3.0),
-        pose(50, flick=16, duration=2.0),
-        pose(50, duration=2.0),
-        pose(38),
-        pose(24),
-        pose(10),
+        Frame(rect=MAYMUM, duration=4.0),
+        arm_pose(6, duration=2.0),
+        arm_pose(30, duration=2.0),
+        arm_pose(36, open_hand=True, tilt=14, duration=5.0),
+        arm_pose(30, duration=2.0),
+        arm_pose(6, duration=2.0),
     ]
     return [Anim('maymum', 'combat', 5.0, True, frames)]
 
@@ -482,10 +559,65 @@ def maymum(sheet):
 FL_FOREARM = [(603, 566), (618, 562), (636, 563), (648, 567), (649, 584), (634, 593), (627, 604),
               (624, 619), (596, 619), (586, 603), (588, 590), (600, 580)]
 FL_ELBOW = (648, 575)
-FL_BLADE = [(566, 633), (575, 630), (583, 621), (597, 621), (600, 633), (612, 668), (613, 680),
-            (600, 683), (598, 692), (576, 692), (575, 676), (566, 676)]
-FL_BLADE_TOP = 640            # the blade proper starts below the belt
-FL_BLADE_CENTRE = (589, 660)
+FL_SAW_CENTRE = (589, 664)     # the saw's axle, in front of the gold cloth under his belt
+FL_SAW_TEETH = 16
+FL_CLOTH_RIM = (560, 640, 572, 684)   # the cloth's white left rim, beside the saw
+FL_CLOTH_TIP = (570, 684, 604, 693)   # x0, y0, x1, y1 of the cloth's tip below the saw
+FL_SAW_STEP = 360.0 / FL_SAW_TEETH / 3      # one spin frame turns a third of a tooth
+STEEL_DK, STEEL, STEEL_LT, STEEL_HI = (88, 92, 116), (146, 152, 174), (190, 196, 214), (236, 240, 250)
+GOLD_HI, GOLD, GOLD_DK = (250, 230, 140), (240, 200, 80), (190, 140, 40)
+
+
+def saw(w, h, centre, phase, streaks=False):
+    """A circular saw blade drawn pixel by pixel: a steel disc with a groove, eight vent holes, a gold hub
+    and sixteen hooked teeth. `phase` counts spin frames (FL_SAW_STEP each, clockwise on screen); the
+    teeth and holes are placed for that angle, nothing is resampled. The light stays put."""
+    img = canvas(w, h)
+    ys, xs = np.mgrid[0:h, 0:w]
+    dx, dy = xs + 0.5 - centre[0], ys + 0.5 - centre[1]
+    r = np.sqrt(dx * dx + dy * dy)
+    ang = np.degrees(np.arctan2(dy, dx)) % 360            # clockwise on screen
+    turn = phase * FL_SAW_STEP
+    R, TOOTH = 21.5, 5.0
+    spacing = 360.0 / FL_SAW_TEETH
+    s = ((ang - turn) % spacing) / spacing                 # 0..1 across one tooth, in the spin direction
+    rim = R + np.where(s < 0.72, TOOTH * s / 0.72, 0.0)    # a ramp up to a hooked point, then a drop
+    blade = r <= rim
+    img[blade] = STEEL + (255,)
+    # light from the upper left on the disc face
+    lit = (dx * -0.6 + dy * -0.8) / np.maximum(r, 1)
+    img[blade & (r <= R) & (lit > 0.35)] = STEEL_LT + (255,)
+    img[blade & (r <= R) & (lit < -0.55)] = STEEL_DK + (255,)
+    # the teeth: bright steel, the leading face dark
+    teeth = blade & (r > R - 0.5)
+    img[teeth] = STEEL + (255,)
+    img[teeth & (s > 0.55)] = STEEL_DK + (255,)
+    # a groove ring just inside the teeth
+    img[blade & (r > R - 4.2) & (r <= R - 3.0)] = STEEL_DK + (255,)
+    # vent holes turning with the blade (eight, so six frames bring them round)
+    for k in range(8):
+        a = math.radians(turn + k * 45 + 22.5)
+        hx, hy = centre[0] + 12.5 * math.cos(a), centre[1] + 12.5 * math.sin(a)
+        img[blade & ((xs + 0.5 - hx) ** 2 + (ys + 0.5 - hy) ** 2 <= 1.6 ** 2)] = (40, 42, 56, 255)
+    # a fixed glint on the face
+    glint = blade & (r > 8) & (r < 15) & (np.abs(ang - 215) < 14) & ((r.astype(int) % 3) != 1)
+    img[glint] = STEEL_HI + (255,)
+    # the hub
+    img[r <= 6.5] = GOLD_DK + (255,)
+    img[r <= 5.2] = GOLD + (255,)
+    img[(r <= 4.5) & (lit > 0.2)] = GOLD_HI + (255,)
+    img[r <= 1.6] = (40, 42, 56, 255)
+    img[(r > 5.8) & (r <= 6.6)] = BLACK
+    # one outline round the whole blade
+    out = np.pad(~blade, 1, constant_values=True)
+    img[blade & (out[:-2, 1:-1] | out[2:, 1:-1] | out[1:-1, :-2] | out[1:-1, 2:])] = BLACK
+    if streaks:
+        # motion: pale arcs over the face, a little ahead of the teeth each frame
+        for base in (40, 220):
+            a0 = (base + turn * 3) % 360
+            arc = blade & (r > 15) & (r < 18.5) & (((ang - a0) % 360) < 50)
+            img[arc] = lerp(STEEL_HI, STEEL_LT, 0.3) + (255,)
+    return img
 
 
 def flitch(sheet):
@@ -496,42 +628,30 @@ def flitch(sheet):
     def rel(pts):
         return [(x - ox, y - oy) for x, y in pts]
 
-    # ---- the blade at the crotch: gold, under the red belt
     rgb = still[..., :3].astype(int)
-    blade_zone = poly_mask(still.shape, rel(FL_BLADE))
-    blade_zone[:FL_BLADE_TOP - oy] = False
-    gold = (rgb[..., 0] > rgb[..., 2] + 60) & (rgb[..., 0] > 150) & (rgb[..., 1] > 110)
-    white = rgb.min(axis=2) > 235
     blackpx = (rgb.sum(axis=2) < 40) & (still[..., 3] == 255)
-    core = blade_zone & (gold | white)
-    # its outline: black pixels touching the gold
-    cpad = np.pad(core, 1)
-    touch = cpad[:-2, 1:-1] | cpad[2:, 1:-1] | cpad[1:-1, :-2] | cpad[1:-1, 2:]
-    blade = blade_zone & (core | (blackpx & touch))
-    blade_img = still.copy()
-    blade_img[~blade] = 0
-    no_blade = inpaint(still, blade)
+    saw_centre = (FL_SAW_CENTRE[0] - ox + 0.5, FL_SAW_CENTRE[1] - oy + 0.5)
 
-    centre = (FL_BLADE_CENTRE[0] - ox + 0.5, FL_BLADE_CENTRE[1] - oy + 0.5)
-    GOLD = (240, 200, 80)
-    GOLD_DK = (190, 140, 40)
-
-    def spinning_blade(img, deg, blur):
-        """The blade turning about its centre, over a faint disc of its own motion."""
-        if blur:
-            ring = canvas(img.shape[1], img.shape[0])
-            ys, xs = np.mgrid[0:img.shape[0], 0:img.shape[1]]
-            r = np.sqrt((xs + 0.5 - centre[0]) ** 2 + (ys + 0.5 - centre[1]) ** 2)
-            R = 31
-            ring[r <= R] = GOLD + (int(70 * blur),)
-            ring[(r > R - 2.2) & (r <= R)] = GOLD_DK + (int(170 * blur),)
-            # speed lines: short arcs on the rim, turning with the blade
-            ang = (np.degrees(np.arctan2(-(ys + 0.5 - centre[1]), xs + 0.5 - centre[0])) - deg) % 90
-            speed = (r > R - 7) & (r <= R - 4) & (ang < 24)
-            ring[speed] = (255, 255, 240, int(200 * blur))
-            ring[r > R] = 0
-            over(img, ring)
-        over(img, rotate(blade_img, centre, deg))
+    def with_saw(img, phase, streaks=False):
+        """The saw on its mount: a steel strut from the belt to the hub, the blade in front."""
+        img = img.copy()
+        # the cloth's tip used to hang below where the saw now sits: trim it, the gap between his legs shows
+        tip = np.zeros(img.shape[:2], bool)
+        tip[FL_CLOTH_TIP[1] - oy:FL_CLOTH_TIP[3] - oy, FL_CLOTH_TIP[0] - ox:FL_CLOTH_TIP[2] - ox] = True
+        cr = img[..., :3].astype(int)
+        cloth = (cr[..., 0] > cr[..., 2] + 60) | (cr.min(axis=2) > 235) | (cr.sum(axis=2) < 40)
+        img[tip & cloth & (img[..., 3] == 255)] = 0
+        # and its white rim, left of the saw, becomes thigh
+        rim = np.zeros(img.shape[:2], bool)
+        rim[FL_CLOTH_RIM[1] - oy:FL_CLOTH_RIM[3] - oy, FL_CLOTH_RIM[0] - ox:FL_CLOTH_RIM[2] - ox] = True
+        img = inpaint(img, rim & (cr.min(axis=2) > 235) & (img[..., 3] == 255), outline=False)
+        cx, cy = int(saw_centre[0]), int(saw_centre[1])
+        strut = canvas(img.shape[1], img.shape[0])
+        strut[cy - 32:cy, cx - 2:cx + 3] = BLACK
+        strut[cy - 31:cy, cx - 1:cx + 2] = STEEL + (255,)
+        strut[cy - 31:cy, cx - 1] = STEEL_LT + (255,)
+        over(img, strut)
+        over(img, saw(img.shape[1], img.shape[0], saw_centre, phase, streaks))
         return img
 
     # ---- the swiping forearm (the arm on the party's side)
@@ -550,7 +670,7 @@ def flitch(sheet):
     # keep the elbow itself in place
     ys, xs = np.mgrid[0:H0, 0:W0]
     joint = (xs + 0.5 - elbow[0]) ** 2 + (ys + 0.5 - elbow[1]) ** 2 <= 7 ** 2
-    armless = inpaint(no_blade, fore_mask & ~joint)
+    armless = inpaint(still, fore_mask & ~joint)
 
     WIDE = 288
     LIFT = 0
@@ -560,8 +680,8 @@ def flitch(sheet):
         over(c, img, 0, dy)
         return c
 
-    # ---- combat: a gentle bob, the blade still
-    bob = [Frame(rect=FLITCH)] + [Frame(on_canvas(still, W0, -d)) for d in (2, 4, 2)]
+    # ---- combat: a gentle bob, eased, the saw idling round slowly
+    bob = [Frame(on_canvas(with_saw(still, i), W0, -d)) for i, d in enumerate((0, 1, 3, 4, 3, 1))]
 
     # ---- attack
     def slash(img, start, end, fade):
@@ -598,8 +718,7 @@ def flitch(sheet):
         return img
 
     def attack_frame(arm_deg, spin, blur, arc=None, fade=1.0):
-        body = armless.copy()
-        spinning_blade(body, spin, blur)
+        body = with_saw(armless, spin, streaks=blur >= 0.8)
         over(body, rotate(forearm, elbow, arm_deg))
         img = on_canvas(body, WIDE, LIFT)
         if arc:
@@ -608,13 +727,13 @@ def flitch(sheet):
 
     attack = [
         attack_frame(-20, 0, 0.5),
-        attack_frame(-55, 50, 1.0),
-        attack_frame(-70, 100, 1.0),
-        attack_frame(40, 150, 1.0),
-        attack_frame(115, 200, 1.0, arc=(55, 115)),
-        attack_frame(135, 250, 1.0, arc=(85, 135), fade=0.55),
-        attack_frame(80, 300, 0.8),
-        attack_frame(25, 340, 0.4),
+        attack_frame(-55, 1, 1.0),
+        attack_frame(-70, 2, 1.0),
+        attack_frame(40, 3, 1.0),
+        attack_frame(115, 4, 1.0, arc=(55, 115)),
+        attack_frame(135, 5, 1.0, arc=(85, 135), fade=0.55),
+        attack_frame(80, 6, 0.8),
+        attack_frame(25, 7, 0.4),
     ]
     return [Anim('flitch', 'combat', 6.0, True, bob),
             Anim('flitch', 'attack', 12.0, False, attack)]

@@ -19,47 +19,17 @@ filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_1"]
 atlas = ExtResource("1_8h521")
-region = Rect2(576, 2640, 240, 192)
+region = Rect2(0, 3504, 240, 192)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_2"]
 atlas = ExtResource("1_8h521")
-region = Rect2(576, 2832, 240, 192)
+region = Rect2(240, 3504, 240, 192)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_3"]
 atlas = ExtResource("1_8h521")
-region = Rect2(576, 3024, 240, 192)
-filter_clip = true
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_4"]
-atlas = ExtResource("1_8h521")
-region = Rect2(288, 3216, 240, 192)
-filter_clip = true
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_5"]
-atlas = ExtResource("1_8h521")
-region = Rect2(528, 3216, 240, 192)
-filter_clip = true
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_6"]
-atlas = ExtResource("1_8h521")
-region = Rect2(288, 3408, 240, 192)
-filter_clip = true
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_7"]
-atlas = ExtResource("1_8h521")
-region = Rect2(528, 3408, 240, 192)
-filter_clip = true
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_8"]
-atlas = ExtResource("1_8h521")
-region = Rect2(0, 3504, 240, 192)
-filter_clip = true
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_9"]
-atlas = ExtResource("1_8h521")
-region = Rect2(240, 3600, 240, 192)
+region = Rect2(480, 3504, 240, 192)
 filter_clip = true
 
 [resource]
@@ -68,35 +38,20 @@ animations = [{
 "duration": 4.0,
 "texture": SubResource("AtlasTexture_maymum_combat_0")
 }, {
-"duration": 1.0,
+"duration": 2.0,
 "texture": SubResource("AtlasTexture_maymum_combat_1")
 }, {
-"duration": 1.0,
+"duration": 2.0,
 "texture": SubResource("AtlasTexture_maymum_combat_2")
 }, {
-"duration": 1.0,
+"duration": 5.0,
 "texture": SubResource("AtlasTexture_maymum_combat_3")
 }, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_maymum_combat_4")
-}, {
-"duration": 3.0,
-"texture": SubResource("AtlasTexture_maymum_combat_5")
+"duration": 2.0,
+"texture": SubResource("AtlasTexture_maymum_combat_2")
 }, {
 "duration": 2.0,
-"texture": SubResource("AtlasTexture_maymum_combat_6")
-}, {
-"duration": 2.0,
-"texture": SubResource("AtlasTexture_maymum_combat_5")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_maymum_combat_7")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_maymum_combat_8")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_maymum_combat_9")
+"texture": SubResource("AtlasTexture_maymum_combat_1")
 }],
 "loop": true,
 "name": &"combat",
