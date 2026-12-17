@@ -14,6 +14,32 @@ namespace Saganrpg.Core.Tests
             SourceData.LoadItems(File.ReadAllText(Repo.Path("items.xml"))).ToArray();
 
         [Fact]
+        public void Joshua_InitialPrompt_HasThreeRandomTexts()
+        {
+            var p = Chars().Single(x => x.Id == "joshua").Dialog!.Prompts.Single(x => x.Id == 1);
+            Assert.Equal(3, p.RandomTexts.Count);
+            Assert.Equal("I'm so proud of my stock. Here, take a look.", p.RandomTexts[0]);
+            Assert.Equal("", p.Text);
+        }
+
+        [Fact]
+        public void Townsman_Prompt_HasNoRandomTexts()
+        {
+            var p = Chars().Single(x => x.Id == "townsman").Dialog!.Prompts.Single(x => x.Id == 1);
+            Assert.Equal("I intend to murder you.", p.Text);
+            Assert.Empty(p.RandomTexts);
+        }
+
+        [Fact]
+        public void Carl_PortraitSize_Is150()
+        {
+            var c = Chars().Single(x => x.Id == "carl");
+            Assert.Equal(774, c.PortraitIndex);
+            Assert.Equal(150, c.PortraitWidth);
+            Assert.Equal(150, c.PortraitHeight);
+        }
+
+        [Fact]
         public void Carl()
         {
             var c = Chars().Single(x => x.Id == "carl");

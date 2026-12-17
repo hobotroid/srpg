@@ -28,8 +28,8 @@ PromptId = 3
 script = ExtResource("3_d4r85")
 Id = 1
 Type = "initial"
-Text = "I'm so proud of my stock. Here, take a look.I am simply positive I have something that you'll be interested in!In terms of customers, you are one of many. But in terms of customer service, you are one of one. Does that make sense?"
 ChoiceIds = PackedInt32Array(1, 2)
+RandomTexts = PackedStringArray("I\'m so proud of my stock. Here, take a look.", "I am simply positive I have something that you\'ll be interested in!", "In terms of customers, you are one of many. But in terms of customer service, you are one of one. Does that make sense?")
 
 [sub_resource type="Resource" id="Resource_b8vgs"]
 script = ExtResource("3_d4r85")

@@ -69,6 +69,8 @@ namespace Saganrpg.Core.Source
                 c.Element("speed") == null ? DefaultSpeed : Int(c, "speed"),
                 Int(c, "level"), Int(c, "head_y"),
                 portrait == null ? null : AttrInt(portrait, "index"),
+                portrait == null ? null : AttrInt(portrait, "width"),
+                portrait == null ? null : AttrInt(portrait, "height"),
                 collision, frames, spells, ParseDialog(c.Element("dialog")), conditions);
         }
 
@@ -78,11 +80,13 @@ namespace Saganrpg.Core.Source
             var prompts = d.Elements("prompt").Select(p => new PromptDef(
                 AttrInt(p, "id") ?? 0,
                 (string?)p.Attribute("type") ?? "",
-                p.Value,
+                string.Concat(p.Nodes().OfType<XText>().Select(t => t.Value)).Trim(),
                 ((string?)p.Attribute("choiceIds") ?? "")
                     .Split(',', System.StringSplitOptions.RemoveEmptyEntries)
                     .Select(s => int.Parse(s.Trim(), CultureInfo.InvariantCulture)).ToList(),
-                (string?)p.Attribute("action"))).ToList();
+                (string?)p.Attribute("action"),
+                p.Elements("random").Select(r => r.Value.Trim()).ToList(),
+                AttrInt(p, "promptId"))).ToList();
             var choices = d.Elements("choice").Select(ch => new ChoiceDef(
                 AttrInt(ch, "id") ?? 0,
                 (string?)ch.Attribute("type") ?? "",

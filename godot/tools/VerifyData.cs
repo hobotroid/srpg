@@ -67,6 +67,18 @@ namespace Saganrpg.Tools
                     Check(ghost.Conditions[0].Actions.Count == 3, "file_ghost condition should have 3 actions");
             }
 
+            var joshua = Load<CharacterData>(DataPaths.Character("joshua"));
+            if (joshua != null)
+                Check(joshua.Dialog?.Prompts.Count > 0 && joshua.Dialog.Prompts[0].RandomTexts.Length == 3,
+                    "joshua prompt 1 should have 3 RandomTexts");
+            if (carl != null) Check(carl.PortraitSize == new Vector2I(150, 150), $"carl PortraitSize {carl.PortraitSize} != (150,150)");
+
+            Check(Saganrpg.World.ItemCatalog.ByName("chip")?.Name == "Chip", "ItemCatalog.ByName(chip)");
+            Check(Saganrpg.World.ItemCatalog.ById(1)?.Name == "Rare Shoes", "ItemCatalog.ById(1) == Rare Shoes");
+            var itemFiles = System.IO.Directory.GetFiles(ProjectSettings.GlobalizePath("res://data/items"), "*.tres").Length;
+            Check(Saganrpg.World.ItemCatalog.All.Count == itemFiles,
+                $"ItemCatalog.All.Count {Saganrpg.World.ItemCatalog.All.Count} != {itemFiles}");
+
             foreach (var n in new[] { "nunchucks", "pistol", "fists", "bomb", "chip" })
                 Load<ItemData>(DataPaths.Item(n));
 

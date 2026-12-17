@@ -20,6 +20,8 @@ namespace Saganrpg.Data
         [Export] public int HeadY { get; set; }
         /// <summary>-1 = none.</summary>
         [Export] public int PortraitIndex { get; set; } = -1;
+        /// <summary>Zero = none.</summary>
+        [Export] public Vector2I PortraitSize { get; set; }
         [Export] public Rect2I Collision { get; set; }
         [Export] public bool HasCollision { get; set; }
         [Export] public SpriteFrames? Frames { get; set; }

@@ -16,19 +16,34 @@ namespace Saganrpg.World
         /// <summary>Item id -> count.</summary>
         public Dictionary<int, int> Inventory { get; } = new();
         public int GiftCards { get; set; }
+        /// <summary>Master's Character.slots order.</summary>
+        public static readonly string[] EquipmentSlots = { "L. Hand", "R. Hand", "Arms", "Torso", "Legs", "Head", "Neck" };
+        /// <summary>Character id -> current HP / MP.</summary>
+        public Dictionary<string, int> Hp { get; } = new();
+        public Dictionary<string, int> Mp { get; } = new();
 
         /// <summary>Master's boot state: Carl and Phil; Bomb and Nunchucks; Carl wields Nunchucks, Phil a Pistol.</summary>
         public static PartyState Boot()
         {
             var party = new PartyState();
-            party.Members.Add(LoadCharacter("carl"));
-            party.Members.Add(LoadCharacter("phillip lasko"));
+            party.AddMember(LoadCharacter("carl"));
+            party.AddMember(LoadCharacter("phillip lasko"));
             party.AddItem(ItemId("Bomb"));
             party.AddItem(ItemId("Nunchucks"));
             party.Equip("carl", LeftHand, ItemId("Nunchucks"));
             party.Equip("phillip lasko", LeftHand, ItemId("Pistol"));
             return party;
         }
+
+        public void AddMember(CharacterData c)
+        {
+            Members.Add(c);
+            Hp[c.Id] = c.Hp;
+            Mp[c.Id] = c.Mp;
+        }
+
+        public int? EquippedItem(string characterId, string slot) =>
+            Equipment.TryGetValue(characterId, out var slots) && slots.TryGetValue(slot, out var id) ? id : null;
 
         public void AddItem(int itemId, int count = 1) =>
             Inventory[itemId] = Inventory.GetValueOrDefault(itemId) + count;

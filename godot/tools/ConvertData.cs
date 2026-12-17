@@ -63,6 +63,7 @@ namespace Saganrpg.Tools
                     Width = def.Width, Height = def.Height, Hp = def.Hp, Mp = def.Mp, Dex = def.Dex, Str = def.Str,
                     Speed = def.Speed, Level = def.Level, HeadY = def.HeadY,
                     PortraitIndex = def.PortraitIndex ?? -1,
+                    PortraitSize = new Vector2I(def.PortraitWidth ?? 0, def.PortraitHeight ?? 0),
                     HasCollision = def.Collision != null,
                     Collision = def.Collision is { } c ? new Rect2I(c.X, c.Y, c.W, c.H) : default,
                     Dialog = def.Dialog == null ? null : ConvertDialog(def.Dialog),
@@ -145,6 +146,7 @@ namespace Saganrpg.Tools
                 dd.Prompts.Add(new DialogPromptData
                 {
                     Id = p.Id, Type = p.Type, Text = p.Text, Action = p.Action ?? "", ChoiceIds = p.ChoiceIds.ToArray(),
+                    RandomTexts = p.RandomTexts.ToArray(), PromptId = p.PromptId ?? -1,
                 });
             foreach (var c in d.Choices)
                 dd.Choices.Add(new DialogChoiceData

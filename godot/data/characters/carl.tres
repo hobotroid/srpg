@@ -21,6 +21,7 @@ Str = 8
 Speed = 3
 HeadY = 23
 PortraitIndex = 774
+PortraitSize = Vector2i(150, 150)
 Collision = Rect2i(15, 45, 16, 3)
 HasCollision = true
 Frames = ExtResource("2_f5ac1")
