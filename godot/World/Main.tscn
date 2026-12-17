@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://World/Main.cs" id="1"]
+[ext_resource type="Script" path="res://World/PlayerController.cs" id="2"]
+
+[node name="Main" type="Node"]
+script = ExtResource("1")
+
+[node name="MapHost" type="Node2D" parent="."]
+
+[node name="Camera2D" type="Camera2D" parent="."]
+anchor_mode = 0
+
+[node name="PlayerController" type="Node" parent="."]
+script = ExtResource("2")

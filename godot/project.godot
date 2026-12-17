@@ -4,8 +4,13 @@ config_version=5
 [application]
 
 config/name="Saganrpg"
+run/main_scene="res://World/Main.tscn"
 config/features=PackedStringArray("4.8", "C#")
 config/icon="res://icon.svg"
+
+[autoload]
+
+Game="*res://World/Game.cs"
 
 [display]
 

@@ -1,5 +1,10 @@
 #nullable enable
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
+using Saganrpg.Core;
+using Saganrpg.Core.World;
+using Saganrpg.World.Objects;
 
 namespace Saganrpg.World
 {
@@ -8,6 +13,8 @@ namespace Saganrpg.World
     public partial class GameMap : Node2D
     {
         public const string ActorsNodeName = "Actors";
+        /// <summary>Thickness of the solid border registered just outside the map.</summary>
+        const int BorderThickness = 48;
 
         [Export] public string MapName { get; set; } = "";
         [Export] public Vector2I PixelSize { get; set; }
@@ -17,5 +24,129 @@ namespace Saganrpg.World
         [Export] public Godot.Collections.Array<string> CollidableLayers { get; set; } = new();
 
         public Node2D? Actors => GetNodeOrNull<Node2D>(ActorsNodeName);
+
+        /// <summary>Runtime collision; filled by <see cref="Activate"/>.</summary>
+        public CollisionWorld Collision { get; } = new();
+
+        /// <summary>The map's tile size (the grid of its tile layers): 24 or 48.</summary>
+        public Vector2I TileSize =>
+            GetChildren().OfType<TileMapLayer>().Select(l => l.TileSet?.TileSize).FirstOrDefault(s => s != null) ?? new Vector2I(24, 24);
+
+        readonly List<Movable> _movables = new();
+        bool _active;
+
+        IEnumerable<MapObject> MapObjects => Actors?.GetChildren().OfType<MapObject>() ?? Enumerable.Empty<MapObject>();
+
+        /// <summary>Make the map playable: register blockers (collidable layer cells, the map border, every
+        /// map object), spawn NPC characters and add the background.</summary>
+        public void Activate()
+        {
+            if (_active) return;
+            _active = true;
+
+            foreach (var name in CollidableLayers)
+            {
+                var layer = GetNodeOrNull<TileMapLayer>(name);
+                if (layer == null) { GD.PushWarning($"{MapName}: collidable layer '{name}' not found"); continue; }
+                var ts = layer.TileSet?.TileSize ?? TileSize;
+                foreach (var c in layer.GetUsedCells())
+                    Collision.Add(new RectI(c.X * ts.X, c.Y * ts.Y, ts.X, ts.Y), BlockerKind.Solid, null);
+            }
+
+            int w = PixelSize.X, h = PixelSize.Y, t = BorderThickness;
+            Collision.Add(new RectI(-t, -t, w + 2 * t, t), BlockerKind.Solid, null);
+            Collision.Add(new RectI(-t, h, w + 2 * t, t), BlockerKind.Solid, null);
+            Collision.Add(new RectI(-t, 0, t, h), BlockerKind.Solid, null);
+            Collision.Add(new RectI(w, 0, t, h), BlockerKind.Solid, null);
+
+            foreach (var obj in MapObjects.ToList())
+            {
+                if (obj.Blocker is { } kind)
+                    obj.CollisionHandle = Collision.Add(obj.BlockerRect, kind, obj);
+                if (obj is Movable m) _movables.Add(m);
+                if (obj is NpcSpawn spawn && spawn.Character != null)
+                {
+                    // NPCs stand still (master never implemented "wander"); the spawn's blocker is theirs.
+                    var npc = MapCharacter.Create(spawn.Character);
+                    npc.Position = spawn.Position;
+                    npc.World = Collision;
+                    Actors!.AddChild(npc);
+                }
+            }
+
+            if (!string.IsNullOrEmpty(BackgroundPath))
+            {
+                var bg = new Sprite2D
+                {
+                    Name = "Background",
+                    Texture = GD.Load<Texture2D>(BackgroundPath),
+                    Centered = false,
+                    ZIndex = -100,
+                };
+                AddChild(bg);
+                MoveChild(bg, 0);
+            }
+        }
+
+        /// <summary>Where the party arrives: the PlayerStart if <paramref name="arrivalId"/> is null, else the Portal
+        /// with that Id (falling back to the PlayerStart), pushed out one character size to a free side so the
+        /// party doesn't walk straight back in. <paramref name="feet"/> is the arriving character's collision box
+        /// relative to its top-left (default: a 48x48 character's whole box).</summary>
+        public Vector2I ArrivalPoint(string? arrivalId, RectI? feet = null, Vector2I? characterSize = null)
+        {
+            var f = feet ?? new RectI(0, 0, 48, 48);
+            var size = characterSize ?? new Vector2I(48, 48);
+            var start = MapObjects.OfType<PlayerStart>().FirstOrDefault();
+
+            Portal? portal = null;
+            if (arrivalId != null)
+                portal = MapObjects.OfType<Portal>().FirstOrDefault(p => p.Id == arrivalId);
+            if (portal == null && start != null) return ToPixel(start.Position);
+            // No PlayerStart either (e.g. "test"): arrive by the map's first portal.
+            portal ??= MapObjects.OfType<Portal>().FirstOrDefault();
+            if (portal == null) return Vector2I.Zero;
+
+            var pos = ToPixel(portal.Position);
+            var ps = portal.Size;
+            int cx = pos.X + ps.X / 2 - (f.X + f.W / 2);
+            int cy = pos.Y + ps.Y / 2 - (f.Y + f.H / 2);
+            var candidates = new[]
+            {
+                new Vector2I(cx, pos.Y + size.Y),  // below
+                new Vector2I(cx, pos.Y - size.Y),  // above
+                new Vector2I(pos.X + size.X, cy),  // right
+                new Vector2I(pos.X - size.X, cy),  // left
+            };
+            foreach (var c in candidates)
+                if (!Collision.Hits(f.Offset(c.X, c.Y)).Any()) return c;
+            return candidates[0];
+        }
+
+        /// <summary>Master's startMove: push <paramref name="movable"/> one map tile in <paramref name="dir"/> if the
+        /// spot is free. Returns whether it started moving.</summary>
+        public bool TryPush(Movable movable, Direction dir)
+        {
+            if (movable.IsMoving) return false;
+            var ts = TileSize;
+            var delta = dir switch
+            {
+                Direction.Up => new Vector2I(0, -ts.Y),
+                Direction.Down => new Vector2I(0, ts.Y),
+                Direction.Left => new Vector2I(-ts.X, 0),
+                _ => new Vector2I(ts.X, 0),
+            };
+            var dest = movable.BlockerRect.Offset(delta.X, delta.Y);
+            if (Collision.Hits(dest).Any(h => h.Handle != movable.CollisionHandle)) return false;
+            movable.StartMove(delta);
+            return true;
+        }
+
+        /// <summary>One world tick for the map itself (sliding movables).</summary>
+        public void Tick()
+        {
+            foreach (var m in _movables) m.TickMove(Collision);
+        }
+
+        static Vector2I ToPixel(Vector2 p) => new(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Y));
     }
 }

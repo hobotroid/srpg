@@ -1,0 +1,132 @@
+#nullable enable
+using Godot;
+using Saganrpg.Core;
+using Saganrpg.Core.World;
+using Saganrpg.World.Objects;
+
+namespace Saganrpg.World
+{
+    /// <summary>Walks the party on the map at 30 ticks/s: arrows move the leader (last-pressed wins),
+    /// followers trail it, the camera follows, portals change map, movables get pushed.</summary>
+    public partial class PlayerController : Node
+    {
+        static readonly (string Action, Direction Dir)[] MoveActions =
+        {
+            ("move_up", Direction.Up), ("move_down", Direction.Down),
+            ("move_left", Direction.Left), ("move_right", Direction.Right),
+        };
+
+        [Export] public NodePath CameraPath { get; set; } = "../Camera2D";
+
+        readonly DirectionalInput _input = new();
+        Camera2D? _camera;
+        /// <summary>The NPC/box/airship the leader last walked into (master's collidingWith).</summary>
+        MapObject? _lastBlocked;
+
+        Game Game => Game.Instance!;
+
+        public override void _Ready()
+        {
+            _camera = GetNodeOrNull<Camera2D>(CameraPath);
+            Game.MapChanged += OnMapChanged;
+        }
+
+        public override void _ExitTree()
+        {
+            if (Game.Instance != null) Game.Instance.MapChanged -= OnMapChanged;
+        }
+
+        public override void _PhysicsProcess(double delta)
+        {
+            foreach (var (action, dir) in MoveActions)
+            {
+                if (Input.IsActionJustPressed(action)) _input.Press(dir);
+                if (!Input.IsActionPressed(action)) _input.Release(dir);
+            }
+            Tick(_input.Current);
+            // Master's action keys fire on key-up.
+            if (Input.IsActionJustReleased("accept")) AcceptReleased();
+        }
+
+        /// <summary>Test hook: one tick with <paramref name="held"/> as the direction being held.</summary>
+        public void SimulateTick(Direction? held) => Tick(held);
+
+        /// <summary>The accept key went up: interact with what the leader last walked into.</summary>
+        public void AcceptReleased()
+        {
+            if (Game.InputLocked || _lastBlocked == null || !IsInstanceValid(_lastBlocked)) return;
+            GD.Print($"Interact: {_lastBlocked.Name} ({_lastBlocked.Blocker}) on {Game.CurrentMap?.MapName}");
+            Game.EmitSignal(Game.SignalName.InteractRequested, _lastBlocked);
+        }
+
+        void Tick(Direction? held)
+        {
+            var map = Game.CurrentMap;
+            var leader = Game.Leader;
+            if (map == null || leader == null) return;
+
+            bool moved = false;
+            if (held is { } dir && !Game.InputLocked)
+            {
+                var result = leader.Step(dir);
+                moved = result.Moved;
+                _lastBlocked = null;
+                if (result.Blocker is { } hit)
+                {
+                    switch (hit.Kind)
+                    {
+                        case BlockerKind.Portal when hit.Tag is Portal portal:
+                            Game.ChangeMap(portal.Destination, portal.ArrivalId);
+                            return;
+                        case BlockerKind.Movable when hit.Tag is Movable movable:
+                            map.TryPush(movable, dir);
+                            break;
+                        case BlockerKind.Npc or BlockerKind.Box or BlockerKind.Airship:
+                            _lastBlocked = hit.Tag as MapObject;
+                            break;
+                    }
+                }
+            }
+            else
+            {
+                leader.Stop();
+            }
+
+            var p = leader.PixelPos;
+            Game.Trail.Record(p.X, p.Y, leader.Facing, moved);
+            PlaceFollowers();
+            map.Tick();
+            UpdateCamera();
+        }
+
+        void PlaceFollowers()
+        {
+            var actors = Game.PartyActors;
+            for (int i = 1; i < actors.Count; i++)
+            {
+                var (x, y, facing, moving) = Game.Trail.Follower(i - 1);
+                var f = actors[i];
+                f.Position = new Vector2(x, y);
+                f.Facing = facing;
+                f.Play(facing, moving);
+            }
+        }
+
+        void UpdateCamera()
+        {
+            var map = Game.CurrentMap;
+            var leader = Game.Leader;
+            if (_camera == null || map == null || leader == null) return;
+            var p = leader.PixelPos;
+            var (sx, sy) = CameraMath.Scroll(p.X + leader.Data.Width / 2, p.Y + leader.Data.Height / 2,
+                map.PixelSize.X, map.PixelSize.Y);
+            _camera.Offset = new Vector2(sx, sy);
+        }
+
+        void OnMapChanged(string mapName)
+        {
+            _lastBlocked = null;
+            UpdateCamera();
+        }
+    }
+}

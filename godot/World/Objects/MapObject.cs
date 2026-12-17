@@ -12,6 +12,9 @@ namespace Saganrpg.World.Objects
         /// <summary>What kind of blocker this registers in the collision world; null = none.</summary>
         public virtual BlockerKind? Blocker => null;
 
+        /// <summary>Handle of this object's blocker in the active map's CollisionWorld; 0 = not registered.</summary>
+        public int CollisionHandle { get; set; }
+
         /// <summary>The blocking rect in map pixels.</summary>
         public virtual RectI BlockerRect => Rect(Vector2I.Zero, Size);
 

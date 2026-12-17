@@ -1,0 +1,234 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Saganrpg.Core;
+using Saganrpg.Core.World;
+using Saganrpg.World;
+using Saganrpg.World.Objects;
+
+namespace Saganrpg.Tools
+{
+    /// <summary>Headless check of the walkable world runtime. Drives PlayerController.SimulateTick instead
+    /// of real input. Prints VERIFY OK and exits 0, else exits 1.</summary>
+    public partial class WalkSmoke : Node
+    {
+        int _failures;
+        Game _game = null!;
+        PlayerController _player = null!;
+        Camera2D _camera = null!;
+        readonly List<string> _mapChanges = new();
+        readonly List<MapObject> _interactions = new();
+
+        public override void _Ready()
+        {
+            try { Run(); }
+            catch (Exception e) { Fail("exception: " + e); }
+            GD.Print(_failures == 0 ? "VERIFY OK" : $"VERIFY FAILED ({_failures})");
+            GetTree().Quit(_failures == 0 ? 0 : 1);
+        }
+
+        void Fail(string msg) { _failures++; GD.PrintErr("FAIL: " + msg); }
+        void Check(bool ok, string msg) { if (!ok) Fail(msg); }
+
+        MapCharacter Leader => _game.PartyActors[0];
+        MapCharacter Phil => _game.PartyActors[1];
+        GameMap Map => _game.CurrentMap!;
+
+        static IEnumerable<T> Objects<T>(GameMap m) where T : Node =>
+            m.Actors?.GetChildren().OfType<T>() ?? Enumerable.Empty<T>();
+
+        void Run()
+        {
+            _game = Game.Instance ?? throw new InvalidOperationException("Game autoload missing");
+            _game.MapChanged += name => _mapChanges.Add(name);
+            _game.InteractRequested += target => _interactions.Add(target);
+
+            var main = GD.Load<PackedScene>("res://World/Main.tscn").Instantiate<Main>();
+            AddChild(main);
+            _player = main.GetNode<PlayerController>("PlayerController");
+            _player.SetPhysicsProcess(false); // only simulated ticks from here on
+            _camera = main.GetNode<Camera2D>("Camera2D");
+
+            Boot();
+            WalkDown();
+            FollowerLag();
+            Door();
+            PortalSmoke();
+            SmallMapCamera();
+            Trolley();
+            Interaction();
+        }
+
+        void Boot()
+        {
+            Check(_game.CurrentMap?.MapName == "plane2", $"boot map {_game.CurrentMap?.MapName}");
+            var start = Objects<PlayerStart>(Map).FirstOrDefault();
+            Check(start != null && Leader.PixelPos == (Vector2I)start.Position, $"leader {Leader.PixelPos} not at PlayerStart {start?.Position}");
+            int party = Objects<MapCharacter>(Map).Count(c => _game.PartyActors.Contains(c));
+            Check(party == 2, $"party characters in Actors: {party}");
+            Check(_mapChanges.SequenceEqual(new[] { "plane2" }), $"boot MapChanged [{string.Join(",", _mapChanges)}]");
+            _mapChanges.Clear();
+            Check(Leader.Data.Id == "carl" && Phil.Data.Id == "phillip lasko", $"party {Leader.Data.Id},{Phil.Data.Id}");
+            Check(_game.Party.Equipment["carl"]["L. Hand"] == 3 && _game.Party.Equipment["phillip lasko"]["L. Hand"] == 4, "boot equipment");
+            Check(_game.Party.Inventory.GetValueOrDefault(6) == 1 && _game.Party.Inventory.GetValueOrDefault(3) == 1, "boot inventory");
+        }
+
+        void WalkDown()
+        {
+            int startY = Leader.PixelPos.Y, lastY = startY, lastChange = -1;
+            for (int t = 0; t < 200 && _mapChanges.Count == 0; t++)
+            {
+                _player.SimulateTick(Direction.Down);
+                var p = Leader.PixelPos;
+                Check(p.X >= 0 && p.Y >= 0 && p.X < Map.PixelSize.X && p.Y < Map.PixelSize.Y, $"leader left the map: {p}");
+                if (p.Y != lastY) { lastChange = t; lastY = p.Y; }
+            }
+            GD.Print($"walk down: y {startY} -> {lastY}, last change at tick {lastChange}");
+            Check(_mapChanges.Count == 0, $"walking down changed map to {string.Join(",", _mapChanges)}");
+            Check(lastY > startY, $"leader y did not increase ({startY} -> {lastY})");
+            Check(lastChange >= 0 && lastChange < 190, $"leader never stopped (last y change at tick {lastChange})");
+        }
+
+        void FollowerLag()
+        {
+            _game.ChangeMap("plane2");
+            var start = Objects<PlayerStart>(Map).First();
+            _game.PlaceParty((Vector2I)start.Position + new Vector2I(0, -24), Direction.Up);
+            // Walk up a bit, then left/right along the aisle, recording every moving tick.
+            var history = new List<Vector2I>();
+            var dirs = new[] { Direction.Up, Direction.Up, Direction.Down, Direction.Down };
+            int moving = 0;
+            for (int t = 0; t < 40; t++)
+            {
+                var d = dirs[(t / 10) % dirs.Length];
+                var before = Leader.PixelPos;
+                _player.SimulateTick(d);
+                if (Leader.PixelPos != before) { history.Add(Leader.PixelPos); moving++; }
+            }
+            Check(moving >= 20, $"only {moving} moving ticks in the follower test");
+            if (history.Count > 8)
+            {
+                var expected = history[history.Count - 1 - 8];
+                Check(Phil.PixelPos == expected, $"Phil at {Phil.PixelPos}, expected leader's position 8 moving ticks ago {expected}");
+            }
+        }
+
+        void Door()
+        {
+            _game.ChangeMap("plane2");
+            _mapChanges.Clear();
+            var door = Objects<Portal>(Map).First(p => p.Destination == "mode7");
+            var feet = Leader.FeetLocal;
+            var dp = (Vector2I)door.Position;
+            var above = new Vector2I(dp.X + door.Size.X / 2 - (feet.X + feet.W / 2), dp.Y - (feet.Y + feet.H) - 12);
+            _game.PlaceParty(above, Direction.Down);
+            for (int t = 0; t < 60 && _mapChanges.Count == 0; t++) _player.SimulateTick(Direction.Down);
+            Check(_mapChanges.Count == 1 && Map.MapName == "mode7", $"door: map changes [{string.Join(",", _mapChanges)}], now {Map.MapName}");
+            Check((Phil.Position - Leader.Position).Length() <= 1f, $"door: Phil {Phil.Position} vs leader {Leader.Position}");
+        }
+
+        void PortalSmoke()
+        {
+            foreach (var mapName in ImportMaps.MapNames)
+            {
+                _game.ChangeMap(mapName);
+                var portals = Objects<Portal>(Map).Select(p => (p.Name.ToString(), (Vector2I)p.Position, p.Size, p.Destination)).ToList();
+                foreach (var (name, pos, size, dest) in portals)
+                {
+                    int tried = 0;
+                    foreach (var dir in new[] { Direction.Down, Direction.Up, Direction.Right, Direction.Left })
+                    {
+                        _game.ChangeMap(mapName);
+                        var at = Adjacent(pos, size, dir);
+                        if (!Free(at)) continue;
+                        tried++;
+                        _game.PlaceParty(at, dir);
+                        _mapChanges.Clear();
+                        for (int t = 0; t < 10 && _mapChanges.Count == 0; t++) _player.SimulateTick(dir);
+                        string where = $"{mapName}/{name} walking {dir}";
+                        Check(_mapChanges.Count == 1 && Map.MapName == dest, $"{where}: changes [{string.Join(",", _mapChanges)}], now {Map.MapName}, expected {dest}");
+                        var feet = Leader.FeetRect;
+                        Check(!Objects<Portal>(Map).Any(p => p.BlockerRect.Intersects(feet)), $"{where}: arrived on a portal at {Leader.PixelPos}");
+                        Check((Phil.Position - Leader.Position).Length() <= 1f, $"{where}: Phil {Phil.Position} vs leader {Leader.Position}");
+                        _mapChanges.Clear();
+                        for (int t = 0; t < 30; t++) _player.SimulateTick(null);
+                        Check(_mapChanges.Count == 0 && Map.MapName == dest, $"{where}: bounced to {Map.MapName}");
+                    }
+                    Check(tried > 0, $"{mapName}/{name}: no free side to walk in from");
+                    GD.Print($"portal {mapName}/{name} -> {dest}: entered from {tried} side(s)");
+                }
+            }
+        }
+
+        /// <summary>Leader top-left so its feet touch the portal's <paramref name="dir"/>-facing approach side.</summary>
+        Vector2I Adjacent(Vector2I pos, Vector2I size, Direction dir)
+        {
+            var f = Leader.FeetLocal;
+            int cx = pos.X + size.X / 2 - (f.X + f.W / 2);
+            int cy = pos.Y + size.Y / 2 - (f.Y + f.H / 2);
+            return dir switch
+            {
+                Direction.Down => new Vector2I(cx, pos.Y - (f.Y + f.H)),
+                Direction.Up => new Vector2I(cx, pos.Y + size.Y - f.Y),
+                Direction.Right => new Vector2I(pos.X - (f.X + f.W), cy),
+                _ => new Vector2I(pos.X + size.X - f.X, cy),
+            };
+        }
+
+        bool Free(Vector2I at) =>
+            !Map.Collision.Hits(Leader.FeetLocal.Offset(at.X, at.Y)).Any(h => h.Handle != Leader.CollisionHandle);
+
+        void SmallMapCamera()
+        {
+            _game.ChangeMap("castle");
+            foreach (var d in new[] { Direction.Up, Direction.Right, Direction.Left, Direction.Down })
+                for (int t = 0; t < 30; t++) _player.SimulateTick(d);
+            Check(_camera.Offset == Vector2.Zero, $"castle camera offset {_camera.Offset}");
+            Check(_camera.AnchorMode == Camera2D.AnchorModeEnum.FixedTopLeft, "camera anchor mode");
+
+            // and a big map does scroll
+            _game.ChangeMap("plane2");
+            _player.SimulateTick(null);
+            var lp = Leader.PixelPos;
+            var (sx, sy) = CameraMath.Scroll(lp.X + Leader.Data.Width / 2, lp.Y + Leader.Data.Height / 2, Map.PixelSize.X, Map.PixelSize.Y);
+            Check(_camera.Offset == new Vector2(sx, sy) && _camera.Offset != Vector2.Zero, $"plane2 camera offset {_camera.Offset}, expected ({sx},{sy})");
+        }
+
+        void Trolley()
+        {
+            _game.ChangeMap("plane2");
+            var trolley = Objects<Movable>(Map).OrderBy(m => m.Position.Y).First();
+            var start = trolley.Position;
+            var rect = trolley.BlockerRect;
+            var f = Leader.FeetLocal;
+            // feet centered over the trolley's blocker, 6px above it
+            _game.PlaceParty(new Vector2I(rect.X + rect.W / 2 - (f.X + f.W / 2), rect.Y - (f.Y + f.H) - 6), Direction.Down);
+            int t = 0;
+            while (!trolley.IsMoving && t++ < 20) _player.SimulateTick(Direction.Down);
+            Check(trolley.IsMoving, "trolley did not start moving");
+            // the push tick was the first of the 8 slide ticks
+            for (int i = 0; i < 6; i++) _player.SimulateTick(null);
+            Check(trolley.IsMoving && trolley.Position == start + new Vector2(0, 21), $"trolley after 7 ticks at {trolley.Position}, expected {start + new Vector2(0, 21)}");
+            _player.SimulateTick(null);
+            Check(!trolley.IsMoving && trolley.Position == start + new Vector2(0, 24), $"trolley at {trolley.Position}, expected {start + new Vector2(0, 24)}");
+            Check(Map.Collision.Hits(trolley.BlockerRect).Any(h => h.Tag == trolley && h.Rect == trolley.BlockerRect), "trolley blocker did not follow it");
+        }
+
+        void Interaction()
+        {
+            _game.ChangeMap("mode7");
+            var joshua = Objects<NpcSpawn>(Map).First(n => n.Character?.Id == "joshua");
+            Check(Objects<MapCharacter>(Map).Any(c => c.Data == joshua.Character && c.PixelPos == (Vector2I)joshua.Position), "joshua MapCharacter not spawned");
+            var rect = joshua.BlockerRect;
+            var f = Leader.FeetLocal;
+            _game.PlaceParty(new Vector2I(rect.X + rect.W / 2 - (f.X + f.W / 2), rect.Y + rect.H - f.Y + 4), Direction.Up);
+            _interactions.Clear();
+            for (int t = 0; t < 10; t++) _player.SimulateTick(Direction.Up);
+            _player.SimulateTick(null);
+            _player.AcceptReleased();
+            Check(_interactions.Count == 1 && _interactions[0] == joshua, $"interactions: {_interactions.Count}");
+        }
+    }
+}
