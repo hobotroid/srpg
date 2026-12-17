@@ -1,0 +1,54 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tileset.png" id="1_v88tf"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_m0eri"]
+atlas = ExtResource("1_v88tf")
+region = Rect2(96, 480, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_g80si"]
+atlas = ExtResource("1_v88tf")
+region = Rect2(0, 240, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_gpykm"]
+atlas = ExtResource("1_v88tf")
+region = Rect2(192, 480, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fr77j"]
+atlas = ExtResource("1_v88tf")
+region = Rect2(96, 480, 96, 96)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_m0eri")
+}],
+"loop": 1,
+"name": &"combat",
+"speed": 6.25
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_g80si")
+}],
+"loop": 1,
+"name": &"dead",
+"speed": 6.25
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_gpykm")
+}],
+"loop": 1,
+"name": &"invulnerable",
+"speed": 6.25
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fr77j")
+}],
+"loop": 1,
+"name": &"standard",
+"speed": 6.25
+}]

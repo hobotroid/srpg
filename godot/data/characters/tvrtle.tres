@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/ConditionRule.cs" id="1_h5gw7"]
+[ext_resource type="SpriteFrames" path="res://data/frames/tvrtle.tres" id="2_t47pa"]
+[ext_resource type="Script" path="res://DataTypes/SpellData.cs" id="3_4w2qs"]
+[ext_resource type="Script" path="res://DataTypes/CharacterData.cs" id="4_exl4i"]
+
+[resource]
+script = ExtResource("4_exl4i")
+Id = "tvrtle"
+FullName = "TVrtle"
+Type = "random"
+Width = 144
+Height = 96
+Hp = 50
+Dex = 10
+Str = 11
+Speed = 5
+Level = 1
+Frames = ExtResource("2_t47pa")

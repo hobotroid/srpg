@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/ItemFrameData.cs" id="1_b46pg"]
+[ext_resource type="Script" path="res://DataTypes/ItemData.cs" id="2_xewr0"]
+
+[resource]
+script = ExtResource("2_xewr0")
+Id = 5
+Name = "Fists"
+CombatUsable = true

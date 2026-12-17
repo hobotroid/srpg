@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/ConditionRule.cs" id="1_qx5cx"]
+[ext_resource type="Script" path="res://DataTypes/ConditionActionData.cs" id="2_pl4qr"]
+[ext_resource type="SpriteFrames" path="res://data/frames/file_ghost.tres" id="3_k1fcn"]
+[ext_resource type="Script" path="res://DataTypes/SpellData.cs" id="4_1ldrg"]
+[ext_resource type="Resource" path="res://data/spells/full_heal.tres" id="5_6ur1n"]
+[ext_resource type="Script" path="res://DataTypes/CharacterData.cs" id="6_2paky"]
+
+[sub_resource type="Resource" id="Resource_wj1s4"]
+script = ExtResource("2_pl4qr")
+Type = "change_state"
+Value = "invulnerable"
+Duration = 2
+
+[sub_resource type="Resource" id="Resource_342u4"]
+script = ExtResource("2_pl4qr")
+Type = "change_frame"
+Value = "invulnerable"
+Duration = 2
+
+[sub_resource type="Resource" id="Resource_astlx"]
+script = ExtResource("2_pl4qr")
+Type = "cast_spell"
+Value = "Full Heal"
+
+[sub_resource type="Resource" id="Resource_4bmlc"]
+script = ExtResource("1_qx5cx")
+Stat = "hp"
+Comparison = "lte"
+Value = "20%"
+Actions = Array[ExtResource("2_pl4qr")]([SubResource("Resource_wj1s4"), SubResource("Resource_342u4"), SubResource("Resource_astlx")])
+
+[resource]
+script = ExtResource("6_2paky")
+Id = "file ghost"
+FullName = "File Ghost"
+Type = "random"
+Width = 96
+Height = 96
+Hp = 200
+Dex = 10
+Str = 11
+Speed = 5
+Level = 7
+Frames = ExtResource("3_k1fcn")
+Spells = Array[ExtResource("4_1ldrg")]([ExtResource("5_6ur1n")])
+Conditions = Array[ExtResource("1_qx5cx")]([SubResource("Resource_4bmlc")])

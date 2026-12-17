@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/ConditionRule.cs" id="1_s7gxl"]
+[ext_resource type="SpriteFrames" path="res://data/frames/carl.tres" id="2_f5ac1"]
+[ext_resource type="Script" path="res://DataTypes/SpellData.cs" id="3_wr1c7"]
+[ext_resource type="Resource" path="res://data/spells/millions_and_millions_.tres" id="4_t3pj2"]
+[ext_resource type="Resource" path="res://data/spells/full_heal.tres" id="5_fxnsw"]
+[ext_resource type="Script" path="res://DataTypes/CharacterData.cs" id="6_lcnte"]
+
+[resource]
+script = ExtResource("6_lcnte")
+Id = "carl"
+FullName = "Carl"
+Type = "primary"
+Width = 48
+Height = 48
+Hp = 100
+Mp = 50
+Dex = 10
+Str = 8
+Speed = 3
+HeadY = 23
+PortraitIndex = 774
+Collision = Rect2i(15, 45, 16, 3)
+HasCollision = true
+Frames = ExtResource("2_f5ac1")
+Spells = Array[ExtResource("3_wr1c7")]([ExtResource("4_t3pj2"), ExtResource("5_fxnsw")])

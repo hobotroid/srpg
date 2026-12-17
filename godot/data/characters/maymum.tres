@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/ConditionRule.cs" id="1_crh00"]
+[ext_resource type="SpriteFrames" path="res://data/frames/maymum.tres" id="2_1ir7d"]
+[ext_resource type="Script" path="res://DataTypes/SpellData.cs" id="3_6jtfj"]
+[ext_resource type="Script" path="res://DataTypes/CharacterData.cs" id="4_8m32t"]
+
+[resource]
+script = ExtResource("4_8m32t")
+Id = "maymum"
+FullName = "Maymum Bebek"
+Type = "boss"
+Width = 240
+Height = 192
+Hp = 5000
+Dex = 10
+Str = 11
+Speed = 5
+Level = 10
+Frames = ExtResource("2_1ir7d")

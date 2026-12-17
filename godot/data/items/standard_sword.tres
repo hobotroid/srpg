@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/ItemFrameData.cs" id="1_t76mo"]
+[ext_resource type="Script" path="res://DataTypes/ItemData.cs" id="2_23kap"]
+
+[resource]
+script = ExtResource("2_23kap")
+Id = 2
+Name = "Standard Sword"
+IconSmall = 29
+IconBig = 29

@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/ItemFrameData.cs" id="1_b6qiy"]
+[ext_resource type="Script" path="res://DataTypes/ItemData.cs" id="2_gnmx4"]
+
+[resource]
+script = ExtResource("2_gnmx4")
+Id = 7
+Name = "Chip"

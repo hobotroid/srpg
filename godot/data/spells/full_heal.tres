@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="SpellData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/SpellData.cs" id="1_q0vfn"]
+
+[resource]
+script = ExtResource("1_q0vfn")
+Name = "Full Heal"
+Effect = "full_heal"
+MpCost = 10

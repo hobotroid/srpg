@@ -1,0 +1,74 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/ConditionRule.cs" id="1_j18yd"]
+[ext_resource type="Script" path="res://DataTypes/DialogChoiceData.cs" id="2_iuuro"]
+[ext_resource type="Script" path="res://DataTypes/DialogPromptData.cs" id="3_ta2r6"]
+[ext_resource type="Script" path="res://DataTypes/DialogData.cs" id="4_v4vks"]
+[ext_resource type="SpriteFrames" path="res://data/frames/townsman.tres" id="5_75pcv"]
+[ext_resource type="Script" path="res://DataTypes/SpellData.cs" id="6_at387"]
+[ext_resource type="Script" path="res://DataTypes/CharacterData.cs" id="7_uhvlh"]
+
+[sub_resource type="Resource" id="Resource_7ko30"]
+script = ExtResource("2_iuuro")
+Id = 1
+Type = "initial"
+Text = "Don't."
+Action = "prompt"
+PromptId = 2
+
+[sub_resource type="Resource" id="Resource_ltvxo"]
+script = ExtResource("2_iuuro")
+Id = 2
+Type = "initial"
+Text = "Let's do this."
+Action = "prompt"
+PromptId = 3
+
+[sub_resource type="Resource" id="Resource_vvv1u"]
+script = ExtResource("3_ta2r6")
+Id = 1
+Type = "initial"
+Text = "I intend to murder you."
+ChoiceIds = PackedInt32Array(1, 2)
+
+[sub_resource type="Resource" id="Resource_hk6i5"]
+script = ExtResource("3_ta2r6")
+Id = 2
+Type = "normal"
+Text = "Alright."
+Action = "end"
+
+[sub_resource type="Resource" id="Resource_mh6e2"]
+script = ExtResource("3_ta2r6")
+Id = 3
+Type = "normal"
+Text = "Agreed."
+Action = "encounter"
+
+[sub_resource type="Resource" id="Resource_n8tsk"]
+script = ExtResource("4_v4vks")
+Prompts = Array[ExtResource("3_ta2r6")]([SubResource("Resource_vvv1u"), SubResource("Resource_hk6i5"), SubResource("Resource_mh6e2")])
+Choices = Array[ExtResource("2_iuuro")]([SubResource("Resource_7ko30"), SubResource("Resource_ltvxo")])
+
+[resource]
+script = ExtResource("7_uhvlh")
+Id = "townsman"
+FullName = "Townsman"
+Type = "townsman"
+Width = 48
+Height = 48
+Hp = 100
+Mp = 10
+Dex = 10
+Str = 8
+Speed = 1
+HeadY = 23
+Collision = Rect2i(17, 35, 17, 13)
+HasCollision = true
+Frames = ExtResource("5_75pcv")
+FrameReplacements = Dictionary[String, String]({
+"downblink": "downstill",
+"leftblink": "leftstill",
+"rightblink": "rightstill"
+})
+Dialog = SubResource("Resource_n8tsk")

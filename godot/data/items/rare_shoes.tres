@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/ItemFrameData.cs" id="1_jvoa7"]
+[ext_resource type="Script" path="res://DataTypes/ItemData.cs" id="2_d0ohm"]
+
+[resource]
+script = ExtResource("2_d0ohm")
+Id = 1
+Name = "Rare Shoes"
+IconSmall = 29
+IconBig = 29

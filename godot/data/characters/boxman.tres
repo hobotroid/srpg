@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/ConditionRule.cs" id="1_dn6a4"]
+[ext_resource type="Script" path="res://DataTypes/DialogChoiceData.cs" id="2_uadu0"]
+[ext_resource type="Script" path="res://DataTypes/DialogPromptData.cs" id="3_vtneg"]
+[ext_resource type="Script" path="res://DataTypes/DialogData.cs" id="4_44vwl"]
+[ext_resource type="Script" path="res://DataTypes/SpellData.cs" id="5_yvl3s"]
+[ext_resource type="Script" path="res://DataTypes/CharacterData.cs" id="6_dqo8o"]
+
+[sub_resource type="Resource" id="Resource_7omdv"]
+script = ExtResource("2_uadu0")
+Id = 1
+Type = "initial"
+Text = "Give it to me."
+Action = "prompt"
+PromptId = 2
+
+[sub_resource type="Resource" id="Resource_oivrv"]
+script = ExtResource("2_uadu0")
+Id = 2
+Type = "initial"
+Text = "That price is too high."
+Action = "prompt"
+PromptId = 3
+
+[sub_resource type="Resource" id="Resource_lqr0v"]
+script = ExtResource("3_vtneg")
+Id = 1
+Type = "initial"
+Text = "I may have something for you, but its retrieval would mean the end of my life."
+ChoiceIds = PackedInt32Array(1, 2)
+
+[sub_resource type="Resource" id="Resource_q72kc"]
+script = ExtResource("3_vtneg")
+Id = 2
+Type = "normal"
+Text = "Cruel. Very cruel of you."
+Action = "loot"
+
+[sub_resource type="Resource" id="Resource_8pbjj"]
+script = ExtResource("3_vtneg")
+Id = 3
+Type = "normal"
+Text = "Thank you."
+Action = "end"
+
+[sub_resource type="Resource" id="Resource_68iuu"]
+script = ExtResource("4_44vwl")
+Prompts = Array[ExtResource("3_vtneg")]([SubResource("Resource_lqr0v"), SubResource("Resource_q72kc"), SubResource("Resource_8pbjj")])
+Choices = Array[ExtResource("2_uadu0")]([SubResource("Resource_7omdv"), SubResource("Resource_oivrv")])
+
+[resource]
+script = ExtResource("6_dqo8o")
+Id = "boxman"
+FullName = "Box Man"
+Type = "boxman"
+Speed = 5
+Collision = Rect2i(6, 25, 36, 15)
+HasCollision = true
+Dialog = SubResource("Resource_68iuu")

@@ -1,0 +1,30 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tileset.png" id="1_ic1ag"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4h4l5"]
+atlas = ExtResource("1_ic1ag")
+region = Rect2(240, 672, 48, 48)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ehhvh"]
+atlas = ExtResource("1_ic1ag")
+region = Rect2(288, 672, 48, 48)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4h4l5")
+}],
+"loop": 1,
+"name": &"standard",
+"speed": 6.25
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ehhvh")
+}],
+"loop": 1,
+"name": &"talking",
+"speed": 6.25
+}]

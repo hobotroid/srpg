@@ -1,0 +1,30 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tileset.png" id="1_dqyt0"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_rsxso"]
+atlas = ExtResource("1_dqyt0")
+region = Rect2(0, 240, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_calyu"]
+atlas = ExtResource("1_dqyt0")
+region = Rect2(0, 480, 96, 96)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_rsxso")
+}],
+"loop": 1,
+"name": &"dead",
+"speed": 6.25
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_calyu")
+}],
+"loop": 1,
+"name": &"standard",
+"speed": 6.25
+}]

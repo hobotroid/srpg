@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/ConditionRule.cs" id="1_nyegy"]
+[ext_resource type="Script" path="res://DataTypes/SpellData.cs" id="2_wb6eu"]
+[ext_resource type="Script" path="res://DataTypes/CharacterData.cs" id="3_tpxcg"]
+
+[resource]
+script = ExtResource("3_tpxcg")
+Id = "plane_seats2"
+FullName = "plane_seats2"
+Speed = 5
+Collision = Rect2i(0, 33, 48, 15)
+HasCollision = true

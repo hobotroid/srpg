@@ -1,0 +1,42 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tileset.png" id="1_11vru"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5kp8r"]
+atlas = ExtResource("1_11vru")
+region = Rect2(288, 480, 144, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_upbec"]
+atlas = ExtResource("1_11vru")
+region = Rect2(288, 480, 144, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_spd0a"]
+atlas = ExtResource("1_11vru")
+region = Rect2(288, 480, 144, 96)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_5kp8r")
+}],
+"loop": 1,
+"name": &"combat",
+"speed": 6.25
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_upbec")
+}],
+"loop": 1,
+"name": &"dead",
+"speed": 6.25
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_spd0a")
+}],
+"loop": 1,
+"name": &"standard",
+"speed": 6.25
+}]

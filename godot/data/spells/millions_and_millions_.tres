@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="SpellData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/SpellData.cs" id="1_20bxx"]
+
+[resource]
+script = ExtResource("1_20bxx")
+Name = "Millions and Millions!"
+Effect = "damage"
+Amount = 500
+MpCost = 10

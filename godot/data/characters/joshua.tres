@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/ConditionRule.cs" id="1_h3w36"]
+[ext_resource type="Script" path="res://DataTypes/DialogChoiceData.cs" id="2_y0l0q"]
+[ext_resource type="Script" path="res://DataTypes/DialogPromptData.cs" id="3_d4r85"]
+[ext_resource type="Script" path="res://DataTypes/DialogData.cs" id="4_tpbml"]
+[ext_resource type="SpriteFrames" path="res://data/frames/joshua.tres" id="5_vwi7i"]
+[ext_resource type="Script" path="res://DataTypes/SpellData.cs" id="6_ie4g0"]
+[ext_resource type="Script" path="res://DataTypes/CharacterData.cs" id="7_boopl"]
+
+[sub_resource type="Resource" id="Resource_wqb1y"]
+script = ExtResource("2_y0l0q")
+Id = 1
+Type = "initial"
+Text = "Give it to me."
+Action = "prompt"
+PromptId = 2
+
+[sub_resource type="Resource" id="Resource_8tevi"]
+script = ExtResource("2_y0l0q")
+Id = 2
+Type = "initial"
+Text = "That price is too high."
+Action = "prompt"
+PromptId = 3
+
+[sub_resource type="Resource" id="Resource_8dqne"]
+script = ExtResource("3_d4r85")
+Id = 1
+Type = "initial"
+Text = "I'm so proud of my stock. Here, take a look.I am simply positive I have something that you'll be interested in!In terms of customers, you are one of many. But in terms of customer service, you are one of one. Does that make sense?"
+ChoiceIds = PackedInt32Array(1, 2)
+
+[sub_resource type="Resource" id="Resource_b8vgs"]
+script = ExtResource("3_d4r85")
+Id = 2
+Type = "normal"
+Text = "Cruel. Very cruel of you."
+Action = "loot"
+
+[sub_resource type="Resource" id="Resource_qe4mi"]
+script = ExtResource("3_d4r85")
+Id = 3
+Type = "normal"
+Text = "Thank you."
+Action = "end"
+
+[sub_resource type="Resource" id="Resource_787gm"]
+script = ExtResource("4_tpbml")
+Prompts = Array[ExtResource("3_d4r85")]([SubResource("Resource_8dqne"), SubResource("Resource_b8vgs"), SubResource("Resource_qe4mi")])
+Choices = Array[ExtResource("2_y0l0q")]([SubResource("Resource_wqb1y"), SubResource("Resource_8tevi")])
+
+[resource]
+script = ExtResource("7_boopl")
+Id = "joshua"
+FullName = "Joshua"
+Type = "joshua"
+Speed = 5
+Collision = Rect2i(17, 35, 17, 13)
+HasCollision = true
+Frames = ExtResource("5_vwi7i")
+Dialog = SubResource("Resource_787gm")
