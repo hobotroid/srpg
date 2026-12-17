@@ -23,8 +23,11 @@ Game="*res://World/Game.cs"
 
 window/size/viewport_width=640
 window/size/viewport_height=480
-window/stretch/mode="viewport"
-window/stretch/scale_mode="integer"
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/stretch/scale_mode="fractional"
 
 [dotnet]
 
@@ -606,5 +609,6 @@ common/physics_ticks_per_second=30
 
 [rendering]
 
+2d/snap/snap_2d_transforms_to_pixel=true
 textures/canvas_textures/default_texture_filter=0
 environment/defaults/default_clear_color=Color(0, 0, 0, 1)

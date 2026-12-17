@@ -40,13 +40,16 @@ namespace Saganrpg.World
             _camera = GetNodeOrNull<Camera2D>(CameraPath);
             Game.MapChanged += OnMapChanged;
             Game.PartyPlaced += OnPartyPlaced;
+            Game.ViewSizeChanged += OnViewSizeChanged;
         }
 
         public override void _ExitTree()
         {
+            base._ExitTree();
             if (Game.Instance == null) return;
             Game.Instance.MapChanged -= OnMapChanged;
             Game.Instance.PartyPlaced -= OnPartyPlaced;
+            Game.Instance.ViewSizeChanged -= OnViewSizeChanged;
         }
 
         public override void _PhysicsProcess(double delta)
@@ -174,29 +177,46 @@ namespace Saganrpg.World
             }
         }
 
+        /// <summary>The visible view in whole pixels, rounded up so the camera never shows past the map's edge.</summary>
+        Vector2I View => new(Mathf.CeilToInt(Game.ViewSize.X), Mathf.CeilToInt(Game.ViewSize.Y));
+
         void UpdateCamera()
         {
             var map = Game.CurrentMap;
             var leader = Game.Leader;
             if (_camera == null || map == null || leader == null || CameraFree) return;
             var p = leader.PixelPos;
+            var view = View;
             var (sx, sy) = CameraMath.Scroll(p.X + leader.Data.Width / 2, p.Y + leader.Data.Height / 2,
-                map.PixelSize.X, map.PixelSize.Y);
+                map.PixelSize.X, map.PixelSize.Y, viewW: view.X, viewH: view.Y);
             _camera.Offset = new Vector2(sx, sy);
         }
 
         /// <summary>Debug: moves the camera by (<paramref name="dx"/>, <paramref name="dy"/>) px off the leader, kept
-        /// inside the map. It stays there until the leader moves or the party is placed.</summary>
+        /// inside the map. An axis on which the map is centred (no bigger than the view) does not pan. The camera
+        /// stays there until the leader moves or the party is placed.</summary>
         public void PanCamera(int dx, int dy)
         {
             var map = Game.CurrentMap;
             if (_camera == null || map == null) return;
             CameraFree = true;
-            var view = FlightScreen.ViewSize;
+            var view = View;
+            // Where the map fits the view, Scroll's offset is the centred one whatever the focus.
+            var (cx, cy) = CameraMath.Scroll(0, 0, map.PixelSize.X, map.PixelSize.Y, viewW: view.X, viewH: view.Y);
             var o = _camera.Offset;
             _camera.Offset = new Vector2(
-                Mathf.Clamp(o.X + dx, 0, Mathf.Max(0, map.PixelSize.X - view.X)),
-                Mathf.Clamp(o.Y + dy, 0, Mathf.Max(0, map.PixelSize.Y - view.Y)));
+                PanAxis(o.X + dx, map.PixelSize.X, view.X, cx),
+                PanAxis(o.Y + dy, map.PixelSize.Y, view.Y, cy));
+        }
+
+        static float PanAxis(float wanted, int map, int view, int centred) =>
+            map <= view ? centred : Mathf.Clamp(wanted, 0, map - view);
+
+        /// <summary>The window changed size: follow the leader in the new view, or keep a debug pan inside it.</summary>
+        void OnViewSizeChanged(Vector2 size)
+        {
+            if (CameraFree) PanCamera(0, 0);
+            else UpdateCamera();
         }
 
         /// <summary>The party was put down (a map change or a landing): follow the leader again.</summary>

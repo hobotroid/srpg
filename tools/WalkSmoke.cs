@@ -66,6 +66,144 @@ namespace Saganrpg.Tools
             NewGameResets();
             DebugKeyRequestsEncounter();
             DebugKeyNotWhileLocked();
+            ViewIs43WhenHeadless();
+            WideCameraShowsMore();
+            CameraStopsAtWideEdges();
+            CastleCentred();
+            DungeonCentredSidewaysAtUltrawide();
+            ResizeMovesCamera();
+            PanClampsToWideView();
+        }
+
+        static readonly Vector2I Wide169 = new(1920, 1080);
+        static readonly Vector2I Wide219 = new(2560, 1080);
+        /// <summary>The view width Godot gives at those windows. The exact widths are 853.33 and 1137.78, but the root
+        /// viewport keeps its 2D size override as whole pixels, so GetVisibleRect is 853 and 1137 (measured, Godot 4.8).</summary>
+        const int View169 = 853, View219 = 1137;
+
+        /// <summary>Runs <paramref name="body"/> with the window at <paramref name="size"/>, then puts it back to 640x480.</summary>
+        void AtWindowSize(Vector2I size, Action body)
+        {
+            try
+            {
+                GetTree().Root.Size = size;
+                body();
+            }
+            finally { GetTree().Root.Size = Game.BaseView; }
+        }
+
+        /// <summary>The camera offset CameraMath gives for the leader on the current map at the current view size.</summary>
+        Vector2 ExpectedCamera()
+        {
+            var lp = Leader.PixelPos;
+            var (sx, sy) = CameraMath.Scroll(lp.X + Leader.Data.Width / 2, lp.Y + Leader.Data.Height / 2,
+                Map.PixelSize.X, Map.PixelSize.Y, Mathf.CeilToInt(_game.ViewSize.X), Mathf.CeilToInt(_game.ViewSize.Y));
+            return new Vector2(sx, sy);
+        }
+
+        /// <summary>Puts the leader's centre at (<paramref name="cx"/>, <paramref name="cy"/>).</summary>
+        void PlaceLeaderCentre(int cx, int cy) =>
+            _game.PlaceParty(new Vector2I(cx - Leader.Data.Width / 2, cy - Leader.Data.Height / 2), Direction.Down);
+
+        void ViewIs43WhenHeadless()
+        {
+            Check(_game.ViewSize == new Vector2(640, 480), $"ViewIs43WhenHeadless: view {_game.ViewSize}");
+        }
+
+        void WideCameraShowsMore()
+        {
+            _game.ChangeMap("mode7");
+            Check(Map.PixelSize == new Vector2I(2400, 2400), $"WideCameraShowsMore: mode7 is {Map.PixelSize}");
+            PlaceLeaderCentre(Map.PixelSize.X / 2, Map.PixelSize.Y / 2);
+            AtWindowSize(Wide169, () =>
+            {
+                _player.SimulateTick(null);
+                Check(_game.ViewSize == new Vector2(View169, 480),
+                    $"WideCameraShowsMore: view {_game.ViewSize}");
+                var lp = Leader.PixelPos;
+                var (sx, sy) = CameraMath.Scroll(lp.X + Leader.Data.Width / 2, lp.Y + Leader.Data.Height / 2, 2400, 2400, View169, 480);
+                Check(_camera.Offset == new Vector2(sx, sy), $"WideCameraShowsMore: offset {_camera.Offset}, expected ({sx},{sy})");
+            });
+        }
+
+        void CameraStopsAtWideEdges()
+        {
+            _game.ChangeMap("mode7");
+            PlaceLeaderCentre(Map.PixelSize.X - Leader.Data.Width / 2 - 1, Map.PixelSize.Y / 2);
+            AtWindowSize(Wide169, () =>
+            {
+                _player.SimulateTick(null);
+                Check(_camera.Offset.X == 2400 - View169, $"CameraStopsAtWideEdges: offset {_camera.Offset}, expected X {2400 - View169}");
+            });
+        }
+
+        void CastleCentred()
+        {
+            _game.ChangeMap("castle");
+            Check(_camera.Offset == new Vector2(-80, 0), $"CastleCentred: 4:3 offset {_camera.Offset}");
+            AtWindowSize(Wide169, () =>
+            {
+                _player.SimulateTick(null);
+                Check(_camera.Offset.X == -((View169 - 480) / 2), $"CastleCentred: 16:9 offset {_camera.Offset}, expected X {-((View169 - 480) / 2)}");
+            });
+        }
+
+        void DungeonCentredSidewaysAtUltrawide()
+        {
+            _game.ChangeMap("dungeon");
+            AtWindowSize(Wide219, () =>
+            {
+                int view = Mathf.CeilToInt(_game.ViewSize.X);
+                Check(view == View219, $"DungeonCentredSidewaysAtUltrawide: view {_game.ViewSize}");
+                // Start near the top so there is room to scroll down.
+                var top = Leader.PixelPos;
+                PlaceLeaderCentre(top.X + Leader.Data.Width / 2, 200);
+                _player.SimulateTick(null);
+                var before = _camera.Offset;
+                Check(before.X < 0 && before.X == -((view - Map.PixelSize.X) / 2),
+                    $"DungeonCentredSidewaysAtUltrawide: offset {before}, view {view}, map {Map.PixelSize}");
+                for (int t = 0; t < 20; t++) _player.SimulateTick(Direction.Down);
+                Check(_camera.Offset.Y > before.Y && _camera.Offset.X == before.X,
+                    $"DungeonCentredSidewaysAtUltrawide: after walking down {_camera.Offset}, before {before}");
+            });
+        }
+
+        void ResizeMovesCamera()
+        {
+            _game.ChangeMap("mode7");
+            PlaceLeaderCentre(Map.PixelSize.X / 2, Map.PixelSize.Y / 2);
+            var at43 = _camera.Offset;
+            AtWindowSize(Wide169, () =>
+            {
+                var expected = ExpectedCamera();
+                Check(_camera.Offset == expected && expected != at43, $"ResizeMovesCamera: offset {_camera.Offset}, expected {expected} (4:3 was {at43})");
+            });
+            Check(_camera.Offset == at43, $"ResizeMovesCamera: back at 4:3 offset {_camera.Offset}, expected {at43}");
+        }
+
+        void PanClampsToWideView()
+        {
+            _game.ChangeMap("mode7");
+            PlaceLeaderCentre(Map.PixelSize.X / 2, Map.PixelSize.Y / 2);
+            AtWindowSize(Wide169, () =>
+            {
+                _player.PanCamera(5000, 0);
+                Check(_player.CameraFree && _camera.Offset.X == 2400 - View169, $"PanClampsToWideView: offset {_camera.Offset}, expected X {2400 - View169}");
+            });
+            // at 4:3 the pan can go further; widening the window pulls it back inside the map
+            _player.PanCamera(5000, 0);
+            Check(_camera.Offset.X == 2400 - 640, $"PanClampsToWideView: 4:3 offset {_camera.Offset}, expected X {2400 - 640}");
+            AtWindowSize(Wide169, () =>
+                Check(_player.CameraFree && _camera.Offset.X == 2400 - View169, $"PanClampsToWideView: re-clamp on resize {_camera.Offset}"));
+
+            _game.ChangeMap("castle");
+            AtWindowSize(Wide169, () =>
+            {
+                _player.PanCamera(100, 100);
+                Check(_camera.Offset == new Vector2(-((View169 - 480) / 2), 0), $"PanClampsToWideView: castle pan offset {_camera.Offset}");
+                _player.PanCamera(-300, -300);
+                Check(_camera.Offset == new Vector2(-((View169 - 480) / 2), 0), $"PanClampsToWideView: castle pan back offset {_camera.Offset}");
+            });
         }
 
         static bool Freed(Node? n) => n == null || !GodotObject.IsInstanceValid(n) || n.IsQueuedForDeletion();
@@ -375,7 +513,7 @@ namespace Saganrpg.Tools
             _game.ChangeMap("castle");
             foreach (var d in new[] { Direction.Up, Direction.Right, Direction.Left, Direction.Down })
                 for (int t = 0; t < 30; t++) _player.SimulateTick(d);
-            Check(_camera.Offset == Vector2.Zero, $"castle camera offset {_camera.Offset}");
+            Check(_camera.Offset == new Vector2(-80, 0), $"castle camera offset {_camera.Offset}");
             Check(_camera.AnchorMode == Camera2D.AnchorModeEnum.FixedTopLeft, "camera anchor mode");
 
             // and a big map does scroll

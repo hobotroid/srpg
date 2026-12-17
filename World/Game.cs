@@ -16,6 +16,15 @@ namespace Saganrpg.World
     {
         public static Game? Instance { get; private set; }
 
+        /// <summary>The art's base size. The view is always 480 art pixels tall and widens with the window.</summary>
+        public static readonly Vector2I BaseView = new(640, 480);
+
+        /// <summary>The visible rect of the root viewport, in art pixels (exact, may be fractional: 853.33 wide at 16:9).</summary>
+        public Vector2 ViewSize { get; private set; } = BaseView;
+
+        /// <summary>Raised after <see cref="ViewSize"/> changes (a window resize, fullscreen).</summary>
+        public event Action<Vector2>? ViewSizeChanged;
+
         /// <summary>Asks for an interaction with an NPC, box or airship (handled by later plans).</summary>
         [Signal] public delegate void InteractRequestedEventHandler(MapObject target);
         [Signal] public delegate void MapChangedEventHandler(string mapName);
@@ -142,6 +151,8 @@ namespace Saganrpg.World
 
         public override void _ExitTree()
         {
+            base._ExitTree();
+            GetViewport().SizeChanged -= OnViewportSizeChanged;
             if (Instance == this) Instance = null;
             foreach (var a in PartyActors)
                 if (a.GetParent() == null) a.Free();
@@ -168,11 +179,25 @@ namespace Saganrpg.World
 
         public override void _Ready()
         {
+            // A headless window starts at 64x64, which the expand aspect would turn into a 640x640 view.
+            // Every headless check runs at 4:3.
+            if (DisplayServer.GetName() == "headless") GetTree().Root.Size = BaseView;
+            GetViewport().SizeChanged += OnViewportSizeChanged;
+            ViewSize = GetViewport().GetVisibleRect().Size;
+
             // Pin every script-backed data resource before any map scene loads (see DataCache).
             DataCache.PreloadAll();
             _ = ItemCatalog.All;
             Party = PartyState.Boot();
             Encounters = new EncounterCounter(EncounterRandom);
+        }
+
+        void OnViewportSizeChanged()
+        {
+            var size = GetViewport().GetVisibleRect().Size;
+            if (size == ViewSize) return;
+            ViewSize = size;
+            ViewSizeChanged?.Invoke(size);
         }
 
         /// <summary>Starts over: closes any screen, boots a fresh party, forgets opened boxes and defeated NPCs,
