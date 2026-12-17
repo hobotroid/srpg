@@ -321,6 +321,18 @@ namespace Saganrpg.Core.Tests
         }
 
         [Fact]
+        public void UsableItems_ReplanningIgnoresOwnPlan()
+        {
+            var carl = Member("Carl", 0); var phil = Member("Phil", 1); var ghost = Ghost();
+            var inv = new Dictionary<int, int> { [1] = 1 };
+            var b = MakeBattle(new[] { carl, phil }, new[] { ghost }, new ScriptedRandom(), inv);
+            b.Plan(new ItemAction(carl, Bomb, ghost));
+            Assert.Equal(new[] { (Bomb, 1) }, b.UsableItems(replanning: carl));
+            Assert.Empty(b.UsableItems(replanning: phil));
+            Assert.Empty(b.UsableItems());
+        }
+
+        [Fact]
         public void Item_ConsumedOnUse()
         {
             var carl = Member("Carl", 0); var ghost = Ghost();

@@ -57,13 +57,15 @@ namespace Saganrpg.Core.Combat
 
         public bool AllPlanned => Choosers.All(c => _plans.ContainsKey(c));
 
-        public IReadOnlyList<(ItemInfo Item, int Available)> UsableItems()
+        /// <summary>Inventory items with an effect, less those other members already planned to use.
+        /// <paramref name="replanning"/>'s own plan is ignored, so a member re-choosing still sees its item.</summary>
+        public IReadOnlyList<(ItemInfo Item, int Available)> UsableItems(Combatant? replanning = null)
         {
             var result = new List<(ItemInfo, int)>();
             foreach (var entry in _inventory.OrderBy(e => e.Key))
             {
                 if (!_items.TryGetValue(entry.Key, out var item) || string.IsNullOrEmpty(item.Effect)) continue;
-                int planned = Party.Count(m => _plans.TryGetValue(m, out var p) && p is ItemAction ia && ia.Item.Id == item.Id);
+                int planned = Party.Count(m => m != replanning && _plans.TryGetValue(m, out var p) && p is ItemAction ia && ia.Item.Id == item.Id);
                 int available = entry.Value - planned;
                 if (available > 0) result.Add((item, available));
             }

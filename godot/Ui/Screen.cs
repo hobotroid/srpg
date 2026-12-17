@@ -55,9 +55,18 @@ namespace Saganrpg.Ui
         /// <summary>Called by Game.OpenScreen once the screen is in the ScreenHost.</summary>
         public virtual void OnOpened() { }
 
-        /// <summary>Acts on a released key: move_*, accept or cancel. Anything else, or no current box, does nothing.</summary>
+        /// <summary>False while the screen ignores keys (e.g. combat playing a turn): <see cref="Press"/> does nothing.</summary>
+        public bool InputEnabled { get; set; } = true;
+
+        /// <summary>Lets a screen take a key before its current box does. True = handled (the box doesn't see it).</summary>
+        protected virtual bool OnPress(StringName action) => false;
+
+        /// <summary>Acts on a released key: move_*, accept or cancel. Anything else, or no current box, does nothing;
+        /// so does every key while <see cref="InputEnabled"/> is false.</summary>
         public void Press(StringName action)
         {
+            if (!InputEnabled) return;
+            if (OnPress(action)) return;
             var box = CurrentBox;
             if (box == null) return;
             if (action == "accept") { box.Accept(); return; }

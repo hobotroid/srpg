@@ -57,6 +57,13 @@ namespace Saganrpg.Ui
         /// <summary>Runs on cancel when the selected item has no cancel action of its own.</summary>
         public Action? DefaultCancel { get; set; }
 
+        /// <summary>The box's fill (master's addBox "color" option; default <see cref="UiGraphics.BoxColor"/>).</summary>
+        public Color FillColor
+        {
+            get => _style.BgColor;
+            set { _style.BgColor = value; QueueRedraw(); }
+        }
+
         public MenuLayout Layout => _layout;
         public int Count => _items.Count;
         /// <summary>Selected item index (0 when the box is empty).</summary>
@@ -186,6 +193,16 @@ namespace Saganrpg.Ui
             if (!enabled) item.Modulate = new Color(1, 1, 1, 0.5f);
             AddItem(new Item { Node = item, OnAccept = onAccept, OnCancel = onCancel, Enabled = enabled },
                 item.Size.Max(item.GetCombinedMinimumSize()));
+        }
+
+        /// <summary>Enables or disables item <paramref name="index"/> (disabled: half alpha, skipped by moves). If the
+        /// selected item becomes disabled, the first enabled one is selected.</summary>
+        public void SetEnabled(int index, bool enabled)
+        {
+            var item = _items[index];
+            item.Enabled = enabled;
+            item.Node.Modulate = enabled ? Colors.White : new Color(1, 1, 1, 0.5f);
+            ItemsChanged();
         }
 
         void AddItem(Item item, Vector2 size)

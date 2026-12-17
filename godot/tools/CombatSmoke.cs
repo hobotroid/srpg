@@ -5,6 +5,7 @@ using System.Linq;
 using Godot;
 using Saganrpg.Combat;
 using Saganrpg.Core.Combat;
+using Saganrpg.Core.Ui;
 using Saganrpg.Data;
 using Side = Saganrpg.Core.Combat.Side;
 using Saganrpg.World;
@@ -36,12 +37,219 @@ namespace Saganrpg.Tools
             main.GetNode<PlayerController>("PlayerController").SetPhysicsProcess(false);
 
             Run(nameof(SetupFromParty), SetupFromParty);
+            Run(nameof(Layout), Layout);
+            Run(nameof(MenuFlow), MenuFlow);
+            Run(nameof(TargetMode), TargetMode);
+            Run(nameof(FullTurn), FullTurn);
+            Run(nameof(BombFromThings), BombFromThings);
+            Run(nameof(KeysIgnoredWhileTurnPlays), KeysIgnoredWhileTurnPlays);
+            Run(nameof(ConditionChangesFrame), ConditionChangesFrame);
+            Run(nameof(DeadMemberDisabled), DeadMemberDisabled);
         }
 
+        /// <summary>Runs a case with Pace instant (unless the case changes it), and always puts Pace back to normal.</summary>
         void Run(string name, Action check)
         {
+            Pace.Current = Pace.Mode.Instant;
             try { check(); }
             catch (Exception e) { Fail($"{name}: exception: {e}"); }
+            finally
+            {
+                Pace.Reset();
+                _game.CloseScreen();
+            }
+        }
+
+        static CharacterData Townsman => GD.Load<CharacterData>(DataPaths.Character("townsman"));
+        static CharacterData GhostData => GD.Load<CharacterData>(DataPaths.Character("file ghost"));
+
+        /// <summary>A fresh game, then a fight of the party against <paramref name="enemies"/>, opened with Game.OpenScreen.
+        /// <paramref name="tweak"/> runs on the combatants before the battle is built.</summary>
+        (CombatScreen Screen, Battle Battle) Open(IRandom rng, CharacterData[] enemies, Action<List<Combatant>, List<Combatant>>? tweak = null)
+        {
+            _game.NewGame();
+            var party = _game.Party;
+            var members = party.Members.ToList();
+            var partyC = members.Select((m, i) => CombatSetup.FromMember(m, party, i)).ToList();
+            var enemyC = enemies.Select((e, i) => CombatSetup.FromEnemy(e, i)).ToList();
+            tweak?.Invoke(partyC, enemyC);
+            var battle = new Battle(partyC, enemyC, party.Inventory, CombatSetup.Items(), rng);
+            _outcome = null;
+            var screen = CombatScreen.Create(battle, members, enemies, o => _outcome = o);
+            _game.OpenScreen(screen);
+            return (screen, battle);
+        }
+
+        BattleOutcome? _outcome;
+
+        static bool Near(Vector2 a, Vector2 b) => a.DistanceTo(b) < 0.01f;
+
+        void Layout()
+        {
+            var (s, b) = Open(new LowRandom(), new[] { Townsman });
+            Check(Near(s.ViewOf(b.Enemies[0]).Position, new Vector2(50, 216)), $"townsman at {s.ViewOf(b.Enemies[0]).Position}");
+            Check(Near(s.ViewOf(b.Party[0]).Position, new Vector2(542, 192)), $"carl at {s.ViewOf(b.Party[0]).Position}");
+            Check(Near(s.ViewOf(b.Party[1]).Position, new Vector2(542, 240)), $"phil at {s.ViewOf(b.Party[1]).Position}");
+            Check(s.ViewOf(b.Party[0]).Sprite.Animation == "combat", $"carl animation {s.ViewOf(b.Party[0]).Sprite.Animation}");
+
+            var partyBox = s.Box("party");
+            Check(partyBox.Position == new Vector2(10, 345) && partyBox.Size == new Vector2(620, 128), $"party box {partyBox.Position} {partyBox.Size}");
+            Check(partyBox.Layout == MenuLayout.Free && partyBox.Count == 2 && partyBox.FillColor == Colors.White, $"party box {partyBox.Layout} {partyBox.Count} {partyBox.FillColor}");
+            var carlItem = partyBox.ItemControl(0);
+            var head = carlItem.GetNode<TextureRect>("Head");
+            Check(head.Size.X > 0 && head.Size.Y > 0 && head.Size.X <= 90 && head.Size.Y <= 90
+                && (Mathf.IsEqualApprox(head.Size.X, 90) || Mathf.IsEqualApprox(head.Size.Y, 90)), $"head size {head.Size}");
+            Check(Mathf.IsEqualApprox(carlItem.Position.X, 290 + 45 - head.Size.X / 2 + 5) && carlItem.Position.Y == 0, $"carl item at {carlItem.Position} (head {head.Size})");
+            var philHead = partyBox.ItemControl(1).GetNode<TextureRect>("Head");
+            Check(Mathf.IsEqualApprox(partyBox.ItemControl(1).Position.X, 290 + 105 + 45 - philHead.Size.X / 2 + 5), $"phil item at {partyBox.ItemControl(1).Position}");
+            Check(s.HpBar(0).Position == new Vector2(9, 90) && s.SpBar(0).Position == new Vector2(0, 100), $"bars at {s.HpBar(0).Position} {s.SpBar(0).Position}");
+            Check(s.HpBar(0).Max == 100 && s.HpBar(0).Value == 100 && s.SpBar(0).Max == 50 && s.SpBar(0).Value == 50, "carl bars");
+            Check(s.HpBar(0).Label == "" && s.HpBar(0).FillColor == new Color("#ff0000") && s.SpBar(0).FillColor == new Color("#0000ff"), "bar look");
+            Check(s.CurrentBox == partyBox && partyBox.SelectedIndex == 0, "party box current, Carl selected");
+            Check(s.SelectorVisible && !s.PointerVisible, $"selector {s.SelectorVisible} pointer {s.PointerVisible}");
+            _game.CloseScreen();
+
+            var (g, gb) = Open(new LowRandom(), new[] { GhostData, GhostData, GhostData });
+            for (int i = 0; i < 3; i++)
+                Check(Near(g.ViewOf(gb.Enemies[i]).Position, new Vector2(50, 96 + 96 * i)), $"ghost {i} at {g.ViewOf(gb.Enemies[i]).Position}");
+        }
+
+        void MenuFlow()
+        {
+            var bombId = ItemCatalog.ByName("Bomb")!.Id;
+            var (s, _) = Open(new LowRandom(), new[] { Townsman }, (_, _) => _game.Party.Inventory.Remove(bombId));
+            s.Press("accept");
+            var actions = s.Box("actions");
+            Check(s.CurrentBox == actions && actions.Visible, "X on Carl opens actions");
+            Check(actions.Position == new Vector2(20, 352) && actions.Size == new Vector2(92, 114), $"actions box {actions.Position} {actions.Size}");
+            Check(actions.ItemLabels.SequenceEqual(new[] { "Attack", "Science", "Things", "Pass" }), $"actions {string.Join(",", actions.ItemLabels)}");
+            Check(!actions.Select(2), "Things should be disabled without a Bomb");
+            Check(actions.Select(1), "Science should be enabled for Carl");
+            s.Press("accept");
+            var science = s.Box("science");
+            Check(s.CurrentBox == science && science.Visible, "Science opens the science box");
+            Check(science.Position == new Vector2(122, 352) && science.Size == new Vector2(117, 115), $"science box {science.Position} {science.Size}");
+            Check(science.Count == 2, $"science items {string.Join(",", science.ItemLabels)}");
+            s.Press("cancel");
+            Check(s.CurrentBox == actions && !science.Visible, "Z in science goes back to actions");
+            s.Press("cancel");
+            Check(s.CurrentBox == s.Box("party") && !actions.Visible, "Z in actions goes back to party");
+        }
+
+        void TargetMode()
+        {
+            var (s, b) = Open(new LowRandom(), new[] { Townsman });
+            s.Press("accept");   // Carl
+            s.Press("accept");   // Attack
+            var targets = s.Box("targets");
+            Check(s.CurrentBox == targets && targets.Visible, "Attack opens targets");
+            Check(targets.Position == new Vector2(122, 352) && targets.Size == new Vector2(117, 115), $"targets box {targets.Position} {targets.Size}");
+            Check(targets.ItemLabels.SequenceEqual(new[] { "Townsman" }), $"targets {string.Join(",", targets.ItemLabels)}");
+            Check(s.PointerVisible && Near(s.PointerPosition, new Vector2(50, 216 - 101)), $"pointer {s.PointerVisible} at {s.PointerPosition}");
+            Check(s.SelectorVisible, "selector visible while choosing a target");
+            s.Press("move_right");
+            Check(targets.ItemLabels.SequenceEqual(b.Party.Select(c => c.Name)) && targets.SelectedIndex == 0, $"party targets {string.Join(",", targets.ItemLabels)}");
+            Check(Near(s.PointerPosition, new Vector2(542, 192 - 101)), $"pointer at Carl {s.PointerPosition}");
+            s.Press("move_down");
+            Check(Near(s.PointerPosition, new Vector2(542, 240 - 101)), $"pointer at Phil {s.PointerPosition}");
+            s.Press("move_left");
+            Check(targets.ItemLabels.SequenceEqual(new[] { "Townsman" }) && Near(s.PointerPosition, new Vector2(50, 115)), "back to the enemy side");
+            s.Press("cancel");
+            Check(s.CurrentBox == s.Box("actions") && !targets.Visible && !s.PointerVisible, "Z in targets goes back to actions");
+            Check(b.PlannedFor(b.Party[0]) == null, "nothing planned");
+        }
+
+        /// <summary>Rolls: townsman targets Carl; shuffle → Carl, townsman, Phil; Carl hits (5 &lt; 10) for 20;
+        /// the townsman misses (15); next turn the townsman targets Carl again.</summary>
+        void FullTurn()
+        {
+            var rng = new ScriptedRandom(0, 1, 0, 0, 5, 20, 15, 0);
+            var (s, b) = Open(rng, new[] { Townsman });
+            s.Press("accept");   // Carl
+            s.Press("accept");   // Attack
+            s.Press("accept");   // Townsman
+            Check(s.CurrentBox == s.Box("party") && s.Box("party").SelectedIndex == 1, "after Carl plans, Phil is selected");
+            s.Press("accept");   // Phil
+            s.Box("actions").Select(3);
+            s.Press("accept");   // Pass
+            Check(b.Enemies[0].Hp == 80, $"townsman Hp {b.Enemies[0].Hp}");
+            Check(!s.Playing && s.InputEnabled, $"playing {s.Playing} input {s.InputEnabled}");
+            Check(s.CurrentBox == s.Box("party") && s.Box("party").SelectedIndex == 0, "party current with Carl selected");
+            Check(s.HpBar(0).Value == 100, $"carl hp bar {s.HpBar(0).Value}");
+            Check(rng.Left == 0, $"{rng.Left} rolls left");
+            Check(_outcome == null, "battle still on");
+            Check(s.ViewOf(b.Party[0]).Position == new Vector2(542, 192), "Carl back in place");
+        }
+
+        /// <summary>Rolls: townsman targets Carl; shuffle → townsman, Carl, Phil; the townsman misses; next turn targets Carl.</summary>
+        void BombFromThings()
+        {
+            var rng = new ScriptedRandom(0, 0, 0, 0, 15, 0);
+            var (s, b) = Open(rng, new[] { Townsman });
+            var bombId = ItemCatalog.ByName("Bomb")!.Id;
+            Check(_game.Party.Inventory.GetValueOrDefault(bombId) == 1, "one Bomb");
+            s.Press("accept");   // Carl
+            Check(s.Box("actions").Select(2), "Things enabled with a Bomb");
+            s.Press("accept");   // Things
+            var things = s.Box("things");
+            Check(s.CurrentBox == things && things.Position == new Vector2(60, 280) && things.Size == new Vector2(500, 100), $"things box {things.Position} {things.Size}");
+            Check(things.ItemLabels.SequenceEqual(new[] { "Bomb" }), $"things {string.Join(",", things.ItemLabels)}");
+            s.Press("accept");   // Bomb
+            Check(s.CurrentBox == s.Box("targets") && s.Box("targets").ItemLabels.SequenceEqual(new[] { "Townsman" }), "a Bomb targets the enemies first");
+            s.Press("accept");   // Townsman
+            s.Press("accept");   // Phil
+            s.Box("actions").Select(3);
+            s.Press("accept");   // Pass
+            Check(!s.Playing && s.InputEnabled, "turn completes");
+            Check(b.Enemies[0].Hp == 50, $"townsman Hp {b.Enemies[0].Hp}");
+            Check(!_game.Party.Inventory.ContainsKey(bombId), "Bomb used up");
+            Check(rng.Left == 0, $"{rng.Left} rolls left");
+        }
+
+        void KeysIgnoredWhileTurnPlays()
+        {
+            Pace.Current = Pace.Mode.Manual;
+            var (s, b) = Open(new LowRandom(), new[] { Townsman });
+            s.Press("accept"); s.Box("actions").Select(3); s.Press("accept");   // Carl passes
+            s.Press("accept"); s.Box("actions").Select(3); s.Press("accept");   // Phil passes
+            Check(!s.InputEnabled && s.Playing, $"after the last plan: input {s.InputEnabled} playing {s.Playing}");
+            var box = s.CurrentBox;
+            var sel = box?.SelectedIndex;
+            var actionsSel = s.Box("actions").SelectedIndex;
+            foreach (var key in new[] { "accept", "move_down", "cancel", "move_right" })
+            {
+                s.Press(key);
+                Check(s.CurrentBox == box && box?.SelectedIndex == sel && s.Box("actions").SelectedIndex == actionsSel && !s.Box("actions").Visible,
+                    $"'{key}' changed something while the turn played");
+            }
+            int flushes = 0;
+            while (Pace.Flush()) if (++flushes > 1000) { Fail("Pace.Flush never ran dry"); break; }
+            Check(flushes > 0, "playback waited on Pace");
+            Check(s.InputEnabled && !s.Playing, $"after playback: input {s.InputEnabled} playing {s.Playing}");
+            Check(s.CurrentBox == s.Box("party") && s.SelectorVisible, "back to party");
+            Check(b.Party[0].Hp < 100, "the townsman's attack played");
+        }
+
+        void ConditionChangesFrame()
+        {
+            var (s, b) = Open(new LowRandom(), new[] { GhostData }, (_, enemies) => enemies[0].Hp = 30);
+            s.Press("accept"); s.Box("actions").Select(3); s.Press("accept");
+            s.Press("accept"); s.Box("actions").Select(3); s.Press("accept");
+            var ghost = b.Enemies[0];
+            Check(ghost.Hp == 200, $"ghost Hp {ghost.Hp}");
+            Check(s.ViewOf(ghost).Sprite.Animation == "invulnerable", $"ghost animation {s.ViewOf(ghost).Sprite.Animation}");
+            Check(!s.Playing && s.InputEnabled, "turn completes");
+        }
+
+        void DeadMemberDisabled()
+        {
+            var (s, b) = Open(new LowRandom(), new[] { Townsman }, (party, _) => party[0].Hp = 0);
+            var partyBox = s.Box("party");
+            Check(!partyBox.Select(0), "Carl's item should be disabled");
+            Check(partyBox.SelectedIndex == 1, $"Phil should be selected (got {partyBox.SelectedIndex})");
+            Check(s.ViewOf(b.Party[0]).Sprite.Animation == "dead", $"dead Carl shows {s.ViewOf(b.Party[0]).Sprite.Animation}");
+            s.Press("accept"); s.Box("actions").Select(3); s.Press("accept");   // Phil passes: the turn plays
+            Check(!s.Playing && s.InputEnabled && partyBox.SelectedIndex == 1, "turn played with only Phil planning");
         }
 
         void SetupFromParty()

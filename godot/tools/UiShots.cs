@@ -1,9 +1,13 @@
 #nullable enable
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using Saganrpg.Combat;
+using Saganrpg.Core.Combat;
 using Saganrpg.Core.Ui;
+using Saganrpg.Data;
 using Saganrpg.Ui;
 using Saganrpg.World;
 using Saganrpg.World.Objects;
@@ -42,6 +46,37 @@ namespace Saganrpg.Tools
             await Kit();
             await Dialogs();
             await Screens();
+            await Combat();
+        }
+
+        /// <summary>The battle screen against 3 File Ghosts, with Carl's actions box open.</summary>
+        async Task Combat()
+        {
+            var party = _game.Party;
+            var members = party.Members.ToList();
+            var ghost = GD.Load<CharacterData>(DataPaths.Character("file ghost"));
+            var enemies = new[] { ghost, ghost, ghost };
+            var battle = new Battle(members.Select((m, i) => CombatSetup.FromMember(m, party, i)).ToList(),
+                enemies.Select((e, i) => CombatSetup.FromEnemy(e, i)).ToList(), party.Inventory, CombatSetup.Items(), new LowRandom());
+            var screen = CombatScreen.Create(battle, members, enemies, _ => { });
+            _game.OpenScreen(screen);
+            screen.Press("accept");   // Carl
+            if (screen.CurrentBox != screen.Box("actions")) { Fail("Carl's actions box didn't open"); return; }
+            await Wait(0.3);
+            await Save("combat.png");
+
+            // one turn at normal pace: Carl attacks the first ghost, Phil passes; it must play out on real timers
+            screen.Press("accept");   // Attack
+            screen.Press("accept");   // first ghost
+            screen.Press("accept");   // Phil
+            screen.Box("actions").Select(3);
+            screen.Press("accept");   // Pass
+            if (!screen.Playing) Fail("the turn didn't start playing");
+            for (int i = 0; i < 300 && screen.Playing; i++) await Wait(0.05);
+            if (screen.Playing || !screen.InputEnabled) Fail("the turn didn't finish playing within 15 s");
+            if (battle.Enemies[0].Hp >= battle.Enemies[0].MaxHp) Fail("Carl's attack didn't land");
+            await Save("combat-after-turn.png");
+            _game.CloseScreen();
         }
 
         void Fail(string msg) { _failures++; GD.PrintErr("FAIL: " + msg); }
