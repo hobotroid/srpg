@@ -16,10 +16,12 @@
 [sub_resource type="AtlasTexture" id="AtlasTexture_577ty"]
 atlas = ExtResource("4_uv0xa")
 region = Rect2(0, 384, 48, 48)
+filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_g8qsp"]
 atlas = ExtResource("4_uv0xa")
 region = Rect2(240, 144, 48, 48)
+filter_clip = true
 
 [node name="mode7" type="Node2D" unique_id=976966461]
 script = ExtResource("1_p8pal")

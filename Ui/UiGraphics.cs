@@ -46,6 +46,7 @@ namespace Saganrpg.Ui
         {
             Atlas = atlas,
             Region = new Rect2((index % perRow) * tile, (index / perRow) * tile, size.X, size.Y),
+            FilterClip = true, // no bleed from the next tile at fractional scales
         };
     }
 }

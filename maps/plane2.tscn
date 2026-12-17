@@ -11,22 +11,27 @@
 [sub_resource type="AtlasTexture" id="AtlasTexture_qg448"]
 atlas = ExtResource("5_13wty")
 region = Rect2(144, 1296, 48, 48)
+filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_r2lod"]
 atlas = ExtResource("5_13wty")
 region = Rect2(240, 1296, 48, 48)
+filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_00cfb"]
 atlas = ExtResource("5_13wty")
 region = Rect2(192, 1296, 48, 48)
+filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_f50hm"]
 atlas = ExtResource("5_13wty")
 region = Rect2(0, 1344, 48, 48)
+filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_75f1x"]
 atlas = ExtResource("5_13wty")
 region = Rect2(96, 1296, 48, 48)
+filter_clip = true
 
 [node name="plane2" type="Node2D" unique_id=1189379482]
 script = ExtResource("1_jcu10")

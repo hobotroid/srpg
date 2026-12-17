@@ -11,6 +11,7 @@
 [sub_resource type="AtlasTexture" id="AtlasTexture_mb56b"]
 atlas = ExtResource("6_vxdkb")
 region = Rect2(240, 1104, 48, 48)
+filter_clip = true
 
 [node name="airplane" type="Node2D" unique_id=1164303028]
 script = ExtResource("1_gonwi")

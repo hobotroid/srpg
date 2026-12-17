@@ -5,14 +5,17 @@
 [sub_resource type="AtlasTexture" id="AtlasTexture_5kp8r"]
 atlas = ExtResource("1_11vru")
 region = Rect2(288, 480, 144, 96)
+filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_upbec"]
 atlas = ExtResource("1_11vru")
 region = Rect2(288, 480, 144, 96)
+filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_spd0a"]
 atlas = ExtResource("1_11vru")
 region = Rect2(288, 480, 144, 96)
+filter_clip = true
 
 [resource]
 animations = [{

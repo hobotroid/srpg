@@ -21,6 +21,30 @@ namespace Saganrpg.Tools
         void Fail(string msg) { _failures++; GD.PrintErr("FAIL: " + msg); }
         void Check(bool ok, string msg) { if (!ok) Fail(msg); }
 
+        /// <summary>Every sprite cut out of a sheet must clip to its own region. At a fractional scale (the 1280x720
+        /// window is 1.5x) nearest sampling at a region's edge otherwise picks up the next tile's edge: the red and white
+        /// lines over the combat selector and the menu arrow.</summary>
+        void SheetCutOutsClip()
+        {
+            Check(Saganrpg.Ui.UiGraphics.Tile48(335).FilterClip, "UiGraphics.Tile48 does not clip");
+            Check(Saganrpg.Ui.UiGraphics.Tile24(0).FilterClip, "UiGraphics.Tile24 does not clip");
+            int checkedCount = 0;
+            foreach (var dir in new[] { "res://data/frames", "res://maps" })
+                foreach (var file in ResourceLoader.ListDirectory(dir))
+                {
+                    if (!file.EndsWith(".tres") && !file.EndsWith(".tscn")) continue;
+                    var path = $"{dir}/{file}";
+                    var text = FileAccess.GetFileAsString(path);
+                    foreach (var block in text.Split("[sub_resource").Skip(1).Where(b => b.StartsWith(" type=\"AtlasTexture\"")))
+                    {
+                        checkedCount++;
+                        var body = block.Split("\n[")[0];
+                        Check(body.Contains("filter_clip = true"), $"{path}: an AtlasTexture without filter_clip");
+                    }
+                }
+            Check(checkedCount > 50, $"only {checkedCount} AtlasTextures found in data/frames and maps");
+        }
+
         T? Load<T>(string path) where T : Resource
         {
             if (!ResourceLoader.Exists(path)) { Fail("missing " + path); return null; }
@@ -31,6 +55,7 @@ namespace Saganrpg.Tools
 
         void Run()
         {
+            SheetCutOutsClip();
             var carl = Load<CharacterData>(DataPaths.Character("carl"));
             if (carl != null)
             {
