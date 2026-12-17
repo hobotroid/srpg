@@ -50,6 +50,7 @@ namespace Saganrpg.Tools
             Run(nameof(NewGameForgetsTheSpot), NewGameForgetsTheSpot);
             Run(nameof(FlyOpensTheFlightScreen), FlyOpensTheFlightScreen);
             Run(nameof(SteeringMovesTheModel), SteeringMovesTheModel);
+            Run(nameof(ShadowIsInView), ShadowIsInView);
             Run(nameof(LandingOnClearGround), LandingOnClearGround);
             Run(nameof(BlockedLandingKeepsFlying), BlockedLandingKeepsFlying);
             Run(nameof(AirshipStaysWhereItLanded), AirshipStaysWhereItLanded);
@@ -269,6 +270,31 @@ namespace Saganrpg.Tools
             Check(sprite.IsEqualApprox(new Vector3(flight.Model.X, flight.Model.Altitude, flight.Model.Y)), $"airship sprite at {sprite}");
             for (int t = 0; t < 5; t++) flight.SimulateTick(false, false, false, false, true, false);
             Check(flight.Model.Altitude == 150, $"altitude {flight.Model.Altitude} after climbing 5 ticks");
+        }
+
+        /// <summary>The airship and its shadow project inside the 640x480 view at the lowest and the highest altitude.</summary>
+        void ShadowIsInView()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            CheckInView(flight, "min altitude");
+            for (int t = 0; t < 30; t++) flight.SimulateTick(false, false, false, false, true, false);
+            Check(flight.Model.Altitude == FlightModel.MaxAltitude, $"altitude {flight.Model.Altitude}");
+            CheckInView(flight, "max altitude");
+        }
+
+        void CheckInView(FlightScreen flight, string when)
+        {
+            var cam = flight.Camera;
+            var size = new Vector2(FlightScreen.ViewSize.X, FlightScreen.ViewSize.Y);
+            foreach (var (name, sprite) in new[] { ("shadow", flight.Shadow), ("airship", flight.AirshipSprite) })
+            {
+                var p = sprite.GlobalPosition;
+                var s = cam.UnprojectPosition(p);
+                bool inside = !cam.IsPositionBehind(p) && s.X >= 0 && s.X <= size.X && s.Y >= 0 && s.Y <= size.Y;
+                Check(inside, $"{when}: {name} at {p} projects to {s}, outside the view");
+                GD.Print($"ShadowIsInView {when}: {name} at {s.Y / size.Y:P0} down");
+            }
         }
 
         void LandingOnClearGround()

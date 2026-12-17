@@ -20,20 +20,22 @@ namespace Saganrpg.World
         public const string TilesetPath = "res://assets/tileset.png";
         /// <summary>Master tile 136 (the airship) and tile 153 (its shadow) in the tileset.</summary>
         public static readonly Rect2 AirshipRegion = new(0, 384, 48, 48), ShadowRegion = new(0, 432, 48, 48);
-        /// <summary>Sandy's CameraMode7 default field of view, and where the camera sits relative to the airship.</summary>
-        public const float CameraFov = 45, CameraBehind = 200, CameraAbove = 40, CameraNear = 1, CameraFar = 10000;
+        /// <summary>The camera looks along the heading, pitched <see cref="CameraPitch"/> degrees down, from
+        /// (<see cref="CameraBehind"/> + altitude) px behind the airship and <see cref="CameraAbove"/> px above it, so the
+        /// horizon, the airship and its shadow are all in view at every altitude.</summary>
+        public const float CameraFov = 60, CameraPitch = 20, CameraBehind = 200, CameraAbove = 40, CameraNear = 1, CameraFar = 10000;
         public const float ShadowHeight = 0.5f;
 
         AirshipObject _airship = null!;
         GameMap _map = null!;
         bool _landed;
-        Camera3D _camera = null!;
 
         public FlightModel Model { get; private set; } = null!;
         /// <summary>True while X would not land here (the shadow is red).</summary>
         public bool LandingBlocked { get; private set; }
         public Sprite3D AirshipSprite { get; private set; } = null!;
         public Sprite3D Shadow { get; private set; } = null!;
+        public Camera3D Camera { get; private set; } = null!;
         Texture2D _shadowClear = null!, _shadowBlocked = null!;
         /// <summary>True while the shadow shows its red (landing blocked) texture.</summary>
         public bool ShadowShowsBlocked => Shadow.Texture == _shadowBlocked;
@@ -132,7 +134,7 @@ namespace Saganrpg.World
             };
             view.AddChild(Shadow);
 
-            _camera = new Camera3D
+            Camera = new Camera3D
             {
                 Name = "Camera",
                 Projection = Camera3D.ProjectionType.Perspective,
@@ -141,7 +143,7 @@ namespace Saganrpg.World
                 Far = CameraFar,
                 Current = true,
             };
-            view.AddChild(_camera);
+            view.AddChild(Camera);
         }
 
         /// <summary>The shadow tile as it is, and a copy with every pixel's colour set to red (alpha kept): the black
@@ -243,8 +245,10 @@ namespace Saganrpg.World
             var ship = new Vector3(x, Model.Altitude, y);
             AirshipSprite.Position = ship;
             Shadow.Position = new Vector3(x, ShadowHeight, y);
-            _camera.Position = new Vector3(x - CameraBehind * Mathf.Sin(h), Model.Altitude + CameraAbove, y + CameraBehind * Mathf.Cos(h));
-            _camera.LookAt(ship, Vector3.Up);
+            float back = CameraBehind + Model.Altitude, pitch = Mathf.DegToRad(CameraPitch);
+            Camera.Position = new Vector3(x - back * Mathf.Sin(h), Model.Altitude + CameraAbove, y + back * Mathf.Cos(h));
+            var look = new Vector3(Mathf.Sin(h) * Mathf.Cos(pitch), -Mathf.Sin(pitch), -Mathf.Cos(h) * Mathf.Cos(pitch));
+            Camera.LookAt(Camera.Position + look, Vector3.Up);
 
             var leader = Leader;
             LandingBlocked = !Model.CanLand(_map.Collision, leader.FeetLocal, leader.Data.Width);
