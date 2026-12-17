@@ -602,11 +602,21 @@ def maymum(sheet):
 FL_FOREARM = [(603, 566), (618, 562), (636, 563), (648, 567), (649, 584), (634, 593), (627, 604),
               (624, 619), (596, 619), (586, 603), (588, 590), (600, 580)]
 FL_ELBOW = (648, 575)
-FL_BLADE = [(566, 633), (575, 630), (583, 621), (597, 621), (600, 633), (612, 668), (613, 680),
-            (600, 683), (598, 692), (576, 692), (575, 676), (566, 676)]
-FL_BLADE_TOP = 621            # his saw: the jagged gold blade, from where it folds over the belt
-FL_IDLE_STEP = -60            # degrees per frame, clockwise: six frames a turn
-FL_ATTACK_STEP = -90          # four frames a turn, at twice the frame rate
+# His saw is a circular blade seen nearly edge-on, its upper half buried in his crotch under the belt: the
+# visible part is a tall, narrow slice of a disc. It turns on its own axle, so its silhouette never moves;
+# only the teeth travel along the rim, down the near (left, white-rimmed) edge, round the bottom and up the
+# far edge. FL_RIM traces the rim through the tooth tips (sheet coordinates), top left to top right.
+FL_RIM = [(568, 639), (567, 647), (566, 657), (566, 670), (568, 675), (574, 681), (575, 688), (578, 691),
+          (583, 692), (590, 691), (596, 690), (598, 687), (601, 681), (610, 676), (606, 668), (602, 662),
+          (599, 655), (599, 648), (600, 640)]
+FL_RIM_BOTTOM = 8                 # FL_RIM index of the lowest point: the near edge before it, the far edge after
+FL_AXLE = (588.0, 636.0)          # the disc's centre (under the belt) and its foreshortened radii
+FL_DISC = (22.0, 56.0)
+FL_TEETH = 14                     # teeth round the whole disc
+FL_TOOTH_DEPTH = 6.0              # px from a tooth's tip to the bottom of the notch behind it
+FL_BAND = 11                      # px of rim, measured in from the tips, that is redrawn each frame
+FL_SAW_FROM_Y = 641               # above this the blade is under the belt: never touched
+FL_GOLD, FL_GOLD_DK, FL_WHITE = (237, 208, 71, 255), (211, 161, 62, 255), (255, 255, 255, 255)
 
 
 def flitch(sheet):
@@ -619,37 +629,114 @@ def flitch(sheet):
 
     rgb = still[..., :3].astype(int)
     blackpx = (rgb.sum(axis=2) < 40) & (still[..., 3] == 255)
-    # ---- his saw: the jagged gold blade under the belt, cut out and spun in place about its own centre
-    blade_zone = poly_mask(still.shape, rel(FL_BLADE))
-    for _ in range(2):                                  # a little slack round the outline
-        blade_zone |= _n4(blade_zone) > 0
-    blade_zone[:FL_BLADE_TOP - oy] = False
-    gold = (rgb[..., 0] > rgb[..., 2] + 60) & (rgb[..., 0] > 150) & (rgb[..., 1] > 110)
-    white = rgb.min(axis=2) > 235
-    core = blade_zone & (gold | white)
-    cp = np.pad(core, 1)
-    near8 = np.zeros_like(core)
+    # ---- his saw: the teeth are redrawn along the rim each frame; nothing else of him changes
+    H0_, W0_ = still.shape[:2]
+    ys, xs = np.mgrid[0:H0_, 0:W0_]
+    px, py = xs + 0.5, ys + 0.5
+    rim = [(x - ox + 0.5, y - oy + 0.5) for x, y in FL_RIM]
+    # the rim through the tooth tips, densely sampled, with each sample's disc angle
+    # (0 = the far side, 90 = the bottom, 180 = the near side)
+    samples, near_side = [], []
+    for i, ((x0, y0), (x1, y1)) in enumerate(zip(rim, rim[1:])):
+        n = max(1, int(math.hypot(x1 - x0, y1 - y0) * 4))
+        for k in range(n):
+            t = k / n
+            samples.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t))
+            near_side.append(i < FL_RIM_BOTTOM)
+    samples.append(rim[-1])
+    near_side.append(False)
+    samples = np.array(samples)
+    near_side = np.array(near_side)
+    cx, cy = FL_AXLE[0] - ox, FL_AXLE[1] - oy
+    theta = np.degrees(np.arctan2((samples[:, 1] - cy) / FL_DISC[1], (samples[:, 0] - cx) / FL_DISC[0])) % 360
+    # the blade's whole silhouette with every notch filled: inside the tips' outline
+    envelope = poly_mask(still.shape, [(x - 0.5, y - 0.5) for x, y in rim])
+    # ... and every pixel of the blade as drawn: its gold and white, and the outline touching them
+    _rgb = still[..., :3].astype(int)
+    _near_rim = envelope.copy()
+    for _ in range(3):
+        _near_rim |= _n4(_near_rim) > 0
+    _core = _near_rim & (ys >= FL_SAW_FROM_Y - oy) & (
+        ((_rgb[..., 0] > _rgb[..., 2] + 60) & (_rgb[..., 0] > 150) & (_rgb[..., 1] > 110)) | (_rgb.min(axis=2) > 235))
+    _cp = np.pad(_core, 1)
+    _near8 = np.zeros_like(_core)
     for ddy in (-1, 0, 1):
         for ddx in (-1, 0, 1):
-            near8 |= cp[1 + ddy:1 + ddy + H0, 1 + ddx:1 + ddx + W0]
-    blade = blade_zone & (core | (blackpx & near8))
-    blade_img = still.copy()
-    blade_img[~blade] = 0
-    by_, bx_ = np.nonzero(blade)
-    blade_centre = (bx_.mean() + 0.5, by_.mean() + 0.5)
-    # behind it: thigh, cloth and the gap between his legs, grown in from around
-    bladeless = inpaint(still, blade)
-    while True:                                         # no lone specks left in the gap between his legs
-        solid = bladeless[..., 3] == 255
-        lone = blade & solid & (_n4(solid) <= 1)
+            _near8 |= _cp[1 + ddy:1 + ddy + _core.shape[0], 1 + ddx:1 + ddx + _core.shape[1]]
+    envelope |= _core | ((_rgb.sum(axis=2) < 40) & (still[..., 3] == 255) & _near8 & (ys >= FL_SAW_FROM_Y - oy))
+    redraw = envelope & (ys >= FL_SAW_FROM_Y - oy)
+    zy, zx = np.nonzero(redraw)
+    dist = np.hypot(px[zy, zx][:, None] - samples[None, :, 0], py[zy, zx][:, None] - samples[None, :, 1])
+    nearest = dist.argmin(axis=1)
+    depth = dist[np.arange(len(zy)), nearest]
+    keep = depth < FL_BAND
+    zy, zx, nearest, depth = zy[keep], zx[keep], nearest[keep], depth[keep]
+    band = np.zeros(still.shape[:2], bool)
+    band[zy, zx] = True
+    ang = theta[nearest]
+    on_near = np.zeros(still.shape[:2], bool)
+    on_near[zy, zx] = near_side[nearest]
+    depth_map = np.zeros(still.shape[:2])
+    depth_map[zy, zx] = depth
+    ang_map = np.zeros(still.shape[:2])
+    ang_map[zy, zx] = ang
+
+    def layers(m):
+        """Distance in from the edge of mask m (0 on its edge pixels), by 4-neighbour steps."""
+        d = np.full(m.shape, 99, int)
+        cur = m & (_n4(~m) > 0)
+        k = 0
+        rest = m.copy()
+        while cur.any():
+            d[cur] = k
+            rest &= ~cur
+            cur = rest & (_n4(cur) > 0)
+            k += 1
+        return d
+
+    # the original blade, to tell its rim lines from its face
+    orig_rgb = still[..., :3].astype(int)
+    orig_saw = envelope & (still[..., 3] == 255) & ((orig_rgb[..., 0] > orig_rgb[..., 2] + 60) |
+                                                     (orig_rgb.min(axis=2) > 235) | (orig_rgb.sum(axis=2) < 40))
+    orig_saw |= envelope & (ys < FL_SAW_FROM_Y - oy)
+    orig_depth = layers(orig_saw)
+    is_gold = np.zeros(still.shape[:2], bool)
+    for c in (FL_GOLD, FL_GOLD_DK):
+        is_gold |= np.all(still == np.array(c, np.uint8), axis=2)
+    face = is_gold | ((orig_rgb.min(axis=2) > 235) & (orig_depth >= 4))      # gold and the face's glints
+    # behind the rim: thigh or the gap between his legs, grown in from outside the blade only
+    above = band.copy()
+    for _ in range(3):
+        above |= _n4(above) > 0
+    # (the belt and blade just above the rim band count as unknown too, so only thigh grows into a notch)
+    behind = inpaint(still, band | (above & envelope) | (above & (ys < FL_SAW_FROM_Y - oy)))
+    while True:
+        solid = behind[..., 3] == 255
+        lone = band & solid & (_n4(solid) <= 1)
         if not lone.any():
             break
-        bladeless[lone] = 0
+        behind[lone] = 0
 
-    def with_saw(img, deg):
-        """img with the saw turned deg (counter-clockwise on screen) in its place."""
+    def with_saw(img, phase, steps):
+        """img with the saw's teeth at spin phase `phase` of `steps` (one tooth = `steps` phases)."""
         img = img.copy()
-        over(img, blade_img if deg % 360 == 0 else clean_cutout(rotate_majority(blade_img, blade_centre, deg)))
+        q = (180.0 - ang_map) / (360.0 / FL_TEETH) + phase / steps   # in teeth, along the direction of travel
+        f = q - np.floor(q)
+        notch = band & (depth_map < FL_TOOTH_DEPTH * (1.0 - f))   # each tooth ramps out to its tip, then drops
+        blade = (envelope & ~notch)
+        blade_in = layers(blade | (envelope & (ys < FL_SAW_FROM_Y - oy)))
+        # face colours where the face shows; plain gold where an old rim line was
+        body = np.where(face[..., None], still, np.array(FL_GOLD, np.uint8))
+        out = img.copy()
+        out[band & notch] = behind[band & notch]
+        sel = band & blade
+        out[sel] = body[sel]
+        out[sel & ~on_near & (blade_in <= 5)] = FL_GOLD_DK
+        out[sel & on_near & (blade_in >= 1) & (blade_in <= 2)] = FL_WHITE
+        out[sel & on_near & (blade_in == 3)] = BLACK
+        out[sel & (blade_in == 0)] = BLACK
+        # the outline also runs round the tips, just outside the band, where the blade meets the thigh
+        img[band] = out[band]
         return img
 
     # ---- the swiping forearm (the arm on the party's side)
@@ -668,7 +755,7 @@ def flitch(sheet):
     # keep the elbow itself in place
     ys, xs = np.mgrid[0:H0, 0:W0]
     joint = (xs + 0.5 - elbow[0]) ** 2 + (ys + 0.5 - elbow[1]) ** 2 <= 7 ** 2
-    armless = inpaint(bladeless, fore_mask & ~joint)
+    armless = inpaint(still, fore_mask & ~joint)
 
     WIDE = 288
     LIFT = 0
@@ -679,7 +766,7 @@ def flitch(sheet):
         return c
 
     # ---- combat: a gentle bob, eased, the saw idling round slowly
-    bob = [Frame(on_canvas(with_saw(bladeless, FL_IDLE_STEP * i), W0, -d)) for i, d in enumerate((0, 1, 3, 4, 3, 1))]
+    bob = [Frame(on_canvas(with_saw(still, i % 3, 3), W0, -d)) for i, d in enumerate((0, 1, 3, 4, 3, 1))]
 
     # ---- attack
     def slash(img, start, end, fade):
@@ -716,25 +803,21 @@ def flitch(sheet):
         return img
 
     def attack_frame(arm_deg, spin, blur, arc=None, fade=1.0):
-        body = with_saw(armless, FL_ATTACK_STEP * spin)
+        body = with_saw(armless, spin % 4, 4)
         over(body, rotate(forearm, elbow, arm_deg))
         img = on_canvas(body, WIDE, LIFT)
         if arc:
             slash(img, arc[0], arc[1], fade)
         return Frame(img)
 
-    attack = [
-        attack_frame(-20, 0, 0.5),
-        attack_frame(-55, 1, 1.0),
-        attack_frame(-70, 2, 1.0),
-        attack_frame(40, 3, 1.0),
-        attack_frame(115, 4, 1.0, arc=(55, 115)),
-        attack_frame(135, 5, 1.0, arc=(85, 135), fade=0.55),
-        attack_frame(80, 6, 0.8),
-        attack_frame(25, 7, 0.4),
-    ]
+    # the swipe's eight poses at 12 fps as before, each shown for two frames at 24 fps so the saw can run
+    # a quarter tooth every frame
+    poses = [(-20, 0.5, None, 1.0), (-55, 1.0, None, 1.0), (-70, 1.0, None, 1.0), (40, 1.0, None, 1.0),
+             (115, 1.0, (55, 115), 1.0), (135, 1.0, (85, 135), 0.55), (80, 0.8, None, 1.0), (25, 0.4, None, 1.0)]
+    attack = [attack_frame(deg, i, blur, arc, fade)
+              for i, (deg, blur, arc, fade) in ((i, poses[i // 2]) for i in range(2 * len(poses)))]
     return [Anim('flitch', 'combat', 6.0, True, bob),
-            Anim('flitch', 'attack', 12.0, False, attack)]
+            Anim('flitch', 'attack', 24.0, False, attack)]
 
 
 # ---------------------------------------------------------------- Moon Pig
