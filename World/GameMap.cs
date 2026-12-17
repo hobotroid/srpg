@@ -118,7 +118,8 @@ namespace Saganrpg.World
 
         /// <summary>Where the party arrives: the PlayerStart if <paramref name="arrivalId"/> is null, else the Portal
         /// with that Id (falling back to the PlayerStart), pushed out one character size to a free side so the
-        /// party doesn't walk straight back in. <paramref name="feet"/> is the arriving character's collision box
+        /// party doesn't walk straight back in. A PlayerStart whose spot is blocked (e.g. the airship landed on it)
+        /// is pushed out the same way; party characters' own blockers don't count. <paramref name="feet"/> is the arriving character's collision box
         /// relative to its top-left (default: a 48x48 character's whole box).</summary>
         public Vector2I ArrivalPoint(string? arrivalId, RectI? feet = null, Vector2I? characterSize = null)
         {
@@ -129,15 +130,25 @@ namespace Saganrpg.World
             Portal? portal = null;
             if (arrivalId != null)
                 portal = MapObjects.OfType<Portal>().FirstOrDefault(p => p.Id == arrivalId);
-            if (portal == null && start != null) return ToPixel(start.Position);
+            if (portal == null && start != null)
+            {
+                var sp = ToPixel(start.Position);
+                if (IsFree(f.Offset(sp.X, sp.Y))) return sp;
+                // Something stands on the start (the airship can land there): step off it like a portal arrival.
+                return PushedOut(sp, start.Size, f, size, $"PlayerStart '{start.Id}'");
+            }
             // No PlayerStart either (e.g. "test"): arrive by the map's first portal.
             portal ??= MapObjects.OfType<Portal>().FirstOrDefault();
             if (portal == null) return Vector2I.Zero;
+            return PushedOut(ToPixel(portal.Position), portal.Size, f, size, $"arrival '{arrivalId ?? portal.Id}' (portal '{portal.Id}')");
+        }
 
-            var pos = ToPixel(portal.Position);
-            var ps = portal.Size;
-            int cx = pos.X + ps.X / 2 - (f.X + f.W / 2);
-            int cy = pos.Y + ps.Y / 2 - (f.Y + f.H / 2);
+        /// <summary>The first free spot one character size below, above, right or left of the object at
+        /// <paramref name="pos"/> (size <paramref name="objSize"/>), centred on it; all blocked: the one below.</summary>
+        Vector2I PushedOut(Vector2I pos, Vector2I objSize, RectI f, Vector2I size, string what)
+        {
+            int cx = pos.X + objSize.X / 2 - (f.X + f.W / 2);
+            int cy = pos.Y + objSize.Y / 2 - (f.Y + f.H / 2);
             var candidates = new[]
             {
                 new Vector2I(cx, pos.Y + size.Y),  // below
@@ -146,10 +157,13 @@ namespace Saganrpg.World
                 new Vector2I(pos.X - size.X, cy),  // left
             };
             foreach (var c in candidates)
-                if (!Collision.Hits(f.Offset(c.X, c.Y)).Any()) return c;
-            GD.PushWarning($"{MapName}: every side of the arrival '{arrivalId ?? portal.Id}' (portal '{portal.Id}') is blocked; using the first");
+                if (IsFree(f.Offset(c.X, c.Y))) return c;
+            GD.PushWarning($"{MapName}: every side of the {what} is blocked; using the first");
             return candidates[0];
         }
+
+        /// <summary>No blocker in <paramref name="r"/> but the party's own (a character already standing here).</summary>
+        bool IsFree(RectI r) => !Collision.Hits(r).Any(h => h.Tag is not MapCharacter);
 
         /// <summary>Master's startMove: push <paramref name="movable"/> one map tile in <paramref name="dir"/> if the
         /// spot is free. Returns whether it started moving.</summary>

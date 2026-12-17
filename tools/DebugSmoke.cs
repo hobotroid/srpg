@@ -61,6 +61,7 @@ namespace Saganrpg.Tools
             Run(nameof(NotInReleaseBuilds), NotInReleaseBuilds);
             Run(nameof(NewGameClearsDebugState), NewGameClearsDebugState);
             Run(nameof(DataSurvivesCollection), DataSurvivesCollection);
+            Run(nameof(CameraFollowsAfterLanding), CameraFollowsAfterLanding);
         }
 
         /// <summary>Pinned data must load again after the managed wrapper's local is dropped and the GC runs
@@ -74,6 +75,43 @@ namespace Saganrpg.Tools
             for (int i = 0; i < 3; i++) { GC.Collect(); }
             var again = GD.Load<ItemData>(DataPaths.Item("Bomb"));
             Check(again != null && again.Id == id, $"Bomb after GC: {again?.Id}, wanted {id}");
+
+            // Data that reaches the game only through map scenes (NPCs, encounter parties) is pinned at startup ...
+            foreach (var slug in new[] { "townsman", "joshua", "file_ghost" })
+                Check(DataCache.IsPinned($"res://data/characters/{slug}.tres"), $"{slug} not pinned");
+            Check(DataCache.IsPinned("res://data/dialogs/airship.tres"), "airship dialog not pinned");
+            Check(DataCache.IsPinned(DataPaths.Spell("Full Heal")), "Full Heal not pinned");
+            // ... so it survives a map being dropped, collected and loaded again.
+            _game.ChangeMap("mode7");
+            _game.ChangeMap("plane2");
+            for (int i = 0; i < 3; i++) { GC.Collect(); }
+            _game.ChangeMap("mode7");
+            var map = _game.CurrentMap!;
+            var townsman = map.Actors!.GetNodeOrNull<NpcSpawn>("Npc_townsman");
+            Check(townsman?.Character?.Id == "townsman", $"townsman after GC: {townsman?.Character?.Id ?? "null"}");
+            var joshua = map.Actors!.GetNodeOrNull<NpcSpawn>("Npc_joshua");
+            Check(joshua?.Character?.Id == "joshua", $"joshua after GC: {joshua?.Character?.Id ?? "null"}");
+            Check(map.EncounterParty.Count == 3 && map.EncounterParty.All(c => c?.Id == "file ghost"),
+                $"encounter party after GC: {string.Join(",", map.EncounterParty.Select(c => c?.Id ?? "null"))}");
+        }
+
+        /// <summary>A camera panned off the leader before a flight follows the leader again after landing.</summary>
+        void CameraFollowsAfterLanding()
+        {
+            _keys.TickPan(false, true, false, false);
+            Check(_player.CameraFree, "camera not free after a pan");
+            _game.EmitSignal(Game.SignalName.FlightRequested, _game.CurrentMap!.Actors!.GetNode<AirshipObject>("Airship"));
+            if (_game.CurrentScreen is not FlightScreen flight) { Fail("flight didn't open"); return; }
+            for (int t = 0; t < 10; t++) flight.SimulateTick(true, false, false, false, false, false);
+            Check(!flight.LandingBlocked, "landing blocked");
+            flight.Press("accept");
+            Check(_game.CurrentScreen == null, "didn't land");
+            _player.SimulateTick(null);
+            Check(!_player.CameraFree, "camera still free after landing");
+            var leader = _game.Leader!;
+            var map = _game.CurrentMap!;
+            var (sx, sy) = CameraMath.Scroll(leader.PixelPos.X + leader.Data.Width / 2, leader.PixelPos.Y + leader.Data.Height / 2, map.PixelSize.X, map.PixelSize.Y);
+            Check(_camera.Offset == new Vector2(sx, sy), $"camera at {_camera.Offset}, leader's view {sx},{sy}");
         }
 
         void Run(string name, Action check)

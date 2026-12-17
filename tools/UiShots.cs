@@ -102,8 +102,19 @@ namespace Saganrpg.Tools
                 if (!flight.LandingBlocked || !flight.ShadowShowsBlocked) Fail("landing not blocked over the castle rock");
                 await Wait(0.3);
                 await Save("flight-blocked.png");
+                if (!FlightScreen.GroundCached("mode7")) Fail("mode7's rendered ground was not cached");
+
+                // the next takeoff from mode7 gets the cached ground at once, with no render
+                _game.NewGame();
+                _game.ChangeMap("mode7");
+                _game.EmitSignal(Game.SignalName.FlightRequested, _game.CurrentMap!.Actors!.GetNode<AirshipObject>("Airship"));
+                if (_game.CurrentScreen is not FlightScreen again) { Fail("cached flight didn't open"); return; }
+                if ((again.Ground.MaterialOverride as StandardMaterial3D)?.AlbedoTexture is not { } cached || cached.GetWidth() <= 1)
+                    Fail("second takeoff did not use the cached ground");
+                if (again.GetNodeOrNull("GroundCapture") != null) Fail("second takeoff rendered the ground again");
 
                 // closed (by a new game) before its ground is drawn: the pending render must just give up
+                FlightScreen.ClearGroundCache();
                 _game.NewGame();
                 _game.ChangeMap("mode7");
                 _game.EmitSignal(Game.SignalName.FlightRequested, _game.CurrentMap!.Actors!.GetNode<AirshipObject>("Airship"));

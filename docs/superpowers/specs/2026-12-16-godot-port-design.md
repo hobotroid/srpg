@@ -273,7 +273,7 @@ My calls (Matt can overturn any of these):
   Landing puts the airship and the party at that spot on the map (completing `endMode7`).
 - **Input:** Godot input map with master's keys: `move_*` (arrows), `accept`
   (X), `cancel` (Z), `menu` (P), `fullscreen` (F), `fly_up`/`fly_down`
-  (PageUp/PageDown), and `debug_*` (R, C, D, 0–9, numpad, Space). One active
+  (PageUp/PageDown), and `debug_*` (R, C, D, 0–9, numpad). One active
   input context at a time, as on master.
 - **Debug tools (dev builds only):** an in-game overlay replacing the AIR
   DebugWindow — scrolling log for `debugOut` messages, collision view, layer

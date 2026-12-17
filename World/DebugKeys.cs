@@ -19,6 +19,8 @@ namespace Saganrpg.World
 
         static readonly StringName Overlay = "debug_overlay", Collision = "debug_collision";
         static readonly StringName AllLayers = "debug_layer_0";
+        static readonly StringName PanLeft = "debug_pan_left", PanRight = "debug_pan_right",
+            PanUp = "debug_pan_up", PanDown = "debug_pan_down";
 
         static readonly StringName[] ReleaseActions =
             new[] { Overlay, Collision }.Concat(Enumerable.Range(0, 10).Select(n => new StringName($"debug_layer_{n}"))).ToArray();
@@ -38,8 +40,8 @@ namespace Saganrpg.World
                 if (Input.IsActionJustPressed(action)) Pressed(action);
                 if (Input.IsActionJustReleased(action)) Released(action);
             }
-            TickPan(Input.IsActionPressed("debug_pan_left"), Input.IsActionPressed("debug_pan_right"),
-                Input.IsActionPressed("debug_pan_up"), Input.IsActionPressed("debug_pan_down"));
+            TickPan(Input.IsActionPressed(PanLeft), Input.IsActionPressed(PanRight),
+                Input.IsActionPressed(PanUp), Input.IsActionPressed(PanDown));
         }
 
         /// <summary>A debug key went down.</summary>

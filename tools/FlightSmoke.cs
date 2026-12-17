@@ -56,6 +56,7 @@ namespace Saganrpg.Tools
             Run(nameof(AirshipStaysWhereItLanded), AirshipStaysWhereItLanded);
             Run(nameof(NoEncountersWhileFlying), NoEncountersWhileFlying);
             Run(nameof(KeyHeldFromTheDialogDoesNotLand), KeyHeldFromTheDialogDoesNotLand);
+            Run(nameof(PlayerStartArrivalStepsOffTheAirship), PlayerStartArrivalStepsOffTheAirship);
         }
 
         /// <summary>Runs a case with Pace instant, then puts the shared state back.</summary>
@@ -410,6 +411,34 @@ namespace Saganrpg.Tools
                 Check(fights == 0 && Flight == flight, $"{fights} fights, screen {_game.CurrentScreen?.GetType().Name}");
             }
             finally { _game.RandomEncounterRequested -= counter; }
+        }
+
+        /// <summary>The airship parked on mode7's PlayerStart: a later arrival there (a warp with no arrival id, or an
+        /// unmatched one) puts the party beside it, not inside its blocker.</summary>
+        void PlayerStartArrivalStepsOffTheAirship()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            var start = _game.CurrentMap!.Actors!.GetNode<PlayerStart>("PlayerStart");
+            var sp = new Vector2I(Mathf.RoundToInt(start.Position.X), Mathf.RoundToInt(start.Position.Y));
+            flight.TestPlace(sp.X + FlightModel.Half, sp.Y + FlightModel.Half);
+            Check(flight.Model.AirshipRect.X == sp.X && flight.Model.AirshipRect.Y == sp.Y, $"airship rect {flight.Model.AirshipRect}, start {sp}");
+            Check(!flight.LandingBlocked, "landing on the PlayerStart is blocked");
+            flight.Press("accept");
+            Check(_game.CurrentScreen == null, "didn't land");
+            _player.SimulateTick(null);
+            var feetAtStart = _game.Leader!.FeetLocal.Offset(sp.X, sp.Y);
+            Check(_game.CurrentMap!.Collision.Hits(feetAtStart).Any(h => h.Tag == Airship), "the airship does not cover the start");
+
+            foreach (var arrival in new string?[] { null, "no_such_portal" })
+            {
+                _game.ChangeMap("mode7", arrival);
+                var map = _game.CurrentMap!;
+                var leader = _game.Leader!;
+                var hits = map.Collision.Hits(leader.FeetRect).Where(h => h.Handle != leader.CollisionHandle).ToList();
+                Check(hits.Count == 0, $"arrival '{arrival ?? "none"}': leader at {leader.PixelPos} hits {string.Join(",", hits.Select(h => h.Kind))}");
+                Check(leader.PixelPos != sp, $"arrival '{arrival ?? "none"}': leader on the start");
+            }
         }
 
         void KeyHeldFromTheDialogDoesNotLand()

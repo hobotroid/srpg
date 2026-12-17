@@ -30,7 +30,7 @@ namespace Saganrpg.World
         /// <summary>Whether the debug-encounter press that is now down began while input was free.</summary>
         bool _debugArmed;
 
-        /// <summary>The debug camera has been panned off the leader. Cleared when the leader moves or the map changes.</summary>
+        /// <summary>The debug camera has been panned off the leader. Cleared when the leader moves or the party is placed (a map change, a landing).</summary>
         public bool CameraFree { get; private set; }
 
         Game Game => Game.Instance!;
@@ -39,11 +39,14 @@ namespace Saganrpg.World
         {
             _camera = GetNodeOrNull<Camera2D>(CameraPath);
             Game.MapChanged += OnMapChanged;
+            Game.PartyPlaced += OnPartyPlaced;
         }
 
         public override void _ExitTree()
         {
-            if (Game.Instance != null) Game.Instance.MapChanged -= OnMapChanged;
+            if (Game.Instance == null) return;
+            Game.Instance.MapChanged -= OnMapChanged;
+            Game.Instance.PartyPlaced -= OnPartyPlaced;
         }
 
         public override void _PhysicsProcess(double delta)
@@ -183,7 +186,7 @@ namespace Saganrpg.World
         }
 
         /// <summary>Debug: moves the camera by (<paramref name="dx"/>, <paramref name="dy"/>) px off the leader, kept
-        /// inside the map. It stays there until the leader moves or the map changes.</summary>
+        /// inside the map. It stays there until the leader moves or the party is placed.</summary>
         public void PanCamera(int dx, int dy)
         {
             var map = Game.CurrentMap;
@@ -194,6 +197,13 @@ namespace Saganrpg.World
             _camera.Offset = new Vector2(
                 Mathf.Clamp(o.X + dx, 0, Mathf.Max(0, map.PixelSize.X - view.X)),
                 Mathf.Clamp(o.Y + dy, 0, Mathf.Max(0, map.PixelSize.Y - view.Y)));
+        }
+
+        /// <summary>The party was put down (a map change or a landing): follow the leader again.</summary>
+        void OnPartyPlaced()
+        {
+            CameraFree = false;
+            UpdateCamera();
         }
 
         void OnMapChanged(string mapName)

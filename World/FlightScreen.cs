@@ -1,4 +1,6 @@
 #nullable enable
+using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Godot;
 using Saganrpg.Core;
@@ -25,6 +27,21 @@ namespace Saganrpg.World
         /// horizon, the airship and its shadow are all in view at every altitude.</summary>
         public const float CameraFov = 60, CameraPitch = 20, CameraBehind = 200, CameraAbove = 40, CameraNear = 1, CameraFar = 10000;
         public const float ShadowHeight = 0.5f;
+
+        static readonly StringName MoveUp = "move_up", MoveDown = "move_down", MoveLeft = "move_left",
+            MoveRight = "move_right", FlyUp = "fly_up", FlyDown = "fly_down";
+
+        /// <summary>The shadow textures, made once from the tileset's real pixels (never the headless blanks).</summary>
+        static (Texture2D Clear, Texture2D Blocked)? _shadowCache;
+        /// <summary>Each map's rendered ground, by map name: the tiles never change at runtime. Only real renders
+        /// are cached (never the headless placeholder).</summary>
+        static readonly Dictionary<string, ImageTexture> GroundCache = new();
+
+        /// <summary>Tests: whether a real ground render of <paramref name="mapName"/> is cached.</summary>
+        public static bool GroundCached(string mapName) => GroundCache.ContainsKey(mapName);
+
+        /// <summary>Tests: forget the cached grounds, so the next takeoff renders again.</summary>
+        public static void ClearGroundCache() => GroundCache.Clear();
 
         AirshipObject _airship = null!;
         GameMap _map = null!;
@@ -65,7 +82,13 @@ namespace Saganrpg.World
             Model = new FlightModel(rect.X + FlightModel.Half, rect.Y + FlightModel.Half, _map.PixelSize.X, _map.PixelSize.Y);
             BuildView();
             Refresh();
-            _ = RenderGround();
+            if (GroundCache.TryGetValue(_map.MapName, out var ground)) SetGround(ground);
+            else _ = RenderGround();
+        }
+
+        void SetGround(Texture2D texture)
+        {
+            if (Ground.MaterialOverride is StandardMaterial3D material) material.AlbedoTexture = texture;
         }
 
         void BuildView()
@@ -147,20 +170,23 @@ namespace Saganrpg.World
         }
 
         /// <summary>The shadow tile as it is, and a copy with every pixel's colour set to red (alpha kept): the black
-        /// tile can't be reddened by modulate. Without the tileset's pixels (headless), two blank 48x48 stand-ins.</summary>
+        /// tile can't be reddened by modulate. Made once and cached. Without the tileset's pixels (headless), two
+        /// blank 48x48 stand-ins, made afresh each time (not cached).</summary>
         static (Texture2D Clear, Texture2D Blocked) ShadowTextures(Texture2D tileset)
         {
+            if (_shadowCache is { } cached) return cached;
             var size = new Vector2I((int)ShadowRegion.Size.X, (int)ShadowRegion.Size.Y);
             var sheet = tileset.GetImage();
             Image clear;
-            if (sheet == null || sheet.IsEmpty())
+            bool real = sheet != null && !sheet.IsEmpty();
+            if (!real)
             {
                 DebugLog.Write("FlightScreen: no tileset pixels (headless renderer?); blank shadow textures");
                 clear = Image.CreateEmpty(size.X, size.Y, false, Image.Format.Rgba8);
             }
             else
             {
-                if (sheet.IsCompressed()) sheet.Decompress();
+                if (sheet!.IsCompressed()) sheet.Decompress();
                 clear = sheet.GetRegion(new Rect2I((Vector2I)ShadowRegion.Position, size));
                 clear.Convert(Image.Format.Rgba8);
             }
@@ -168,7 +194,9 @@ namespace Saganrpg.World
             for (int y = 0; y < size.Y; y++)
                 for (int x = 0; x < size.X; x++)
                     red.SetPixel(x, y, new Color(1, 0, 0, clear.GetPixel(x, y).A));
-            return (ImageTexture.CreateFromImage(clear), ImageTexture.CreateFromImage(red));
+            (Texture2D, Texture2D) textures = (ImageTexture.CreateFromImage(clear), ImageTexture.CreateFromImage(red));
+            if (real) _shadowCache = textures;
+            return textures;
         }
 
         static ImageTexture Placeholder()
@@ -178,11 +206,19 @@ namespace Saganrpg.World
             return ImageTexture.CreateFromImage(img);
         }
 
-        /// <summary>Draws the map's tile layers (no actors) once in an offscreen viewport and puts the picture on the
-        /// ground. The screen may close (and be freed) before the frame is drawn: then nothing happens.</summary>
+        /// <summary>Draws the map's tile layers (no actors) once in an offscreen viewport, puts the picture on the
+        /// ground and caches it for the next takeoff from this map. The screen may close (and be freed) before the
+        /// frame is drawn: then nothing happens. Its task is discarded, so every error is reported here.</summary>
         async Task RenderGround()
         {
-            var path = $"res://maps/{_map.MapName}.tscn";
+            try { await RenderGroundUnsafe(); }
+            catch (Exception e) { GD.PushError($"FlightScreen: ground render failed: {e}"); }
+        }
+
+        async Task RenderGroundUnsafe()
+        {
+            var name = _map.MapName;
+            var path = $"res://maps/{name}.tscn";
             if (!ResourceLoader.Exists(path)) { DebugLog.Write($"FlightScreen: no map scene {path}; flat ground"); return; }
             var capture = new SubViewport
             {
@@ -203,19 +239,20 @@ namespace Saganrpg.World
             capture.QueueFree();
             if (image == null || image.IsEmpty())
             {
-                DebugLog.Write($"FlightScreen: no image of {_map.MapName} (headless renderer?); using a 1x1 placeholder ground");
+                DebugLog.Write($"FlightScreen: no image of {name} (headless renderer?); using a 1x1 placeholder ground");
                 return;
             }
             image.GenerateMipmaps();
-            if (Ground.MaterialOverride is StandardMaterial3D material)
-                material.AlbedoTexture = ImageTexture.CreateFromImage(image);
+            var texture = ImageTexture.CreateFromImage(image);
+            GroundCache[name] = texture;
+            SetGround(texture);
         }
 
         public override void _PhysicsProcess(double delta)
         {
-            Step(Input.IsActionPressed("move_up"), Input.IsActionPressed("move_down"),
-                Input.IsActionPressed("move_left"), Input.IsActionPressed("move_right"),
-                Input.IsActionPressed("fly_up"), Input.IsActionPressed("fly_down"));
+            Step(Input.IsActionPressed(MoveUp), Input.IsActionPressed(MoveDown),
+                Input.IsActionPressed(MoveLeft), Input.IsActionPressed(MoveRight),
+                Input.IsActionPressed(FlyUp), Input.IsActionPressed(FlyDown));
         }
 
         /// <summary>Test hook: one physics tick with these keys held.</summary>

@@ -4,6 +4,7 @@ using Godot;
 using Saganrpg.Core;
 using Saganrpg.Core.Combat;
 using Saganrpg.Core.World;
+using Saganrpg.Data;
 using Saganrpg.Ui;
 using Saganrpg.World.Objects;
 
@@ -17,6 +18,8 @@ namespace Saganrpg.World
         /// <summary>Asks for an interaction with an NPC, box or airship (handled by later plans).</summary>
         [Signal] public delegate void InteractRequestedEventHandler(MapObject target);
         [Signal] public delegate void MapChangedEventHandler(string mapName);
+        /// <summary>The party was put down somewhere (<see cref="PlaceParty"/>: a map change, a landing).</summary>
+        [Signal] public delegate void PartyPlacedEventHandler();
         /// <summary>A screen opened (the screen) or closed (null).</summary>
         [Signal] public delegate void ScreenChangedEventHandler(Node? screen);
         /// <summary>A conversation ended in a fight with <paramref name="source"/>'s character (handled by Plan 3).
@@ -145,6 +148,9 @@ namespace Saganrpg.World
 
         public override void _Ready()
         {
+            // Pin every script-backed data resource before any map scene loads (see DataCache).
+            DataCache.PreloadAll();
+            _ = ItemCatalog.All;
             Party = PartyState.Boot();
             Encounters = new EncounterCounter(EncounterRandom);
         }
@@ -207,7 +213,8 @@ namespace Saganrpg.World
         }
 
         /// <summary>Put the leader at <paramref name="pos"/> facing <paramref name="facing"/>, with every
-        /// follower on top of it (FollowTrail.Reset).</summary>
+        /// follower on top of it (FollowTrail.Reset). Announces <see cref="PartyPlaced"/> (the camera goes back
+        /// to the leader).</summary>
         public void PlaceParty(Vector2I pos, Direction facing)
         {
             foreach (var a in PartyActors)
@@ -217,6 +224,7 @@ namespace Saganrpg.World
                 a.Stop();
             }
             Trail.Reset(pos.X, pos.Y, facing);
+            EmitSignal(SignalName.PartyPlaced);
         }
 
         void EnsurePartyActors()
