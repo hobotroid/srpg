@@ -17,7 +17,6 @@ namespace Saganrpg.World
     /// shadow is red and nothing happens. Landing is the only way out.</summary>
     public partial class FlightScreen : Screen
     {
-        public static readonly Vector2I ViewSize = new(640, 480);
         public const string SkyPath = "res://assets/gfx/blue_sky_with_clouds.jpg";
         public const string TilesetPath = "res://assets/tileset.png";
         /// <summary>Master tile 136 (the airship) and tile 153 (its shadow) in the tileset.</summary>
@@ -46,6 +45,10 @@ namespace Saganrpg.World
         AirshipObject _airship = null!;
         GameMap _map = null!;
         bool _landed;
+        /// <summary>The sky, the 3D view (rendered offscreen at the window's real pixels) and the picture of it on the
+        /// screen; null until <see cref="OnOpened"/> builds them.</summary>
+        TextureRect? _sky, _shown;
+        SubViewport? _viewport;
 
         public FlightModel Model { get; private set; } = null!;
         /// <summary>True while X would not land here (the shadow is red).</summary>
@@ -91,22 +94,64 @@ namespace Saganrpg.World
             if (Ground.MaterialOverride is StandardMaterial3D material) material.AlbedoTexture = texture;
         }
 
+        protected override bool FullView => true;
+
+        /// <summary>The sky covers the view; the 3D view renders at the window's real pixels (so it is as sharp as the
+        /// window allows) and its picture is scaled onto the whole view.</summary>
+        protected override void LayOut(Vector2 view)
+        {
+            if (_sky == null || _shown == null) return; // not built yet: OnOpened builds the view after the screen enters the tree
+            _sky.Position = Vector2.Zero;
+            _sky.Size = view;
+            _shown.Position = Vector2.Zero;
+            _shown.Size = view;
+            FitViewportToWindow();
+        }
+
+        /// <summary>The view size can stay the same while the window changes (1280x720 to 1920x1080 are both 853x480):
+        /// the 3D view follows the window itself.</summary>
+        void FitViewportToWindow()
+        {
+            if (_viewport != null && IsInsideTree()) _viewport.Size = GetTree().Root.Size;
+        }
+
+        public override void _EnterTree()
+        {
+            base._EnterTree();
+            GetTree().Root.SizeChanged += FitViewportToWindow;
+        }
+
         void BuildView()
         {
             int w = _map.PixelSize.X, h = _map.PixelSize.Y;
-            AddChild(new TextureRect
+            _sky = new TextureRect
             {
                 Name = "Sky",
                 Texture = GD.Load<Texture2D>(SkyPath),
-                Size = ViewSize,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            AddChild(_sky);
+            var view = new SubViewport
+            {
+                Name = "Viewport",
+                OwnWorld3D = true,
+                TransparentBg = true,
+                RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
+            };
+            _viewport = view;
+            AddChild(view);
+            _shown = new TextureRect
+            {
+                Name = "View",
+                Texture = view.GetTexture(),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.Scale,
                 MouseFilter = MouseFilterEnum.Ignore,
-            });
-            var container = new SubViewportContainer { Name = "View", Size = ViewSize, Stretch = true, MouseFilter = MouseFilterEnum.Ignore };
-            AddChild(container);
-            var view = new SubViewport { Name = "Viewport", OwnWorld3D = true, TransparentBg = true, Size = ViewSize };
-            container.AddChild(view);
+            };
+            AddChild(_shown);
+            LayOut(Size);
 
             Ground = new MeshInstance3D
             {
@@ -340,6 +385,7 @@ namespace Saganrpg.World
         public override void _ExitTree()
         {
             base._ExitTree();
+            GetTree().Root.SizeChanged -= FitViewportToWindow;
             if (!_landed && _map != null) ShowMap();
         }
     }

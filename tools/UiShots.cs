@@ -40,6 +40,8 @@ namespace Saganrpg.Tools
             if (DisplayServer.GetName() == "headless") throw new InvalidOperationException("UiShots needs a renderer: run it without --headless");
 
             _game = Game.Instance ?? throw new InvalidOperationException("Game autoload missing");
+            // the 4:3 shots are taken in a 640x480 window (the project opens at 1280x720)
+            GetTree().Root.Size = Game.BaseView;
             var main = GD.Load<PackedScene>("res://World/Main.tscn").Instantiate<Main>();
             AddChild(main);
             _main = main;
@@ -52,6 +54,74 @@ namespace Saganrpg.Tools
             await CombatWin();
             await Flight();
             await DebugOverlay();
+            await Widescreen();
+        }
+
+        /// <summary>16:9 at 2x (1706x960, an 853x480 view): mode7, the townsman's dialog, the ghost fight and flight;
+        /// 21:9 (2240x960, a 1120x480 view): the dungeon, centred sideways. The window is put back to 640x480 after.</summary>
+        async Task Widescreen()
+        {
+            var player = _main.GetNode<PlayerController>("PlayerController");
+            try
+            {
+                await AtWindowSize(new Vector2I(1706, 960));
+                _game.NewGame();
+                _game.ChangeMap("mode7");
+                player.SimulateTick(null);
+                await Wait(0.3);
+                await Save("wide-map.png");
+
+                _game.EmitSignal(Game.SignalName.InteractRequested, _game.CurrentMap!.Actors!.GetNode<NpcSpawn>("Npc_townsman"));
+                if (_game.CurrentScreen is not DialogBox) Fail("16:9: the townsman opened no dialog");
+                await Wait(0.3);
+                await Save("wide-dialog.png");
+                _game.CloseScreen();
+
+                var (screen, _) = OpenGhostFight();
+                if (screen.CurrentBox != screen.Box("actions")) Fail("16:9: Carl's actions box didn't open");
+                await Wait(0.3);
+                await Save("wide-combat.png");
+                _game.CloseScreen();
+
+                var flight = TakeOffFromMode7();
+                if (flight == null) return;
+                for (int t = 0; t < 20; t++) flight.SimulateTick(true, false, false, false, false, false);
+                await Wait(0.5);
+                await Save("wide-flight.png");
+
+                await AtWindowSize(new Vector2I(2240, 960));
+                _game.NewGame();
+                _game.ChangeMap("dungeon");
+                player.SimulateTick(null);
+                await Wait(0.3);
+                await Save("ultrawide-dungeon.png");
+            }
+            finally
+            {
+                if (_game.CurrentScreen != null) _game.CloseScreen();
+                _game.NewGame();
+                await AtWindowSize(Game.BaseView);
+                player.SimulateTick(null);
+            }
+        }
+
+        /// <summary>Sets the window to <paramref name="size"/> and gives the window and the view a moment to follow.</summary>
+        async Task AtWindowSize(Vector2I size)
+        {
+            GetTree().Root.Size = size;
+            await Wait(0.3);
+            if (GetTree().Root.Size != size) Fail($"window is {GetTree().Root.Size}, asked for {size}");
+        }
+
+        /// <summary>A fresh game on mode7 with the airship's Fly taken: the flight screen, or null (a failure).</summary>
+        FlightScreen? TakeOffFromMode7()
+        {
+            _game.NewGame();
+            _game.ChangeMap("mode7");
+            _game.EmitSignal(Game.SignalName.FlightRequested, _game.CurrentMap!.Actors!.GetNode<AirshipObject>("Airship"));
+            if (_game.CurrentScreen is FlightScreen flight) return flight;
+            Fail("Fly opened no flight screen");
+            return null;
         }
 
         /// <summary>The debug overlay open on mode7 with the collision view on behind it.</summary>
@@ -87,10 +157,7 @@ namespace Saganrpg.Tools
             var player = _main.GetNode<PlayerController>("PlayerController");
             try
             {
-                _game.NewGame();
-                _game.ChangeMap("mode7");
-                _game.EmitSignal(Game.SignalName.FlightRequested, _game.CurrentMap!.Actors!.GetNode<AirshipObject>("Airship"));
-                if (_game.CurrentScreen is not FlightScreen flight) { Fail("Fly opened no flight screen"); return; }
+                if (TakeOffFromMode7() is not { } flight) return;
                 for (int t = 0; t < 20; t++) flight.SimulateTick(true, false, false, false, false, false);
                 await Wait(0.5);
                 if ((flight.Ground.MaterialOverride as StandardMaterial3D)?.AlbedoTexture is not { } ground || ground.GetWidth() <= 1)
@@ -130,8 +197,8 @@ namespace Saganrpg.Tools
             }
         }
 
-        /// <summary>The battle screen against 3 File Ghosts, with Carl's actions box open.</summary>
-        async Task Combat()
+        /// <summary>Opens a fight against 3 File Ghosts and picks Carl: his actions box should be open.</summary>
+        (CombatScreen Screen, Battle Battle) OpenGhostFight()
         {
             var party = _game.Party;
             var members = party.Members.ToList();
@@ -142,6 +209,13 @@ namespace Saganrpg.Tools
             var screen = CombatScreen.Create(battle, members, enemies, _ => { });
             _game.OpenScreen(screen);
             screen.Press("accept");   // Carl
+            return (screen, battle);
+        }
+
+        /// <summary>The battle screen against 3 File Ghosts, with Carl's actions box open.</summary>
+        async Task Combat()
+        {
+            var (screen, battle) = OpenGhostFight();
             if (screen.CurrentBox != screen.Box("actions")) { Fail("Carl's actions box didn't open"); return; }
             await Wait(0.3);
             await Save("combat.png");

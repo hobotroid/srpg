@@ -57,6 +57,22 @@ namespace Saganrpg.Tools
             Run(nameof(NoEncountersWhileFlying), NoEncountersWhileFlying);
             Run(nameof(KeyHeldFromTheDialogDoesNotLand), KeyHeldFromTheDialogDoesNotLand);
             Run(nameof(PlayerStartArrivalStepsOffTheAirship), PlayerStartArrivalStepsOffTheAirship);
+            Run(nameof(FlightFillsWideView), FlightFillsWideView);
+            Run(nameof(ResizeWhileFlying), ResizeWhileFlying);
+        }
+
+        static readonly Vector2I Wide169 = new(1920, 1080);
+        static readonly Vector2 View169 = new(853, 480);
+
+        /// <summary>Runs <paramref name="body"/> with the window at <paramref name="size"/>, then puts it back to 640x480.</summary>
+        void AtWindowSize(Vector2I size, Action body)
+        {
+            try
+            {
+                GetTree().Root.Size = size;
+                body();
+            }
+            finally { GetTree().Root.Size = Game.BaseView; }
         }
 
         /// <summary>Runs a case with Pace instant, then puts the shared state back.</summary>
@@ -287,7 +303,7 @@ namespace Saganrpg.Tools
         void CheckInView(FlightScreen flight, string when)
         {
             var cam = flight.Camera;
-            var size = new Vector2(FlightScreen.ViewSize.X, FlightScreen.ViewSize.Y);
+            var size = (Vector2)flight.GetNode<SubViewport>("Viewport").Size;
             foreach (var (name, sprite) in new[] { ("shadow", flight.Shadow), ("airship", flight.AirshipSprite) })
             {
                 var p = sprite.GlobalPosition;
@@ -462,6 +478,57 @@ namespace Saganrpg.Tools
             flight._UnhandledInput(new InputEventAction { Action = "accept", Pressed = true });
             flight._UnhandledInput(new InputEventAction { Action = "accept", Pressed = false });
             Check(_game.CurrentScreen == null, "a fresh X didn't land");
+        }
+
+        // ---------------------------------------------------------------- widescreen
+
+        /// <summary>The sky and the 3D view's picture fill the view; the 3D view renders at the window's real pixels.</summary>
+        void CheckFlightSizes(FlightScreen flight, Vector2 view, Vector2I window, string when)
+        {
+            Check(flight.Position == Vector2.Zero && flight.Size == view, $"{when}: screen at {flight.Position} size {flight.Size}, expected {view}");
+            var sky = flight.GetNode<TextureRect>("Sky");
+            Check(sky.Position == Vector2.Zero && sky.Size == view, $"{when}: sky at {sky.Position} size {sky.Size}, expected {view}");
+            Check(sky.StretchMode == TextureRect.StretchModeEnum.KeepAspectCovered, $"{when}: sky stretch {sky.StretchMode}");
+            var shown = flight.GetNode<TextureRect>("View");
+            Check(shown.Position == Vector2.Zero && shown.Size == view, $"{when}: view at {shown.Position} size {shown.Size}, expected {view}");
+            var viewport = flight.GetNode<SubViewport>("Viewport");
+            Check(viewport.Size == window, $"{when}: viewport size {viewport.Size}, expected {window}");
+            Check(shown.Texture == viewport.GetTexture(), $"{when}: the view doesn't show the viewport");
+            Check(viewport.RenderTargetUpdateMode == SubViewport.UpdateMode.Always, $"{when}: viewport update mode {viewport.RenderTargetUpdateMode}");
+        }
+
+        void FlightFillsWideView()
+        {
+            AtWindowSize(Wide169, () =>
+            {
+                Check(_game.ViewSize == View169, $"view {_game.ViewSize}, expected {View169}");
+                var flight = TakeOff();
+                if (flight == null) return;
+                CheckFlightSizes(flight, View169, Wide169, "16:9");
+                CheckInView(flight, "16:9");
+            });
+        }
+
+        void ResizeWhileFlying()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            CheckFlightSizes(flight, new Vector2(640, 480), Game.BaseView, "4:3");
+            AtWindowSize(Wide169, () =>
+            {
+                CheckFlightSizes(flight, View169, Wide169, "after resizing to 16:9");
+                // a smaller 16:9 window: the view stays 853x480, but the 3D view follows the window's real pixels
+                var smaller = new Vector2I(1706, 960);
+                GetTree().Root.Size = smaller;
+                CheckFlightSizes(flight, View169, smaller, "after resizing to 1706x960");
+                flight.TestPlace(ClearSpot.X, ClearSpot.Y);
+                Check(!flight.LandingBlocked, "landing blocked on open grass at 16:9");
+                var rect = flight.Model.AirshipRect;
+                flight.Press("accept");
+                Check(_game.CurrentScreen == null, $"screen {_game.CurrentScreen?.GetType().Name} still open after landing at 16:9");
+                Check(Airship.Visible && Airship.Position == new Vector2(rect.X, rect.Y), $"airship at {Airship.Position}, landed at {rect}");
+                Check(_game.MapHost is Node2D { Visible: true }, "MapHost hidden after landing at 16:9");
+            });
         }
     }
 }

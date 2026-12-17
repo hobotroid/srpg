@@ -12,6 +12,10 @@ The original ActionScript version lives on the `as3` branch, and the 2013 FlashP
 
 Controls: arrow keys to move, X to talk or confirm, Z to go back, P for the menu, F for fullscreen.
 
+The window is resizable, and F toggles fullscreen. The game always shows 480 art pixels from top to bottom, drawn at
+the window's full resolution, so a wider screen shows more of the world (853 pixels across at 16:9). Menus and
+dialogs stay in a centred 640×480 frame.
+
 ## Layout
 
 | Folder | What's in it |
