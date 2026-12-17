@@ -61,6 +61,98 @@ namespace Saganrpg.Tools
             Interaction();
             InputLockAndAccept();
             Reachability();
+            DefeatedNpcNotSpawned();
+            RemoveNpcOnLiveMap();
+            NewGameResets();
+            DebugKeyRequestsEncounter();
+            DebugKeyNotWhileLocked();
+        }
+
+        static bool Freed(Node? n) => n == null || !GodotObject.IsInstanceValid(n) || n.IsQueuedForDeletion();
+
+        static NpcSpawn Townsman(GameMap m) => Objects<NpcSpawn>(m).First(n => n.Character?.Id == "townsman");
+
+        bool NpcBlockerAt(RectI rect) => Map.Collision.Hits(rect).Any(h => h.Kind == BlockerKind.Npc);
+
+        void DefeatedNpcNotSpawned()
+        {
+            _game.NewGame();
+            _game.ChangeMap("mode7");
+            var spawn = Townsman(Map);
+            var rect = spawn.BlockerRect;
+            Check(NpcBlockerAt(rect), "DefeatedNpcNotSpawned: townsman should block before defeat");
+            _game.DefeatedNpcs.Add(Game.NpcKey("mode7", spawn));
+            Check(Game.NpcKey("mode7", spawn) == "mode7:Npc_townsman", $"NpcKey {Game.NpcKey("mode7", spawn)}");
+            _game.ChangeMap("mode7");
+            Check(!Objects<NpcSpawn>(Map).Any(n => n.Character?.Id == "townsman"), "defeated townsman spawn still present");
+            Check(!Objects<MapCharacter>(Map).Any(c => c.Data.Id == "townsman"), "defeated townsman character still present");
+            Check(!NpcBlockerAt(rect), "defeated townsman still blocks");
+            Check(Objects<NpcSpawn>(Map).Any(n => n.Character?.Id == "joshua"), "joshua missing");
+            _game.DefeatedNpcs.Clear();
+        }
+
+        void RemoveNpcOnLiveMap()
+        {
+            _game.ChangeMap("mode7");
+            var spawn = Townsman(Map);
+            var rect = spawn.BlockerRect;
+            var spawned = spawn.Spawned;
+            Check(spawned != null && NpcBlockerAt(rect), "RemoveNpc: townsman not live before removal");
+            Map.RemoveNpc(spawn);
+            Check(!NpcBlockerAt(rect), "RemoveNpc: blocker remains");
+            Check(Freed(spawned), "RemoveNpc: character not freed");
+            Check(Freed(spawn), "RemoveNpc: spawn not freed");
+        }
+
+        void NewGameResets()
+        {
+            _game.Party.Hp["carl"] = 1;
+            _game.Party.Inventory.Clear();
+            _game.OpenedBoxes.Add("mode7:Box_x");
+            _game.DefeatedNpcs.Add("mode7:Npc_townsman");
+            _game.ChangeMap("mode7");
+            _game.NewGame();
+            Check(Map.MapName == "plane2", $"NewGame map {Map.MapName}");
+            var start = Objects<PlayerStart>(Map).First();
+            Check(Leader.PixelPos == (Vector2I)start.Position, $"NewGame leader {Leader.PixelPos} not at start {start.Position}");
+            Check(_game.Party.Hp["carl"] == _game.Party.Members[0].Hp, "NewGame Hp not reset");
+            Check(_game.Party.Inventory.GetValueOrDefault(6) == 1 && _game.Party.Inventory.GetValueOrDefault(3) == 1, "NewGame inventory not boot");
+            Check(_game.OpenedBoxes.Count == 0 && _game.DefeatedNpcs.Count == 0, "NewGame sets not empty");
+            Check(_game.PartyActors.Count == 2 && _game.PartyActors[0].Data == _game.Party.Members[0] && _game.PartyActors[1].Data == _game.Party.Members[1],
+                "NewGame party actors do not match the new party");
+            Check(_game.PartyActors.All(a => a.GetParent() == Map.Actors), "NewGame party actors not on the map");
+            LeaderDrawsLast("NewGame");
+            _player.SimulateTick(null);
+        }
+
+        void DebugKeyRequestsEncounter()
+        {
+            int n = 0;
+            void Handler() => n++;
+            _game.DebugEncounterRequested += Handler;
+            Check(!_game.InputLocked, "DebugKey: input locked at start");
+            _player.DebugEncounterPressed();
+            _player.DebugEncounterReleased();
+            Check(n == 1, $"DebugKey: requests {n}, expected 1");
+            _player.DebugEncounterReleased(); // release without a press does nothing
+            Check(n == 1, $"DebugKey: bare release requested ({n})");
+            _game.DebugEncounterRequested -= Handler;
+        }
+
+        void DebugKeyNotWhileLocked()
+        {
+            int n = 0;
+            void Handler() => n++;
+            _game.DebugEncounterRequested += Handler;
+            _game.InputLocked = true;
+            _player.DebugEncounterPressed();
+            _player.DebugEncounterReleased();
+            Check(n == 0, $"DebugKeyNotWhileLocked: locked press requested ({n})");
+            _player.DebugEncounterPressed();        // pressed while locked, unlocked before the release
+            _game.InputLocked = false;
+            _player.DebugEncounterReleased();
+            Check(n == 0, $"DebugKeyNotWhileLocked: press begun while locked requested ({n})");
+            _game.DebugEncounterRequested -= Handler;
         }
 
         /// <summary>Every map can be reached on foot from the boot map: a BFS over (map, arrival) states, where each

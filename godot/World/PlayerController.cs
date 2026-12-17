@@ -27,6 +27,9 @@ namespace Saganrpg.World
         /// <summary>Whether the menu press that is now down began while input was free.</summary>
         bool _menuArmed;
 
+        /// <summary>Whether the debug-encounter press that is now down began while input was free.</summary>
+        bool _debugArmed;
+
         Game Game => Game.Instance!;
 
         public override void _Ready()
@@ -53,6 +56,8 @@ namespace Saganrpg.World
             if (Input.IsActionJustReleased("accept")) AcceptReleased();
             if (Input.IsActionJustPressed("menu")) MenuPressed();
             if (Input.IsActionJustReleased("menu")) MenuReleased();
+            if (Input.IsActionJustPressed("debug_encounter")) DebugEncounterPressed();
+            if (Input.IsActionJustReleased("debug_encounter")) DebugEncounterReleased();
             Game.EndTick();
         }
 
@@ -88,6 +93,18 @@ namespace Saganrpg.World
             _menuArmed = false;
             if (!armed || Game.InputLocked) return;
             Game.EmitSignal(Game.SignalName.MenuRequested);
+        }
+
+        /// <summary>The debug key (R) went down. Debug builds only; armed like <see cref="MenuPressed"/>.</summary>
+        public void DebugEncounterPressed() => _debugArmed = OS.IsDebugBuild() && !Game.InputLocked;
+
+        /// <summary>The debug key went up: ask for a debug fight.</summary>
+        public void DebugEncounterReleased()
+        {
+            bool armed = _debugArmed;
+            _debugArmed = false;
+            if (!armed || Game.InputLocked) return;
+            Game.EmitSignal(Game.SignalName.DebugEncounterRequested);
         }
 
         void Tick(Direction? held)

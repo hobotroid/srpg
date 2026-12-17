@@ -61,6 +61,11 @@ namespace Saganrpg.World
 
             foreach (var obj in MapObjects.ToList())
             {
+                if (obj is NpcSpawn gone && Game.Instance?.DefeatedNpcs.Contains(Game.NpcKey(MapName, gone)) == true)
+                {
+                    Detach(gone);
+                    continue;
+                }
                 if (obj.Blocker is { } kind)
                     obj.CollisionHandle = Collision.Add(obj.BlockerRect, kind, obj);
                 if (obj is Movable m) _movables.Add(m);
@@ -89,6 +94,22 @@ namespace Saganrpg.World
                 AddChild(bg);
                 MoveChild(bg, 0);
             }
+        }
+
+        /// <summary>Removes a beaten NPC from the live map: its blocker, its character and the spawn itself.</summary>
+        public void RemoveNpc(NpcSpawn s)
+        {
+            if (s.CollisionHandle != 0) Collision.Remove(s.CollisionHandle);
+            s.CollisionHandle = 0;
+            if (s.Spawned != null) Detach(s.Spawned);
+            s.Spawned = null;
+            Detach(s);
+        }
+
+        static void Detach(Node n)
+        {
+            n.GetParent()?.RemoveChild(n);
+            n.QueueFree();
         }
 
         /// <summary>Where the party arrives: the PlayerStart if <paramref name="arrivalId"/> is null, else the Portal

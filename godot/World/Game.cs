@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using Godot;
 using Saganrpg.Core;
+using Saganrpg.Core.Combat;
 using Saganrpg.Core.World;
 using Saganrpg.Ui;
 using Saganrpg.World.Objects;
@@ -30,6 +31,17 @@ namespace Saganrpg.World
         public HashSet<string> OpenedBoxes { get; } = new();
 
         public static string BoxKey(string map, BoxObject box) => $"{map}:{box.Name}";
+
+        /// <summary>Beaten NPCs, as <see cref="NpcKey"/>s: gone from the map for the rest of the game (not saved to disk).</summary>
+        public HashSet<string> DefeatedNpcs { get; } = new();
+
+        public static string NpcKey(string map, NpcSpawn s) => $"{map}:{s.Name}";
+
+        /// <summary>Source of every combat roll; tests replace it with a scripted one.</summary>
+        public IRandom CombatRandom { get; set; } = new MasterRandom();
+
+        /// <summary>The debug key (R) was released on the map: start a debug fight (handled by Plan 3's director).</summary>
+        [Signal] public delegate void DebugEncounterRequestedEventHandler();
 
         public PartyState Party { get; private set; } = null!;
         public GameMap? CurrentMap { get; private set; }
@@ -112,6 +124,23 @@ namespace Saganrpg.World
         }
 
         public override void _Ready() => Party = PartyState.Boot();
+
+        /// <summary>Starts over: closes any screen, boots a fresh party, forgets opened boxes and defeated NPCs,
+        /// and arrives on the plane at its start.</summary>
+        public void NewGame()
+        {
+            CloseScreen();
+            foreach (var a in PartyActors)
+            {
+                a.GetParent()?.RemoveChild(a);
+                a.QueueFree();
+            }
+            PartyActors.Clear();
+            Party = PartyState.Boot();
+            OpenedBoxes.Clear();
+            DefeatedNpcs.Clear();
+            ChangeMap(Main.BootMap);
+        }
 
         public void ChangeMap(string mapName, string? arrivalId = null)
         {

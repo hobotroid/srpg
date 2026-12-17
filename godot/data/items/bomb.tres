@@ -7,3 +7,6 @@
 script = ExtResource("2_6uay4")
 Id = 6
 Name = "Bomb"
+CombatUsable = true
+Effect = "damage"
+Amount = 50

@@ -82,6 +82,16 @@ namespace Saganrpg.Tools
             foreach (var n in new[] { "nunchucks", "pistol", "fists", "bomb", "chip" })
                 Load<ItemData>(DataPaths.Item(n));
 
+            foreach (var item in Saganrpg.World.ItemCatalog.All)
+                Check(item.Effect is "" or "damage" or "full_heal", $"item {item.Name} Effect '{item.Effect}'");
+            var bomb = Saganrpg.World.ItemCatalog.ByName("Bomb");
+            Check(bomb is { CombatUsable: true, Effect: "damage", Amount: 50 }, $"Bomb: usable {bomb?.CombatUsable}, effect '{bomb?.Effect}', amount {bomb?.Amount}");
+            foreach (var path in System.IO.Directory.GetFiles(ProjectSettings.GlobalizePath("res://data/spells"), "*.tres"))
+            {
+                var sp = ResourceLoader.Load<SpellData>("res://data/spells/" + System.IO.Path.GetFileName(path));
+                Check(sp != null && sp.Effect is "" or "damage" or "full_heal", $"spell {path} Effect '{sp?.Effect}'");
+            }
+
             var spell = Load<SpellData>(DataPaths.Spell("Millions and Millions!"));
             if (spell != null) Check(spell.Amount == 500, $"spell Amount {spell.Amount} != 500");
         }
