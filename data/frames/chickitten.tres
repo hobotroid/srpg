@@ -14,27 +14,27 @@ filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_chickitten_combat_0"]
 atlas = ExtResource("1_dqyt0")
-region = Rect2(336, 4992, 96, 108)
+region = Rect2(720, 4656, 96, 108)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_chickitten_combat_1"]
 atlas = ExtResource("1_dqyt0")
-region = Rect2(432, 5088, 96, 108)
+region = Rect2(720, 4800, 96, 108)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_chickitten_combat_2"]
 atlas = ExtResource("1_dqyt0")
-region = Rect2(528, 5088, 96, 108)
+region = Rect2(720, 4944, 96, 108)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_chickitten_combat_3"]
 atlas = ExtResource("1_dqyt0")
-region = Rect2(624, 5088, 96, 108)
+region = Rect2(720, 5088, 96, 108)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_chickitten_combat_4"]
 atlas = ExtResource("1_dqyt0")
-region = Rect2(720, 5088, 96, 108)
+region = Rect2(720, 5232, 96, 108)
 filter_clip = true
 
 [resource]

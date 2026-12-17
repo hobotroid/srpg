@@ -3,15 +3,18 @@ write their SpriteFrames (data/frames/*.tres) and previews (docs/art/enemies/).
 
 Every frame is built from the creature's own pixels in the sheet: cut-out parts are moved, re-posed or redrawn
 in the creature's palette. Cut-outs turn by majority vote over a 4x upscale (rotate_majority) and get a clean
-one-pixel outline (clean_cutout), so nothing is smoothed and every colour is the source's own.
+one-pixel outline (clean_cutout), so nothing is smoothed and every colour is the source's own. (The one
+exception is the whirr of Flitch's saw, whose streaks lighten its gold and whose blur trails its teeth.)
 
     tvrtle             combat: a hover            attack: the screen flares, a light cone fans out and fades
     chickitten(_purple) combat: a hop (crouch, up about 10 px, land)
     dogs               combat: both weeners flaccid, then both erect
     maymum             combat: his right arm (the visible one) slowly rises into a gesture at the party;
                                the painted forearm and hand turn about a drawn elbow, at a few held angles
-    flitch             combat: a gentle bob       attack: the right arm swipes; both: his own gold saw spins
-                               in place at the crotch (slowly in the idle, fast in the attack)
+    flitch             combat: an eased bob       attack: the right arm swipes; both: his gold saw turns on
+                               its own axle in his crotch, its teeth running out from under his belt, down the
+                               near edge, round and back up under it (slowly with a mild whirr in the idle;
+                               revving up, with a stronger whirr and a blur, in the attack)
     moon_pig           combat: a fast scuttle back and forth on busily alternating legs
 
 Placement: frames go into 48-px cells that are fully transparent and referenced by nothing (no region in
@@ -602,142 +605,235 @@ def maymum(sheet):
 FL_FOREARM = [(603, 566), (618, 562), (636, 563), (648, 567), (649, 584), (634, 593), (627, 604),
               (624, 619), (596, 619), (586, 603), (588, 590), (600, 580)]
 FL_ELBOW = (648, 575)
-# His saw is a circular blade seen nearly edge-on, its upper half buried in his crotch under the belt: the
-# visible part is a tall, narrow slice of a disc. It turns on its own axle, so its silhouette never moves;
-# only the teeth travel along the rim, down the near (left, white-rimmed) edge, round the bottom and up the
-# far edge. FL_RIM traces the rim through the tooth tips (sheet coordinates), top left to top right.
-FL_RIM = [(568, 639), (567, 647), (566, 657), (566, 670), (568, 675), (574, 681), (575, 688), (578, 691),
-          (583, 692), (590, 691), (596, 690), (598, 687), (601, 681), (610, 676), (606, 668), (602, 662),
-          (599, 655), (599, 648), (600, 640)]
-FL_RIM_BOTTOM = 8                 # FL_RIM index of the lowest point: the near edge before it, the far edge after
-FL_AXLE = (588.0, 636.0)          # the disc's centre (under the belt) and its foreshortened radii
-FL_DISC = (22.0, 56.0)
-FL_TEETH = 14                     # teeth round the whole disc
-FL_TOOTH_DEPTH = 6.0              # px from a tooth's tip to the bottom of the notch behind it
-FL_BAND = 11                      # px of rim, measured in from the tips, that is redrawn each frame
-FL_SAW_FROM_Y = 641               # above this the blade is under the belt: never touched
+# His saw is a gold disc mounted in his crotch, seen nearly edge-on, its top running up under his belt. It
+# turns on its own axle, so its silhouette never moves: its teeth travel along the rim, out from under the
+# belt's rivet row at the top left, down the near (left, lit) edge, round the bottom, up the far edge and back
+# under the belt at the top right. FL_RIM traces the rim through the tooth tips in that order (sheet
+# coordinates); FL_RIM_CLOSE closes the outline out of sight, inside the belt and torso.
+FL_RIM = [(583, 617), (581, 621), (579.6, 624.6), (577, 626.9), (573, 628.1), (569.4, 629.6), (567.6, 632),
+          (567.1, 636), (568, 639), (567, 647), (566, 657), (566, 670), (568, 675), (574, 681), (575, 688),
+          (578, 691), (583, 692), (590, 691), (596, 690), (598, 687), (601, 682), (605, 679.6), (608.6, 677.4),
+          (609.8, 674.6), (608.2, 670.6), (605, 666.5), (602, 662), (599, 655), (599, 648), (600, 640),
+          (600.5, 634), (601, 626)]
+FL_RIM_CLOSE = [(606, 622), (606, 606), (578, 606), (578, 614)]
+# the belt, in front of the disc: its rivet row and everything above, and below that, everything from the
+# disc's right-hand edge on (row: the belt's first column)
+FL_BELT_ROW = 623
+FL_BELT_RIGHT = {624: 585, 625: 587, 626: 589, 627: 590, 628: 591, 629: 592, 630: 593, 631: 594, 632: 596,
+                 633: 597, 634: 597, 635: 597, 636: 597, 637: 598, 638: 598, 639: 598, 640: 598}
+FL_AXLE = (588.0, 656.0)          # the disc's centre and foreshortened radii, to space the teeth round it
+FL_DISC = (22.0, 36.0)
+FL_TEETH = 12                     # teeth round the whole disc
+FL_TOOTH_DEPTH = 6.0              # px from a tooth's tip to the bottom of its gullet
+FL_NEAR = (98.0, 300.0)           # the near rim's disc angles (0 the far side, 90 the bottom, 180 the near)
+FL_NEAR_BAND = 2                  # the near rim's band: white where it faces the light, dark gold elsewhere
+FL_FAR_BAND = 5                   # the far rim's dark gold band
+FL_LIGHT = (-0.8, -0.6)           # towards the light: up and to the left, as the face's glints have it
+FL_LIT = 0.45                     # how squarely a stretch of the near rim must face the light to be lit
+FL_FAR_LIT = 0.2                  # ... and of the far rim, for a tooth's upper face to catch a little
+FL_STREAK_EVERY = 2               # teeth from one whirr streak to the next along the rim
 FL_GOLD, FL_GOLD_DK, FL_WHITE = (237, 208, 71, 255), (211, 161, 62, 255), (255, 255, 255, 255)
+# the whirr's streaks lighten the face: (head, tail) over each of its golds
+FL_STREAK = {FL_GOLD: (lerp(FL_GOLD, FL_WHITE, 0.6), lerp(FL_GOLD, FL_WHITE, 0.3)),
+             FL_GOLD_DK: (lerp(FL_GOLD_DK, FL_WHITE, 0.45), lerp(FL_GOLD_DK, FL_WHITE, 0.22))}
+FL_SMEAR_NEAR = lerp(FL_GOLD, FL_WHITE, 0.35)     # the teeth's blur trailing into the near rim's gullets
+
+
+def _layers(m):
+    """Distance in from the edge of mask m (0 on its edge pixels), by 4-neighbour steps."""
+    d = np.full(m.shape, 99, int)
+    cur = m & (_n4(~m) > 0)
+    rest = m.copy()
+    k = 0
+    while cur.any():
+        d[cur] = k
+        rest &= ~cur
+        cur = rest & (_n4(cur) > 0)
+        k += 1
+    return d
+
+
+def _grow8(m):
+    """m grown by one pixel in all eight directions."""
+    g = m.copy()
+    g[1:] |= m[:-1]
+    g[:-1] |= m[1:]
+    g[:, 1:] |= g[:, :-1].copy()
+    g[:, :-1] |= g[:, 1:].copy()
+    return g
+
+
+def _smooth(a, sigma):
+    r = int(3 * sigma + 0.5)
+    t = np.arange(-r, r + 1)
+    ker = np.exp(-t ** 2 / (2 * sigma ** 2))
+    ker /= ker.sum()
+    a = np.apply_along_axis(lambda v: np.convolve(v, ker, mode='same'), 0, a)
+    return np.apply_along_axis(lambda v: np.convolve(v, ker, mode='same'), 1, a)
+
+
+def _fl_notch(f):
+    """How far in from the tip line the rim lies, f of the way along one tooth in the direction of travel: a
+    rounded gullet, the back ramping out to a short flat tip that leads, then the steep cutting face."""
+    g, tip = 0.16, 0.10
+    out = np.empty_like(f)
+    a = f < g
+    out[a] = FL_TOOTH_DEPTH * (1 - 0.3 * (f[a] / g) ** 2)
+    b = (f >= g) & (f < 1 - tip)
+    out[b] = FL_TOOTH_DEPTH * 0.7 * (1 - (f[b] - g) / (1 - tip - g)) ** 1.15
+    out[f >= 1 - tip] = 0
+    return out
+
+
+class FlitchSaw:
+    """Flitch's saw at any spin, drawn over his still (or a re-posed copy of it) in the still's coordinates."""
+
+    def __init__(self, still, origin):
+        ox, oy = origin
+        H, W = still.shape[:2]
+        ys, xs = np.mgrid[0:H, 0:W]
+        gx, gy = xs + ox, ys + oy
+        front = gy <= FL_BELT_ROW
+        for row, col in FL_BELT_RIGHT.items():
+            front |= (gy == row) & (gx >= col)
+        envelope = poly_mask((H, W), [(x - ox, y - oy) for x, y in FL_RIM + FL_RIM_CLOSE])
+        # the rim densely sampled (pixel centres), each sample's disc angle, and how many teeth along it is
+        rim = [(x - ox + 0.5, y - oy + 0.5) for x, y in FL_RIM]
+        samp = []
+        for (x0, y0), (x1, y1) in zip(rim, rim[1:]):
+            n = max(1, int(math.hypot(x1 - x0, y1 - y0) * 6))
+            samp += [(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n) for i in range(n)]
+        samp = np.array(samp + [rim[-1]])
+        cx, cy = FL_AXLE[0] - ox, FL_AXLE[1] - oy
+        theta = np.degrees(np.unwrap(np.arctan2((samp[:, 1] - cy) / FL_DISC[1], (samp[:, 0] - cx) / FL_DISC[0])))
+        along = (theta[0] - theta) / (360.0 / FL_TEETH)
+        assert np.all(np.diff(along) > -1e-6), 'FL_RIM must wind one way round the axle'
+        # for every pixel in and just round the disc: its distance in from the tip line, and its nearest
+        # stretch of rim's place along the rim (in teeth) and disc angle
+        zone = envelope.copy()
+        for _ in range(2):
+            zone |= _n4(zone) > 0
+        zy, zx = np.nonzero(zone)
+        d = np.hypot(xs[zy, zx][:, None] + 0.5 - samp[None, :, 0], ys[zy, zx][:, None] + 0.5 - samp[None, :, 1])
+        nearest = d.argmin(axis=1)
+        self.dist = np.full((H, W), -1.0)
+        self.dist[zy, zx] = d[np.arange(len(zy)), nearest]
+        self.dist[~envelope] = -1.0
+        self.along = np.zeros((H, W))
+        self.along[zy, zx] = along[nearest]
+        ang = np.zeros((H, W))
+        ang[zy, zx] = theta[nearest] % 360
+        self.near = (ang > FL_NEAR[0]) & (ang < FL_NEAR[1])
+
+        def is_c(c):
+            return np.all(still == np.array(c, np.uint8), axis=2)
+
+        white, gold, gold_dk, black = is_c(FL_WHITE), is_c(FL_GOLD), is_c(FL_GOLD_DK), is_c(BLACK)
+        # the blade as drawn, wherever it reaches: its gold and white, flooded out from inside the new outline
+        # (the belt's rivets are islands of their own), and the black lines in and round it
+        near4 = envelope.copy()
+        for _ in range(4):
+            near4 |= _n4(near4) > 0
+        sawc = (white | gold | gold_dk) & near4 & ~front
+        old = sawc & envelope
+        while True:
+            grown = old | (_grow8(old) & sawc)
+            if (grown == old).all():
+                break
+            old = grown
+        drawn = old | (black & _grow8(old) & near4 & ~front)
+        self.redraw = (envelope | drawn) & ~front
+        # its face, away from the rim: the gold, the dark gold shading and the two glints (white well inside
+        # the blade), with the rim's lines (the outline, the white band and the dark gold squeezed between
+        # black) grown over from them
+        self.glint = white & drawn & (_layers(drawn) >= 4)
+        rim_dk = np.zeros((H, W), bool)
+        for y in range(H):
+            x = 0
+            while x < W:
+                if not gold_dk[y, x]:
+                    x += 1
+                    continue
+                x1 = x
+                while x1 < W and gold_dk[y, x1]:
+                    x1 += 1
+                if 0 < x and x1 < W and black[y, x - 1] and black[y, x1] and x1 - x <= 3:
+                    rim_dk[y, x:x1] = True
+                x = x1
+        keep = envelope & ~front & (gold | self.glint | (gold_dk & ~rim_dk))
+        by, bx = np.nonzero(zone)
+        self.box = (slice(by.min() - 2, by.max() + 3), slice(bx.min() - 2, bx.max() + 3))
+        self.face = still.copy()
+        self.face[self.box] = inpaint(still[self.box], ~keep[self.box], outline=False)
+        # what shows through a gullet grows in from outside the blade: belt, thigh or the gap between his
+        # legs, never the rivets' gold and white
+        self.behind = inpaint(still, self.redraw | (near4 & (white | gold | gold_dk)))
+        self.front, self.envelope = front, envelope
+        self.light = np.array(FL_LIGHT) / math.hypot(*FL_LIGHT)
+
+    def disc(self, phase):
+        """The disc's pixels with its teeth `phase` teeth along."""
+        return self.envelope & (self.dist >= _fl_notch((self.along - phase) % 1.0))
+
+    def facing(self, m):
+        """How squarely each pixel's nearest stretch of m's outline faces the light (-1 .. 1)."""
+        b = np.zeros(m.shape)
+        b[self.box] = _smooth(m[self.box].astype(float), 1.3)
+        dy, dx = np.gradient(b)
+        return -(dx * self.light[0] + dy * self.light[1]) / (np.hypot(dx, dy) + 1e-9)
+
+    def draw(self, img, phase, streaks=(), streak_len=0.0, smear=0.0, speed=0.0):
+        """img with the saw `phase` teeth round. The whirr: streaks are the depths (px in from the tips) of light
+        streaks along the face that run with the teeth, one every FL_STREAK_EVERY teeth and streak_len of that
+        long; smear is how strongly the teeth's gold trails into the gullets they leave, turning `speed` teeth
+        a frame."""
+        m = self.disc(phase)
+        k = _layers(m)
+        fac = self.facing(m)
+        out = img.copy()
+        out[self.redraw] = self.behind[self.redraw]
+        vis = m & ~self.front
+        out[vis] = self.face[vis]
+        near, far = vis & self.near, vis & ~self.near
+        band = near & (k >= 1) & (k <= FL_NEAR_BAND)
+        out[band & (fac > FL_LIT)] = FL_WHITE
+        out[band & (fac <= FL_LIT)] = FL_GOLD_DK
+        out[near & (k == FL_NEAR_BAND + 1)] = BLACK
+        out[far & (k >= 1) & (k <= FL_FAR_BAND)] = FL_GOLD_DK
+        out[far & (k == 1) & (fac > FL_FAR_LIT)] = FL_GOLD
+        out[far & (k == 1) & (fac > FL_FAR_LIT + 0.25)] = FL_WHITE
+        out[vis & (k == 0)] = BLACK
+        on_face = vis & (k > max(FL_NEAR_BAND + 1, FL_FAR_BAND)) & ~self.glint
+        for j, depth in enumerate(streaks):
+            pos = ((self.along - phase) / FL_STREAK_EVERY - j / len(streaks)) % 1.0
+            on = on_face & (np.abs(self.dist - depth) < 0.5) & (pos < streak_len)
+            head = on & (pos >= 0.55 * streak_len)          # the leading end is the brightest
+            for under_c, (hi, lo) in FL_STREAK.items():
+                under = np.all(out == np.array(under_c, np.uint8), axis=2)
+                out[on & under & ~head] = lo
+                out[head & under] = hi
+        if smear > 0 and speed > 0:
+            cover = sum(self.disc(phase - speed * t).astype(float) for t in (0.25, 0.5, 0.75, 1.0)) / 4
+            trail = (cover > 0) & ~m & self.redraw
+            blur = canvas(out.shape[1], out.shape[0])
+            blur[trail & self.near] = FL_SMEAR_NEAR
+            blur[trail & ~self.near] = FL_GOLD_DK
+            blur[trail, 3] = np.round(255 * smear * cover[trail]).astype(np.uint8)
+            over(out, blur)
+        return out
 
 
 def flitch(sheet):
     still = crop(sheet, FLITCH)
     ox, oy = FLITCH[0], FLITCH[1]
     H0, W0 = still.shape[:2]
+    saw = FlitchSaw(still, (ox, oy))
 
     def rel(pts):
         return [(x - ox, y - oy) for x, y in pts]
 
     rgb = still[..., :3].astype(int)
     blackpx = (rgb.sum(axis=2) < 40) & (still[..., 3] == 255)
-    # ---- his saw: the teeth are redrawn along the rim each frame; nothing else of him changes
-    H0_, W0_ = still.shape[:2]
-    ys, xs = np.mgrid[0:H0_, 0:W0_]
-    px, py = xs + 0.5, ys + 0.5
-    rim = [(x - ox + 0.5, y - oy + 0.5) for x, y in FL_RIM]
-    # the rim through the tooth tips, densely sampled, with each sample's disc angle
-    # (0 = the far side, 90 = the bottom, 180 = the near side)
-    samples, near_side = [], []
-    for i, ((x0, y0), (x1, y1)) in enumerate(zip(rim, rim[1:])):
-        n = max(1, int(math.hypot(x1 - x0, y1 - y0) * 4))
-        for k in range(n):
-            t = k / n
-            samples.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t))
-            near_side.append(i < FL_RIM_BOTTOM)
-    samples.append(rim[-1])
-    near_side.append(False)
-    samples = np.array(samples)
-    near_side = np.array(near_side)
-    cx, cy = FL_AXLE[0] - ox, FL_AXLE[1] - oy
-    theta = np.degrees(np.arctan2((samples[:, 1] - cy) / FL_DISC[1], (samples[:, 0] - cx) / FL_DISC[0])) % 360
-    # the blade's whole silhouette with every notch filled: inside the tips' outline
-    envelope = poly_mask(still.shape, [(x - 0.5, y - 0.5) for x, y in rim])
-    # ... and every pixel of the blade as drawn: its gold and white, and the outline touching them
-    _rgb = still[..., :3].astype(int)
-    _near_rim = envelope.copy()
-    for _ in range(3):
-        _near_rim |= _n4(_near_rim) > 0
-    _core = _near_rim & (ys >= FL_SAW_FROM_Y - oy) & (
-        ((_rgb[..., 0] > _rgb[..., 2] + 60) & (_rgb[..., 0] > 150) & (_rgb[..., 1] > 110)) | (_rgb.min(axis=2) > 235))
-    _cp = np.pad(_core, 1)
-    _near8 = np.zeros_like(_core)
-    for ddy in (-1, 0, 1):
-        for ddx in (-1, 0, 1):
-            _near8 |= _cp[1 + ddy:1 + ddy + _core.shape[0], 1 + ddx:1 + ddx + _core.shape[1]]
-    envelope |= _core | ((_rgb.sum(axis=2) < 40) & (still[..., 3] == 255) & _near8 & (ys >= FL_SAW_FROM_Y - oy))
-    redraw = envelope & (ys >= FL_SAW_FROM_Y - oy)
-    zy, zx = np.nonzero(redraw)
-    dist = np.hypot(px[zy, zx][:, None] - samples[None, :, 0], py[zy, zx][:, None] - samples[None, :, 1])
-    nearest = dist.argmin(axis=1)
-    depth = dist[np.arange(len(zy)), nearest]
-    keep = depth < FL_BAND
-    zy, zx, nearest, depth = zy[keep], zx[keep], nearest[keep], depth[keep]
-    band = np.zeros(still.shape[:2], bool)
-    band[zy, zx] = True
-    ang = theta[nearest]
-    on_near = np.zeros(still.shape[:2], bool)
-    on_near[zy, zx] = near_side[nearest]
-    depth_map = np.zeros(still.shape[:2])
-    depth_map[zy, zx] = depth
-    ang_map = np.zeros(still.shape[:2])
-    ang_map[zy, zx] = ang
-
-    def layers(m):
-        """Distance in from the edge of mask m (0 on its edge pixels), by 4-neighbour steps."""
-        d = np.full(m.shape, 99, int)
-        cur = m & (_n4(~m) > 0)
-        k = 0
-        rest = m.copy()
-        while cur.any():
-            d[cur] = k
-            rest &= ~cur
-            cur = rest & (_n4(cur) > 0)
-            k += 1
-        return d
-
-    # the original blade, to tell its rim lines from its face
-    orig_rgb = still[..., :3].astype(int)
-    orig_saw = envelope & (still[..., 3] == 255) & ((orig_rgb[..., 0] > orig_rgb[..., 2] + 60) |
-                                                     (orig_rgb.min(axis=2) > 235) | (orig_rgb.sum(axis=2) < 40))
-    orig_saw |= envelope & (ys < FL_SAW_FROM_Y - oy)
-    orig_depth = layers(orig_saw)
-    is_gold = np.zeros(still.shape[:2], bool)
-    for c in (FL_GOLD, FL_GOLD_DK):
-        is_gold |= np.all(still == np.array(c, np.uint8), axis=2)
-    face = is_gold | ((orig_rgb.min(axis=2) > 235) & (orig_depth >= 4))      # gold and the face's glints
-    # behind the rim: thigh or the gap between his legs, grown in from outside the blade only
-    above = band.copy()
-    for _ in range(3):
-        above |= _n4(above) > 0
-    # (the belt and blade just above the rim band count as unknown too, so only thigh grows into a notch)
-    behind = inpaint(still, band | (above & envelope) | (above & (ys < FL_SAW_FROM_Y - oy)))
-    while True:
-        solid = behind[..., 3] == 255
-        lone = band & solid & (_n4(solid) <= 1)
-        if not lone.any():
-            break
-        behind[lone] = 0
-
-    def with_saw(img, phase, steps):
-        """img with the saw's teeth at spin phase `phase` of `steps` (one tooth = `steps` phases)."""
-        img = img.copy()
-        q = (180.0 - ang_map) / (360.0 / FL_TEETH) + phase / steps   # in teeth, along the direction of travel
-        f = q - np.floor(q)
-        notch = band & (depth_map < FL_TOOTH_DEPTH * (1.0 - f))   # each tooth ramps out to its tip, then drops
-        blade = (envelope & ~notch)
-        blade_in = layers(blade | (envelope & (ys < FL_SAW_FROM_Y - oy)))
-        # face colours where the face shows; plain gold where an old rim line was
-        body = np.where(face[..., None], still, np.array(FL_GOLD, np.uint8))
-        out = img.copy()
-        out[band & notch] = behind[band & notch]
-        sel = band & blade
-        out[sel] = body[sel]
-        out[sel & ~on_near & (blade_in <= 5)] = FL_GOLD_DK
-        out[sel & on_near & (blade_in >= 1) & (blade_in <= 2)] = FL_WHITE
-        out[sel & on_near & (blade_in == 3)] = BLACK
-        out[sel & (blade_in == 0)] = BLACK
-        # the outline also runs round the tips, just outside the band, where the blade meets the thigh
-        img[band] = out[band]
-        return img
 
     # ---- the swiping forearm (the arm on the party's side)
     fore_zone = poly_mask(still.shape, rel(FL_FOREARM))
@@ -765,8 +861,12 @@ def flitch(sheet):
         over(c, img, 0, dy)
         return c
 
-    # ---- combat: a gentle bob, eased, the saw idling round slowly
-    bob = [Frame(on_canvas(with_saw(still, i % 3, 3), W0, -d)) for i, d in enumerate((0, 1, 3, 4, 3, 1))]
+    # ---- combat: an eased bob, the saw idling round a sixth of a tooth a frame (two teeth a loop) with a
+    # mild whirr
+    bob = []
+    for i in range(12):
+        lift = int(round(2 - 2 * math.cos(2 * math.pi * i / 12)))
+        bob.append(Frame(on_canvas(saw.draw(still, i / 6, streaks=(10,), streak_len=0.3), W0, -lift)))
 
     # ---- attack
     def slash(img, start, end, fade):
@@ -802,21 +902,24 @@ def flitch(sheet):
         over(img, np.array(im))
         return img
 
-    def attack_frame(arm_deg, spin, blur, arc=None, fade=1.0):
-        body = with_saw(armless, spin % 4, 4)
-        over(body, rotate(forearm, elbow, arm_deg))
+    # the swipe's eight poses at 12 fps as before, each held for two frames at 24 fps, while the saw revs up
+    # into the swipe (rev: how hard it runs) and runs down after it
+    poses = [(-20, 0.5, None, 1.0), (-55, 1.0, None, 1.0), (-70, 1.0, None, 1.0), (40, 1.0, None, 1.0),
+             (115, 1.0, (55, 115), 1.0), (135, 1.0, (85, 135), 0.55), (80, 0.8, None, 1.0), (25, 0.4, None, 1.0)]
+    attack = []
+    phase = 0.0
+    for i in range(2 * len(poses)):
+        deg, rev, arc, fade = poses[i // 2]
+        speed = 0.1 + 0.28 * rev
+        phase += speed
+        body = saw.draw(armless, phase, streaks=(9, 14) if rev >= 0.8 else (10,), streak_len=0.2 + 0.25 * rev,
+                        smear=0.55 * rev, speed=speed)
+        over(body, rotate(forearm, elbow, deg))
         img = on_canvas(body, WIDE, LIFT)
         if arc:
             slash(img, arc[0], arc[1], fade)
-        return Frame(img)
-
-    # the swipe's eight poses at 12 fps as before, each shown for two frames at 24 fps so the saw can run
-    # a quarter tooth every frame
-    poses = [(-20, 0.5, None, 1.0), (-55, 1.0, None, 1.0), (-70, 1.0, None, 1.0), (40, 1.0, None, 1.0),
-             (115, 1.0, (55, 115), 1.0), (135, 1.0, (85, 135), 0.55), (80, 0.8, None, 1.0), (25, 0.4, None, 1.0)]
-    attack = [attack_frame(deg, i, blur, arc, fade)
-              for i, (deg, blur, arc, fade) in ((i, poses[i // 2]) for i in range(2 * len(poses)))]
-    return [Anim('flitch', 'combat', 6.0, True, bob),
+        attack.append(Frame(img))
+    return [Anim('flitch', 'combat', 12.0, True, bob),
             Anim('flitch', 'attack', 24.0, False, attack)]
 
 
