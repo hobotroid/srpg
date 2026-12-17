@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://World/GameMap.cs" id="1_3akd8"]
+[ext_resource type="TileSet" path="res://maps/tileset_48grid.tres" id="2_b6wm1"]
+[ext_resource type="Script" path="res://World/Objects/Portal.cs" id="3_brsxd"]
+
+[node name="test" type="Node2D" unique_id=1051052853]
+script = ExtResource("1_3akd8")
+MapName = "test"
+PixelSize = Vector2i(2400, 2400)
+
+[node name="Layer 0" type="TileMapLayer" parent="." unique_id=24330460]
+tile_set = ExtResource("2_b6wm1")
+
+[node name="Actors" type="Node2D" parent="." unique_id=1642961535]
+y_sort_enabled = true
+
+[node name="Portal_to_castle" type="Node2D" parent="Actors" unique_id=1613227967]
+position = Vector2(144, 192)
+script = ExtResource("3_brsxd")
+Id = "to_castle"
+Destination = "castle"
+ArrivalId = "to_test"
+Size = Vector2i(48, 48)
