@@ -66,6 +66,14 @@ namespace Saganrpg.World
         }
 
         static CharacterData LoadCharacter(string id) => GD.Load<CharacterData>(DataPaths.Character(id));
-        static int ItemId(string name) => GD.Load<ItemData>(DataPaths.Item(name)).Id;
+        /// <summary>Boot items, kept alive: a Godot resource whose only managed reference is dropped can have its wrapper
+        /// finalized while the engine still caches it, and the next GD.Load of it then crashes.</summary>
+        static readonly Dictionary<string, ItemData> LoadedItems = new();
+
+        static int ItemId(string name)
+        {
+            if (!LoadedItems.TryGetValue(name, out var item)) LoadedItems[name] = item = GD.Load<ItemData>(DataPaths.Item(name));
+            return item.Id;
+        }
     }
 }

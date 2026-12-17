@@ -82,7 +82,7 @@ namespace Saganrpg.Ui
             _game!.OpenScreen(DialogBox.Create(DialogBox.ScriptFrom(spawn.Character!.Dialog!), outcome =>
             {
                 if (outcome is not DialogOutcome.Encounter) return;
-                GD.Print($"Encounter requested: {spawn.Character.Id}");
+                DebugLog.Write($"Encounter requested: {spawn.Character.Id}");
                 // A handler takes the input lock itself (OpenScreen or LockInput); with none, the dialog's unlock stands.
                 _game.EmitSignal(Game.SignalName.EncounterRequested, spawn);
             }));

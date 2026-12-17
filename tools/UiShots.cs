@@ -51,6 +51,33 @@ namespace Saganrpg.Tools
             await Combat();
             await CombatWin();
             await Flight();
+            await DebugOverlay();
+        }
+
+        /// <summary>The debug overlay open on mode7 with the collision view on behind it.</summary>
+        async Task DebugOverlay()
+        {
+            var player = _main.GetNode<PlayerController>("PlayerController");
+            try
+            {
+                _game.NewGame();
+                _game.ChangeMap("mode7");
+                player.SimulateTick(null);
+                DebugLog.Clear();
+                foreach (var line in new[] { "Interact: Airship (Airship) on mode7", "Flight from mode7", "Random encounter on mode7" })
+                    DebugLog.Write(line);
+                _game.DebugShowCollision = true;
+                _game.OpenScreen(DebugScreen.Create());
+                if (_game.CurrentScreen is not DebugScreen) { Fail("the overlay didn't open"); return; }
+                await Wait(0.5);
+                await Save("debug.png");
+            }
+            finally
+            {
+                DebugLog.Clear();
+                _game.NewGame();
+                player.SimulateTick(null);
+            }
         }
 
         /// <summary>Mode 7 from the airship's home on mode7: just after takeoff (20 forward ticks), then hovering over the

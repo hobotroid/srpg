@@ -1,0 +1,311 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Saganrpg.Combat;
+using Saganrpg.Core;
+using Saganrpg.Core.Combat;
+using Saganrpg.Core.Dialog;
+using Saganrpg.Core.World;
+using Saganrpg.Data;
+using Saganrpg.Ui;
+using Saganrpg.World;
+using Saganrpg.World.Objects;
+
+namespace Saganrpg.Tools
+{
+    /// <summary>Headless check of the debug tools: overlay, warp, collision view, layer toggles, free camera,
+    /// and that none of it acts while busy or in a release build. Prints VERIFY OK and exits 0, else exits 1.</summary>
+    public partial class DebugSmoke : Node
+    {
+        int _failures;
+        Game _game = null!;
+        Main _main = null!;
+        PlayerController _player = null!;
+        DebugKeys _keys = null!;
+        Camera2D _camera = null!;
+        CollisionView _view = null!;
+
+        public override void _Ready()
+        {
+            try { Run(); }
+            catch (Exception e) { Fail("exception: " + e); }
+            GD.Print(_failures == 0 ? "VERIFY OK" : $"VERIFY FAILED ({_failures})");
+            GetTree().Quit(_failures == 0 ? 0 : 1);
+        }
+
+        void Fail(string msg) { _failures++; GD.PrintErr("FAIL: " + msg); }
+        void Check(bool ok, string msg) { if (!ok) Fail(msg); }
+
+        void Run()
+        {
+            _game = Game.Instance ?? throw new InvalidOperationException("Game autoload missing");
+            _main = GD.Load<PackedScene>("res://World/Main.tscn").Instantiate<Main>();
+            AddChild(_main);
+            _player = _main.GetNode<PlayerController>("PlayerController");
+            _keys = _main.GetNode<DebugKeys>("DebugKeys");
+            _camera = _main.GetNode<Camera2D>("Camera2D");
+            _view = _main.GetNode<CollisionView>("MapHost/CollisionView");
+            _player.SetPhysicsProcess(false);
+            _keys.SetPhysicsProcess(false);
+
+            Run(nameof(DOpensTheOverlay), DOpensTheOverlay);
+            Run(nameof(OverlayShowsLogAndStatus), OverlayShowsLogAndStatus);
+            Run(nameof(WarpListsEveryMap), WarpListsEveryMap);
+            Run(nameof(CTogglesCollisionView), CTogglesCollisionView);
+            Run(nameof(NumberKeysToggleLayers), NumberKeysToggleLayers);
+            Run(nameof(NumpadPansTheCamera), NumpadPansTheCamera);
+            Run(nameof(DebugKeysIgnoredWhileBusy), DebugKeysIgnoredWhileBusy);
+            Run(nameof(KeyHeldFromABusyStateDoesNothing), KeyHeldFromABusyStateDoesNothing);
+            Run(nameof(NotInReleaseBuilds), NotInReleaseBuilds);
+            Run(nameof(NewGameClearsDebugState), NewGameClearsDebugState);
+        }
+
+        void Run(string name, Action check)
+        {
+            Pace.Current = Pace.Mode.Instant;
+            try { _game.NewGame(); _game.ChangeMap("mode7"); _player.SimulateTick(null); check(); }
+            catch (Exception e) { Fail($"{name}: exception: {e}"); }
+            finally
+            {
+                DebugKeys.ForceDebugBuild = null;
+                Pace.Reset();
+                _game.CombatRandom = new MasterRandom();
+                _game.EncounterRandom = new MasterRandom();
+                _game.NewGame();
+                _player.SimulateTick(null);
+            }
+        }
+
+        void Tap(string action) { _keys.Pressed(action); _keys.Released(action); }
+
+        static TileMapLayer[] Layers(GameMap map) => map.GetChildren().OfType<TileMapLayer>().ToArray();
+
+        void DOpensTheOverlay()
+        {
+            Tap("debug_overlay");
+            var screen = _game.CurrentScreen as DebugScreen;
+            Check(screen != null, $"screen {_game.CurrentScreen?.GetType().Name}");
+            if (screen == null) return;
+            Check(_game.InputLocked, "input not locked under the overlay");
+            screen.Press("cancel");
+            Check(_game.CurrentScreen == null, "overlay still open after Z");
+            _player.SimulateTick(null);
+            Check(!_game.InputLocked, "input still locked after the overlay closed");
+        }
+
+        void OverlayShowsLogAndStatus()
+        {
+            DebugLog.Clear();
+            for (int i = 0; i < 15; i++) DebugLog.Write($"line {i}");
+            Tap("debug_overlay");
+            var screen = _game.CurrentScreen as DebugScreen;
+            if (screen == null) { Fail("no overlay"); return; }
+            string expected = string.Join("\n", Enumerable.Range(3, 12).Select(i => $"line {i}"));
+            Check(screen.Box("log").BodyText == expected, $"log '{screen.Box("log").BodyText}'");
+            var p = _game.Leader!.PixelPos;
+            string status = $"map mode7  pos {p.X},{p.Y}  encounter {_game.Encounters.Count}/{_game.Encounters.Threshold}  locked True";
+            Check(screen.Box("status").BodyText == status, $"status '{screen.Box("status").BodyText}', expected '{status}'");
+            Check(_game.Encounters.Threshold is >= 100 and <= 199, $"threshold {_game.Encounters.Threshold}");
+            DebugLog.Clear();
+            _game.CloseScreen();
+            _player.SimulateTick(null);
+            Tap("debug_overlay");
+            Check(((DebugScreen)_game.CurrentScreen!).Box("log").BodyText == "", "empty log has text");
+        }
+
+        void WarpListsEveryMap()
+        {
+            Tap("debug_overlay");
+            var screen = _game.CurrentScreen as DebugScreen;
+            if (screen == null) { Fail("no overlay"); return; }
+            var maps = screen.Box("maps");
+            var expected = MapList.Names.OrderBy(n => n, StringComparer.Ordinal).ToList();
+            Check(maps.ItemLabels.SequenceEqual(expected), $"maps {string.Join(",", maps.ItemLabels)}");
+            Check(screen.CurrentBox == maps, "maps box is not current");
+            int castle = expected.IndexOf("castle");
+            Check(maps.Select(castle), "can't select castle");
+            screen.Press("accept");
+            Check(_game.CurrentScreen == null, "overlay open after a warp");
+            var map = _game.CurrentMap!;
+            Check(map.MapName == "castle", $"map {map.MapName}");
+            var leader = _game.Leader!;
+            var arrival = map.ArrivalPoint(null, leader.FeetLocal, new Vector2I(leader.Data.Width, leader.Data.Height));
+            Check(leader.PixelPos == arrival, $"leader at {leader.PixelPos}, default arrival {arrival}");
+            _player.SimulateTick(null);
+            Check(!_game.InputLocked, "input locked after warp");
+        }
+
+        void CTogglesCollisionView()
+        {
+            Check(_view.DrawnRects == 0 && !_game.DebugShowCollision, "view on at the start");
+            Tap("debug_collision");
+            int expected = _game.CurrentMap!.Collision.All().Count();
+            Check(_game.DebugShowCollision && _view.DrawnRects == expected && expected > 0, $"on: {_view.DrawnRects} of {expected} rects");
+            Check(_view.ZIndex == 100 && _view.GetParent() == _game.MapHost, "view is not under MapHost at z 100");
+            _game.ChangeMap("dungeon");
+            Check(_view.IsInsideTree() && _view.DrawnRects == _game.CurrentMap!.Collision.All().Count(), "view lost over a map change");
+            Tap("debug_collision");
+            Check(!_game.DebugShowCollision && _view.DrawnRects == 0, $"off: {_view.DrawnRects} rects");
+            var kinds = Enum.GetValues<BlockerKind>().Select(CollisionView.ColorOf).ToList();
+            Check(kinds.Distinct().Count() == 6 && kinds.All(c => c.A == 0.5f), "colours not six distinct 50% ones");
+            Check(CollisionView.ColorOf(BlockerKind.Solid) == new Color(1, 0, 0, 0.5f)
+                && CollisionView.ColorOf(BlockerKind.Portal) == new Color(0, 0, 1, 0.5f)
+                && CollisionView.ColorOf(BlockerKind.Movable) == new Color(1, 1, 0, 0.5f)
+                && CollisionView.ColorOf(BlockerKind.Npc) == new Color(1, 0, 1, 0.5f)
+                && CollisionView.ColorOf(BlockerKind.Airship) == new Color(0, 1, 1, 0.5f)
+                && CollisionView.ColorOf(BlockerKind.Box) == new Color(0, 1, 0, 0.5f), "colour table");
+        }
+
+        void NumberKeysToggleLayers()
+        {
+            var layers = Layers(_game.CurrentMap!);
+            Check(layers.Length >= 2, $"{layers.Length} layers on mode7");
+            Tap("debug_layer_2");
+            Check(layers[0].Visible && !layers[1].Visible, "2 did not hide layer 2 only");
+            Tap("debug_layer_2");
+            Check(layers.All(l => l.Visible), "2 again did not show it");
+            Tap("debug_layer_1"); Tap("debug_layer_3");
+            Check(!layers[0].Visible && !layers[2].Visible && layers[1].Visible, "1 and 3");
+            Tap("debug_layer_0");
+            Check(layers.All(l => l.Visible), "0 did not show all");
+            Tap("debug_layer_9");
+            Check(layers.All(l => l.Visible), $"9 changed something ({layers.Length} layers)");
+        }
+
+        void NumpadPansTheCamera()
+        {
+            var map = _game.CurrentMap!;
+            var start = _camera.Offset;
+            for (int t = 0; t < 10; t++) _keys.TickPan(false, true, false, false);
+            Check(_player.CameraFree, "camera not free");
+            Check(_camera.Offset == start + new Vector2(50, 0), $"offset {_camera.Offset} from {start}");
+            _keys.TickPan(false, false, false, true);
+            Check(_camera.Offset == start + new Vector2(50, 5), $"offset after down {_camera.Offset}");
+            _keys.TickPan(false, false, true, false);
+            _player.SimulateTick(null);   // a standing tick leaves it alone
+            Check(_camera.Offset == start + new Vector2(50, 0), $"offset after up {_camera.Offset}");
+            for (int t = 0; t < 2000; t++) _keys.TickPan(false, true, true, false);
+            Check(_camera.Offset == new Vector2(map.PixelSize.X - 640, 0), $"clamped at {_camera.Offset}");
+            for (int t = 0; t < 2000; t++) _keys.TickPan(true, false, false, true);
+            Check(_camera.Offset == new Vector2(0, map.PixelSize.Y - 480), $"clamped at {_camera.Offset}");
+            // an arrow step re-centres on the leader (try each direction until the leader moves)
+            var before = _game.Leader!.PixelPos;
+            foreach (var d in new[] { Direction.Right, Direction.Left, Direction.Down, Direction.Up })
+            {
+                _player.SimulateTick(d);
+                if (_game.Leader.PixelPos != before) break;
+            }
+            Check(_game.Leader.PixelPos != before, "the leader could not move");
+            var p = _game.Leader.PixelPos;
+            var (sx, sy) = CameraMath.Scroll(p.X + _game.Leader.Data.Width / 2, p.Y + _game.Leader.Data.Height / 2, map.PixelSize.X, map.PixelSize.Y);
+            Check(!_player.CameraFree && _camera.Offset == new Vector2(sx, sy), $"free {_player.CameraFree}, offset {_camera.Offset}, wanted {sx},{sy}");
+            // a map change frees it too
+            _keys.TickPan(false, true, false, false);
+            Check(_player.CameraFree, "pan again");
+            _game.ChangeMap("plane2");
+            Check(!_player.CameraFree, "camera still free after a map change");
+        }
+
+        /// <summary>Every debug key, once: D, C, 1 and a held numpad 6.</summary>
+        void PressEverything()
+        {
+            Tap("debug_overlay"); Tap("debug_collision"); Tap("debug_layer_1");
+            _keys.TickPan(false, true, false, false);
+        }
+
+        void AssertNothingChanged(string state, Screen? screen, Vector2 offset)
+        {
+            Check(_game.CurrentScreen == screen, $"{state}: screen is now {_game.CurrentScreen?.GetType().Name}");
+            Check(!_game.DebugShowCollision, $"{state}: collision view on");
+            Check(Layers(_game.CurrentMap!)[0].Visible, $"{state}: layer 1 hidden");
+            Check(_camera.Offset == offset && !_player.CameraFree, $"{state}: camera moved to {_camera.Offset}");
+        }
+
+        void DebugKeysIgnoredWhileBusy()
+        {
+            var offset = _camera.Offset;
+            var ghost = GD.Load<CharacterData>(DataPaths.Character("file ghost"));
+
+            _game.OpenScreen(DialogBox.Create(DialogScript.Message("x"), _ => { }));
+            var dialog = _game.CurrentScreen;
+            Check(dialog is DialogBox, "dialog didn't open");
+            PressEverything();
+            AssertNothingChanged("dialog", dialog, offset);
+            _game.CloseScreen(); _player.SimulateTick(null);
+
+            _main.GetNode<CombatDirector>("CombatDirector").Begin(new[] { ghost }, null);
+            var combat = _game.CurrentScreen;
+            Check(combat is CombatScreen, "combat didn't open");
+            PressEverything();
+            AssertNothingChanged("combat", combat, offset);
+            _game.CloseScreen(); _player.SimulateTick(null);
+
+            _game.EmitSignal(Game.SignalName.FlightRequested, _game.CurrentMap!.Actors!.GetNode<AirshipObject>("Airship"));
+            var flight = _game.CurrentScreen;
+            Check(flight is FlightScreen, "flight didn't open");
+            PressEverything();
+            Check(_game.CurrentScreen == flight && !_game.DebugShowCollision && !_player.CameraFree, "flight: a debug key acted");
+            _game.CloseScreen(); _player.SimulateTick(null);
+            Check(_game.CurrentMap!.GetChildren().OfType<TileMapLayer>().First().Visible, "flight: layer 1 hidden");
+
+            _game.LockInput();
+            PressEverything();
+            AssertNothingChanged("locked", null, offset);
+            _game.UnlockInput(); _player.SimulateTick(null);
+            Check(!_game.InputLocked, "input still locked");
+        }
+
+        /// <summary>A key pressed while a dialog was open must do nothing when it comes up after the dialog closed.</summary>
+        void KeyHeldFromABusyStateDoesNothing()
+        {
+            _game.OpenScreen(DialogBox.Create(DialogScript.Message("x"), _ => { }));
+            _keys.Pressed("debug_collision"); _keys.Pressed("debug_overlay");
+            _game.CloseScreen(); _player.SimulateTick(null);
+            _keys.Released("debug_collision"); _keys.Released("debug_overlay");
+            Check(!_game.DebugShowCollision && _game.CurrentScreen == null, "a press from a dialog acted after it closed");
+            // and one pressed while free does nothing if a screen opened before its release
+            _keys.Pressed("debug_collision");
+            _game.OpenScreen(DialogBox.Create(DialogScript.Message("x"), _ => { }));
+            _keys.Released("debug_collision");
+            Check(!_game.DebugShowCollision, "a release under a dialog acted");
+        }
+
+        void NotInReleaseBuilds()
+        {
+            DebugKeys.ForceDebugBuild = false;
+            var offset = _camera.Offset;
+            int debugFights = 0;
+            Game.DebugEncounterRequestedEventHandler counter = () => debugFights++;
+            _game.DebugEncounterRequested += counter;
+            try
+            {
+                PressEverything();
+                _player.DebugEncounterPressed();
+                _player.DebugEncounterReleased();
+            }
+            finally { _game.DebugEncounterRequested -= counter; }
+            AssertNothingChanged("release build", null, offset);
+            Check(debugFights == 0, "R started a fight in a release build");
+            DebugKeys.ForceDebugBuild = true;
+            Tap("debug_collision");
+            Check(_game.DebugShowCollision, "ForceDebugBuild = true didn't enable the keys");
+        }
+
+        void NewGameClearsDebugState()
+        {
+            Tap("debug_collision");
+            _keys.TickPan(false, true, false, false);
+            Check(_game.DebugShowCollision && _player.CameraFree, "setup");
+            _game.NewGame();
+            Check(!_game.DebugShowCollision, "collision view survived NewGame");
+            Check(!_player.CameraFree, "free camera survived NewGame");
+            Check(_view.DrawnRects == 0, "view still draws");
+            var leader = _game.Leader!;
+            var map = _game.CurrentMap!;
+            var (sx, sy) = CameraMath.Scroll(leader.PixelPos.X + leader.Data.Width / 2, leader.PixelPos.Y + leader.Data.Height / 2, map.PixelSize.X, map.PixelSize.Y);
+            Check(_camera.Offset == new Vector2(sx, sy), $"camera at {_camera.Offset}, wanted {sx},{sy}");
+        }
+    }
+}

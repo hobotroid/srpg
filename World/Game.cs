@@ -60,6 +60,9 @@ namespace Saganrpg.World
         /// <summary>The debug key (R) was released on the map: start a debug fight (handled by Plan 3's director).</summary>
         [Signal] public delegate void DebugEncounterRequestedEventHandler();
 
+        /// <summary>Debug build: draw every blocker of the current map (C). Cleared by <see cref="NewGame"/>.</summary>
+        public bool DebugShowCollision { get; set; }
+
         public PartyState Party { get; private set; } = null!;
         public GameMap? CurrentMap { get; private set; }
         /// <summary>When true the player can't move or interact (dialog, combat).</summary>
@@ -161,6 +164,7 @@ namespace Saganrpg.World
             OpenedBoxes.Clear();
             DefeatedNpcs.Clear();
             AirshipSpot = null;
+            DebugShowCollision = false;
             Encounters = new EncounterCounter(EncounterRandom);
             ChangeMap(Main.BootMap);
         }

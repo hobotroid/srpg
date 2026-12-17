@@ -45,7 +45,7 @@ namespace Saganrpg.Combat
         {
             var party = _game?.CurrentMap?.EncounterParty;
             if (_game == null || _game.CurrentScreen != null || party == null || party.Count == 0) return;
-            GD.Print($"Random encounter on {_game.CurrentMap!.MapName}");
+            DebugLog.Write($"Random encounter on {_game.CurrentMap!.MapName}");
             Begin(party.ToList(), null);
         }
 

@@ -155,7 +155,7 @@ namespace Saganrpg.World
             Image clear;
             if (sheet == null || sheet.IsEmpty())
             {
-                GD.Print("FlightScreen: no tileset pixels (headless renderer?); blank shadow textures");
+                DebugLog.Write("FlightScreen: no tileset pixels (headless renderer?); blank shadow textures");
                 clear = Image.CreateEmpty(size.X, size.Y, false, Image.Format.Rgba8);
             }
             else
@@ -183,7 +183,7 @@ namespace Saganrpg.World
         async Task RenderGround()
         {
             var path = $"res://maps/{_map.MapName}.tscn";
-            if (!ResourceLoader.Exists(path)) { GD.Print($"FlightScreen: no map scene {path}; flat ground"); return; }
+            if (!ResourceLoader.Exists(path)) { DebugLog.Write($"FlightScreen: no map scene {path}; flat ground"); return; }
             var capture = new SubViewport
             {
                 Name = "GroundCapture",
@@ -203,7 +203,7 @@ namespace Saganrpg.World
             capture.QueueFree();
             if (image == null || image.IsEmpty())
             {
-                GD.Print($"FlightScreen: no image of {_map.MapName} (headless renderer?); using a 1x1 placeholder ground");
+                DebugLog.Write($"FlightScreen: no image of {_map.MapName} (headless renderer?); using a 1x1 placeholder ground");
                 return;
             }
             image.GenerateMipmaps();

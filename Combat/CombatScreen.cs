@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Saganrpg.Core.Combat;
+using Saganrpg.World;
 using Saganrpg.Core;
 using Saganrpg.Core.Ui;
 using Saganrpg.Data;
@@ -470,7 +471,7 @@ namespace Saganrpg.Combat
                     next();
                     break;
                 case ConditionFired e:
-                    GD.Print($"Combat: {e.Who.Name}'s condition fired ({e.Rule.Stat} {e.Rule.Comparison} {e.Rule.Value})");
+                    DebugLog.Write($"Combat: {e.Who.Name}'s condition fired ({e.Rule.Stat} {e.Rule.Comparison} {e.Rule.Value})");
                     next();
                     break;
                 default:

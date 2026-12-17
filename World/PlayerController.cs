@@ -30,6 +30,9 @@ namespace Saganrpg.World
         /// <summary>Whether the debug-encounter press that is now down began while input was free.</summary>
         bool _debugArmed;
 
+        /// <summary>The debug camera has been panned off the leader. Cleared when the leader moves or the map changes.</summary>
+        public bool CameraFree { get; private set; }
+
         Game Game => Game.Instance!;
 
         public override void _Ready()
@@ -78,7 +81,7 @@ namespace Saganrpg.World
             bool armed = _acceptArmed;
             _acceptArmed = false;
             if (!armed || Game.InputLocked || _lastBlocked == null || !IsInstanceValid(_lastBlocked)) return;
-            GD.Print($"Interact: {_lastBlocked.Name} ({_lastBlocked.Blocker}) on {Game.CurrentMap?.MapName}");
+            DebugLog.Write($"Interact: {_lastBlocked.Name} ({_lastBlocked.Blocker}) on {Game.CurrentMap?.MapName}");
             Game.EmitSignal(Game.SignalName.InteractRequested, _lastBlocked);
         }
 
@@ -96,7 +99,7 @@ namespace Saganrpg.World
         }
 
         /// <summary>The debug key (R) went down. Debug builds only; armed like <see cref="MenuPressed"/>.</summary>
-        public void DebugEncounterPressed() => _debugArmed = OS.IsDebugBuild() && !Game.InputLocked;
+        public void DebugEncounterPressed() => _debugArmed = DebugKeys.DebugBuild && !Game.InputLocked;
 
         /// <summary>The debug key went up: ask for a debug fight.</summary>
         public void DebugEncounterReleased()
@@ -147,6 +150,7 @@ namespace Saganrpg.World
                 leader.Stop();
             }
 
+            if (moved) CameraFree = false;
             var p = leader.PixelPos;
             Game.Trail.Record(p.X, p.Y, leader.Facing, moved);
             PlaceFollowers();
@@ -171,15 +175,30 @@ namespace Saganrpg.World
         {
             var map = Game.CurrentMap;
             var leader = Game.Leader;
-            if (_camera == null || map == null || leader == null) return;
+            if (_camera == null || map == null || leader == null || CameraFree) return;
             var p = leader.PixelPos;
             var (sx, sy) = CameraMath.Scroll(p.X + leader.Data.Width / 2, p.Y + leader.Data.Height / 2,
                 map.PixelSize.X, map.PixelSize.Y);
             _camera.Offset = new Vector2(sx, sy);
         }
 
+        /// <summary>Debug: moves the camera by (<paramref name="dx"/>, <paramref name="dy"/>) px off the leader, kept
+        /// inside the map. It stays there until the leader moves or the map changes.</summary>
+        public void PanCamera(int dx, int dy)
+        {
+            var map = Game.CurrentMap;
+            if (_camera == null || map == null) return;
+            CameraFree = true;
+            var view = FlightScreen.ViewSize;
+            var o = _camera.Offset;
+            _camera.Offset = new Vector2(
+                Mathf.Clamp(o.X + dx, 0, Mathf.Max(0, map.PixelSize.X - view.X)),
+                Mathf.Clamp(o.Y + dy, 0, Mathf.Max(0, map.PixelSize.Y - view.Y)));
+        }
+
         void OnMapChanged(string mapName)
         {
+            CameraFree = false;
             _lastBlocked = null;
             UpdateCamera();
         }

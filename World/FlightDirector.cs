@@ -26,7 +26,7 @@ namespace Saganrpg.World
         void OnFlightRequested(AirshipObject airship)
         {
             if (_game == null || _game.CurrentMap == null || _game.Leader == null || !IsInstanceValid(airship)) return;
-            GD.Print($"Flight from {_game.CurrentMap.MapName}");
+            DebugLog.Write($"Flight from {_game.CurrentMap.MapName}");
             _game.OpenScreen(FlightScreen.Create(airship));
         }
     }
