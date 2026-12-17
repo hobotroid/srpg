@@ -68,6 +68,8 @@ namespace Saganrpg.World
                     Detach(gone);
                     continue;
                 }
+                if (obj is AirshipObject && Game.Instance?.AirshipSpot is { } spot && spot.Map == MapName)
+                    obj.Position = spot.TopLeft;
                 if (obj.Blocker is { } kind)
                     obj.CollisionHandle = Collision.Add(obj.BlockerRect, kind, obj);
                 if (obj is Movable m) _movables.Add(m);

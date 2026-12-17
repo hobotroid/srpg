@@ -37,6 +37,14 @@ namespace Saganrpg.World
 
         public static string NpcKey(string map, NpcSpawn s) => $"{map}:{s.Name}";
 
+        /// <summary>Where the airship is parked, once it has been moved: the map and the node's top-left. Null = where the map puts it.</summary>
+        public (string Map, Vector2I TopLeft)? AirshipSpot { get; set; }
+
+        /// <summary>The player chose Fly at the airship (handled by the flight screen). The dialog's close has asked for an
+        /// unlock that takes effect at the end of this tick: a handler opens a screen or locks input, as for
+        /// <see cref="EncounterRequested"/>; with none, the map simply gets its input back.</summary>
+        [Signal] public delegate void FlightRequestedEventHandler(AirshipObject airship);
+
         /// <summary>Source of every combat roll; tests replace it with a scripted one.</summary>
         public IRandom CombatRandom { get; set; } = new MasterRandom();
 
@@ -152,6 +160,7 @@ namespace Saganrpg.World
             Party = PartyState.Boot();
             OpenedBoxes.Clear();
             DefeatedNpcs.Clear();
+            AirshipSpot = null;
             Encounters = new EncounterCounter(EncounterRandom);
             ChangeMap(Main.BootMap);
         }

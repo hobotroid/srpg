@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="DialogData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/DialogChoiceData.cs" id="1_choice"]
+[ext_resource type="Script" path="res://DataTypes/DialogPromptData.cs" id="2_prompt"]
+[ext_resource type="Script" path="res://DataTypes/DialogData.cs" id="3_dialog"]
+
+[sub_resource type="Resource" id="Resource_fly"]
+script = ExtResource("1_choice")
+Id = 1
+Type = ""
+Text = "Fly"
+Action = "prompt"
+PromptId = 2
+
+[sub_resource type="Resource" id="Resource_rest"]
+script = ExtResource("1_choice")
+Id = 2
+Type = ""
+Text = "Rest"
+Action = "prompt"
+PromptId = 3
+
+[sub_resource type="Resource" id="Resource_leave"]
+script = ExtResource("1_choice")
+Id = 3
+Type = ""
+Text = "Leave"
+Action = "prompt"
+PromptId = 4
+
+[sub_resource type="Resource" id="Resource_p1"]
+script = ExtResource("2_prompt")
+Id = 1
+Type = "initial"
+Text = "The airship hums, ready to go."
+ChoiceIds = PackedInt32Array(1, 2, 3)
+
+[sub_resource type="Resource" id="Resource_p2"]
+script = ExtResource("2_prompt")
+Id = 2
+Type = "normal"
+Text = "Hold on tight!"
+Action = "fly"
+
+[sub_resource type="Resource" id="Resource_p3"]
+script = ExtResource("2_prompt")
+Id = 3
+Type = "normal"
+Text = "You rest aboard the airship. Everyone feels better."
+Action = "rest"
+
+[sub_resource type="Resource" id="Resource_p4"]
+script = ExtResource("2_prompt")
+Id = 4
+Type = "normal"
+Text = "Maybe later."
+Action = "end"
+
+[resource]
+script = ExtResource("3_dialog")
+Prompts = Array[ExtResource("2_prompt")]([SubResource("Resource_p1"), SubResource("Resource_p2"), SubResource("Resource_p3"), SubResource("Resource_p4")])
+Choices = Array[ExtResource("1_choice")]([SubResource("Resource_fly"), SubResource("Resource_rest"), SubResource("Resource_leave")])

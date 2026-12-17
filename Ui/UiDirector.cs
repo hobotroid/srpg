@@ -16,6 +16,8 @@ namespace Saganrpg.Ui
     {
         /// <summary>The conversation every treasure box runs (master's "boxman").</summary>
         [Export] public CharacterData? BoxDialogSource { get; set; }
+        /// <summary>The Fly / Rest / Leave conversation at the airship.</summary>
+        [Export] public DialogData? AirshipDialog { get; set; }
         [Export] public string MoneyMessage { get; set; } = "You found {0} gift cards!";
         [Export] public string ItemMessage { get; set; } = "You found {0}!";
 
@@ -50,7 +52,10 @@ namespace Saganrpg.Ui
                 case BoxObject box when !box.Opened:
                     OpenBox(box);
                     break;
-                // an opened box (master's DEAD_BOX), the airship (Plan 4) and anything else: nothing
+                case AirshipObject airship:
+                    OpenAirship(airship);
+                    break;
+                // an opened box (master's DEAD_BOX) and anything else: nothing
             }
         }
 
@@ -89,6 +94,17 @@ namespace Saganrpg.Ui
             _game!.OpenScreen(DialogBox.Create(DialogBox.ScriptFrom(BoxDialogSource.Dialog), outcome =>
             {
                 if (outcome is DialogOutcome.Action { Name: "loot" }) Loot(box);
+            }));
+        }
+
+        void OpenAirship(AirshipObject airship)
+        {
+            if (AirshipDialog == null) { GD.PushWarning("UiDirector: no AirshipDialog"); return; }
+            _game!.OpenScreen(DialogBox.Create(DialogBox.ScriptFrom(AirshipDialog), outcome =>
+            {
+                if (outcome is not DialogOutcome.Action action) return;
+                if (action.Name == "rest") _game.Party.RestoreAll();
+                else if (action.Name == "fly") _game.EmitSignal(Game.SignalName.FlightRequested, airship);
             }));
         }
 

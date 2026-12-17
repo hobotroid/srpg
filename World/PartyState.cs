@@ -42,6 +42,16 @@ namespace Saganrpg.World
             Mp[c.Id] = c.Mp;
         }
 
+        /// <summary>Full HP and MP for every member, the dead included (resting at the airship).</summary>
+        public void RestoreAll()
+        {
+            foreach (var m in Members)
+            {
+                Hp[m.Id] = m.Hp;
+                Mp[m.Id] = m.Mp;
+            }
+        }
+
         public int? EquippedItem(string characterId, string slot) =>
             Equipment.TryGetValue(characterId, out var slots) && slots.TryGetValue(slot, out var id) ? id : null;
 

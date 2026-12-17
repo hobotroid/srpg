@@ -1,10 +1,11 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://World/Main.cs" id="1"]
 [ext_resource type="Script" path="res://World/PlayerController.cs" id="2"]
 [ext_resource type="Theme" path="res://Ui/ui_theme.tres" id="3"]
 [ext_resource type="Script" path="res://Ui/UiDirector.cs" id="4"]
 [ext_resource type="Resource" path="res://data/characters/boxman.tres" id="5"]
+[ext_resource type="Resource" path="res://data/dialogs/airship.tres" id="7"]
 
 [ext_resource type="Script" path="res://Combat/CombatDirector.cs" id="6"]
 
@@ -35,6 +36,7 @@ theme = ExtResource("3")
 [node name="UiDirector" type="Node" parent="."]
 script = ExtResource("4")
 BoxDialogSource = ExtResource("5")
+AirshipDialog = ExtResource("7")
 
 [node name="CombatDirector" type="Node" parent="."]
 script = ExtResource("6")
