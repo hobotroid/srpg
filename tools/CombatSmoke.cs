@@ -6,6 +6,7 @@ using Godot;
 using Saganrpg.Combat;
 using Saganrpg.Core;
 using Saganrpg.Core.Combat;
+using Saganrpg.Core.World;
 using Saganrpg.Core.Ui;
 using Saganrpg.Ui;
 using Saganrpg.Data;
@@ -78,6 +79,8 @@ namespace Saganrpg.Tools
             Run(nameof(DebugHealRevives), DebugHealRevives);
             Run(nameof(DebugKillAndHurt), DebugKillAndHurt);
             Run(nameof(DebugCloseRefreshesPopups), DebugCloseRefreshesPopups);
+            Run(nameof(TransitionsOffWhenHeadless), TransitionsOffWhenHeadless);
+            Run(nameof(PixelateIntoFight), PixelateIntoFight);
         }
 
         /// <summary>Runs a case with Pace instant (unless the case changes it), and always puts Pace back to normal.</summary>
@@ -396,6 +399,46 @@ namespace Saganrpg.Tools
 
         DialogBox? Dialog => _game.CurrentScreen as DialogBox;
         CombatScreen? Combat => _game.CurrentScreen as CombatScreen;
+
+        /// <summary>Headless checks start fights at once: no transition unless a case turns it on.</summary>
+        void TransitionsOffWhenHeadless() => Check(!_game.Transitions, "transitions on in a headless run");
+
+        /// <summary>With transitions on, a fight starts with the 2012 pixelate: the map breaks into blocks (input locked,
+        /// no fight yet), the fight opens at the cutoff, then comes back out of the blocks and the overlay goes.</summary>
+        void PixelateIntoFight()
+        {
+            _game.Transitions = true;
+            try
+            {
+                _game.NewGame();
+                _director.Begin(new[] { GhostData }, null);
+                var t = _director.Transition;
+                Check(t != null && IsInstanceValid(t), "no transition");
+                if (t == null) return;
+                Check(Combat == null, "fight opened before the break-up");
+                Check(_game.InputLocked, "input not locked during the break-up");
+                Check(t.Phase == PixelTransition.Stage.Out && Mathf.IsEqualApprox(t.BlockSize, 1), $"start {t.Phase} {t.BlockSize}");
+                _director.Begin(new[] { GhostData }, null); // a second fight can't start under the first
+                Check(_director.Transition == t, "second transition started");
+
+                t.Advance(PixelateCurve.OutSeconds / 2);
+                Check(Combat == null && t.BlockSize > 1 && t.BlockSize < PixelateCurve.Cutoff, $"half-way out: {t.BlockSize}, fight {Combat != null}");
+
+                t.Advance(PixelateCurve.OutSeconds / 2);
+                Check(Combat != null, "fight not open at the cutoff");
+                Check(t.Phase == PixelTransition.Stage.In && Mathf.IsEqualApprox(t.BlockSize, PixelateCurve.Cutoff), $"at cutoff {t.Phase} {t.BlockSize}");
+
+                t.Advance(PixelateCurve.InSeconds + 0.01);
+                Check(t.Phase == PixelTransition.Stage.Done && t.IsQueuedForDeletion(), $"after: {t.Phase}");
+                Check(_director.Transition == null, "director still holds the transition");
+                Check(Combat != null, "fight closed after the transition");
+            }
+            finally
+            {
+                _game.Transitions = false;
+                ResetGame();
+            }
+        }
 
         /// <summary>Restores what the encounter cases change: the random source, and a fresh game on the plane.</summary>
         void ResetGame()

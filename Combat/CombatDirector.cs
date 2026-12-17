@@ -65,6 +65,7 @@ namespace Saganrpg.Combat
                 GD.PushError("CombatDirector.Begin: a fight needs at least one enemy, none of them null");
                 return;
             }
+            if (Transition != null) return; // a fight is already on its way in
             var game = _game!;
             string? mapName = game.CurrentMap?.MapName;
             var party = game.Party;
@@ -72,8 +73,18 @@ namespace Saganrpg.Combat
             var partyC = members.Select((m, i) => CombatSetup.FromMember(m, party, i)).ToList();
             var enemyC = enemies.Select((e, i) => CombatSetup.FromEnemy(e, i)).ToList();
             var battle = new Battle(partyC, enemyC, party.Inventory, CombatSetup.Items(), game.CombatRandom);
-            game.OpenScreen(CombatScreen.Create(battle, members, enemies, outcome => Finished(battle, outcome, source, mapName)));
+            void Open() => game.OpenScreen(CombatScreen.Create(battle, members, enemies, outcome => Finished(battle, outcome, source, mapName)));
+            if (!game.Transitions) { Open(); return; }
+
+            // The 2012 pixelate: the fight opens under the blocks at the cutoff.
+            game.LockInput();
+            Transition = new PixelTransition { Midpoint = Open };
+            Transition.Finished = () => Transition = null;
+            AddChild(Transition);
         }
+
+        /// <summary>The pixelate into a fight, while one is running.</summary>
+        public PixelTransition? Transition { get; private set; }
 
         void Finished(Battle battle, BattleOutcome outcome, NpcSpawn? source, string? mapName)
         {

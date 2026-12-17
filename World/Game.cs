@@ -190,6 +190,27 @@ namespace Saganrpg.World
             _ = ItemCatalog.All;
             Party = PartyState.Boot();
             Encounters = new EncounterCounter(EncounterRandom);
+            StartMusic();
+        }
+
+        /// <summary>Whether fights start with the pixelate transition. Off in headless runs, so checks get their fight
+        /// at once; a check that wants it turns it on.</summary>
+        public bool Transitions { get; set; } = DisplayServer.GetName() != "headless";
+
+        public const string MusicPath = "res://assets/audio/gypsy.mp3";
+
+        /// <summary>The background music: gypsy.mp3, looping for the whole game. Master (Nov 2012) had loadMusic()
+        /// commented out; the 2009 game played it, once, from beside the swf. Here it loops.</summary>
+        public AudioStreamPlayer? Music { get; private set; }
+
+        void StartMusic()
+        {
+            var stream = GD.Load<AudioStreamMP3>(MusicPath);
+            if (stream == null) { GD.PushError($"Game: no music at {MusicPath}"); return; }
+            stream.Loop = true;
+            Music = new AudioStreamPlayer { Name = "Music", Stream = stream, Autoplay = false };
+            AddChild(Music);
+            Music.Play();
         }
 
         void OnViewportSizeChanged()

@@ -42,6 +42,7 @@ namespace Saganrpg.Tools
             _game = Game.Instance ?? throw new InvalidOperationException("Game autoload missing");
             // the 4:3 shots are taken in a 640x480 window (the project opens at 1280x720)
             GetTree().Root.Size = Game.BaseView;
+            _game.Transitions = false; // fights open at once, except in Transition()
             var main = GD.Load<PackedScene>("res://World/Main.tscn").Instantiate<Main>();
             AddChild(main);
             _main = main;
@@ -51,6 +52,7 @@ namespace Saganrpg.Tools
             await Dialogs();
             await Screens();
             await Combat();
+            await Transition();
             await CombatWin();
             await Flight();
             await DebugOverlay();
@@ -210,6 +212,38 @@ namespace Saganrpg.Tools
             _game.OpenScreen(screen);
             screen.Press("accept");   // Carl
             return (screen, battle);
+        }
+
+        /// <summary>The pixelate into a fight on mode7, frozen twice: the map breaking up (0.8 s in, ~28 px blocks) and
+        /// the fight coming back (0.5 s into the return, ~17 px blocks).</summary>
+        async Task Transition()
+        {
+            var director = _main.GetNode<CombatDirector>("CombatDirector");
+            _game.Transitions = true;
+            try
+            {
+                _game.NewGame();
+                _game.ChangeMap("mode7");
+                _main.GetNode<PlayerController>("PlayerController").SimulateTick(null);
+                await Wait(0.3);
+                director.Begin(new[] { DataCache.Character("file ghost") }, null);
+                var t = director.Transition;
+                if (t == null) { Fail("no transition"); return; }
+                t.SetProcess(false);
+                t.Advance(0.8);
+                await Wait(0.2);
+                await Save("transition-out.png");
+                t.Advance(Saganrpg.Core.World.PixelateCurve.OutSeconds - 0.8 + 0.5);
+                await Wait(0.2);
+                await Save("transition-in.png");
+                t.Advance(10);
+                if (_game.CurrentScreen is not CombatScreen) Fail("transition: no fight after it");
+            }
+            finally
+            {
+                _game.Transitions = false;
+                _game.CloseScreen();
+            }
         }
 
         /// <summary>The battle screen against 3 File Ghosts, with Carl's actions box open.</summary>
