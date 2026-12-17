@@ -22,9 +22,11 @@ namespace Saganrpg.Core.Source
             var result = new List<CharacterDef>();
             foreach (var c in XDocument.Parse(xml).Root!.Elements("character"))
             {
-                var fullName = c.Element("full_name")?.Value;
-                if (fullName == null) continue; // stub entry
                 var id = (string?)c.Attribute("id") ?? "";
+                var fullName = c.Element("full_name")?.Value;
+                // Skip stubs; keep collision-only props (seats, trolley) which have no full_name.
+                if (fullName == null && c.Element("collision") == null && c.Element("frames") == null) continue;
+                fullName ??= id;
                 var def = ParseCharacter(c, id, fullName);
                 if (id == "carl") def = def with { Str = 8 };
                 else if (id == "townsman") def = def with { Dex = 10 };
@@ -44,8 +46,9 @@ namespace Saganrpg.Core.Source
                 .Select(f => new FrameDef(
                     AttrInt(f, "index") ?? 0,
                     (string?)f.Attribute("label") ?? "",
-                    (string?)f.Attribute("default") ?? (string?)f.Attribute("replace") ?? "",
-                    AttrInt(f, "speed"))).ToList();
+                    (string?)f.Attribute("default") ?? "",
+                    AttrInt(f, "speed"),
+                    (string?)f.Attribute("replace"))).ToList();
 
             var spells = (c.Element("spells")?.Elements("spell") ?? Enumerable.Empty<XElement>())
                 .Select(s => (string?)s.Attribute("name") ?? "").ToList();

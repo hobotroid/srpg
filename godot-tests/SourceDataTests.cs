@@ -26,7 +26,7 @@ namespace Saganrpg.Core.Tests
             Assert.Equal(3, c.Speed);
             Assert.Equal(774, c.PortraitIndex);
             Assert.Equal(new RectI(15, 45, 16, 3), c.Collision);
-            Assert.Equal(new FrameDef(42, "downstill", "downstill", null), c.Frames[0]);
+            Assert.Equal(new FrameDef(42, "downstill", "downstill", null, null), c.Frames[0]);
             Assert.Equal(new[] { "Millions and Millions!", "Full Heal" }, c.Spells);
         }
 
@@ -54,6 +54,24 @@ namespace Saganrpg.Core.Tests
             Assert.Equal("prompt", c2.Action);
             Assert.Equal(3, c2.PromptId);
             Assert.Equal("encounter", t.Dialog.Prompts.Single(p => p.Id == 3).Action);
+        }
+
+        [Fact]
+        public void CollisionProps_Kept()
+        {
+            var t = Chars().Single(x => x.Id == "plane_trolly");
+            Assert.Equal(new RectI(0, 38, 14, 11), t.Collision);
+            Assert.Equal("plane_trolly", t.FullName);
+            Assert.Equal(new RectI(0, 33, 24, 15), Chars().Single(x => x.Id == "plane_seat").Collision);
+        }
+
+        [Fact]
+        public void Townsman_BlinkFrameReplace()
+        {
+            var f = Chars().Single(x => x.Id == "townsman").Frames.Single(x => x.Label == "leftblink");
+            Assert.Equal("leftstill", f.Replace);
+            Assert.Equal("", f.DefaultLabel);
+            Assert.Equal(2, f.Speed);
         }
 
         [Fact]

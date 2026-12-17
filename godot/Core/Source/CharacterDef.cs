@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Saganrpg.Core.Source
 {
-    public sealed record FrameDef(int Index, string Label, string DefaultLabel, int? Speed);
+    public sealed record FrameDef(int Index, string Label, string DefaultLabel, int? Speed, string? Replace);
 
     public sealed record ChoiceDef(int Id, string Type, string Text, string Action, int? PromptId);
 
