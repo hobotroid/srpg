@@ -50,6 +50,46 @@ namespace Saganrpg.Tools
             await Screens();
             await Combat();
             await CombatWin();
+            await Flight();
+        }
+
+        /// <summary>Mode 7 from the airship's home on mode7: just after takeoff (20 forward ticks), then hovering over the
+        /// castle rock with landing blocked (red shadow). The map is put back afterwards.</summary>
+        async Task Flight()
+        {
+            var player = _main.GetNode<PlayerController>("PlayerController");
+            try
+            {
+                _game.NewGame();
+                _game.ChangeMap("mode7");
+                _game.EmitSignal(Game.SignalName.FlightRequested, _game.CurrentMap!.Actors!.GetNode<AirshipObject>("Airship"));
+                if (_game.CurrentScreen is not FlightScreen flight) { Fail("Fly opened no flight screen"); return; }
+                for (int t = 0; t < 20; t++) flight.SimulateTick(true, false, false, false, false, false);
+                await Wait(0.5);
+                if ((flight.Ground.MaterialOverride as StandardMaterial3D)?.AlbedoTexture is not { } ground || ground.GetWidth() <= 1)
+                    Fail("the ground is still the 1x1 placeholder");
+                await Save("flight.png");
+
+                var rock = FlightSmoke.CastleRock(_game.CurrentMap!);
+                flight.TestPlace(rock.X, rock.Y);
+                if (!flight.LandingBlocked || flight.Shadow.Modulate != Colors.Red) Fail("landing not blocked over the castle rock");
+                await Wait(0.3);
+                await Save("flight-blocked.png");
+
+                // closed (by a new game) before its ground is drawn: the pending render must just give up
+                _game.NewGame();
+                _game.ChangeMap("mode7");
+                _game.EmitSignal(Game.SignalName.FlightRequested, _game.CurrentMap!.Actors!.GetNode<AirshipObject>("Airship"));
+                if (_game.CurrentScreen is not FlightScreen) { Fail("second flight didn't open"); return; }
+                _game.NewGame();
+                await Wait(0.3);
+                if (_game.MapHost is not Node2D { Visible: true }) Fail("MapHost hidden after a flight closed without landing");
+            }
+            finally
+            {
+                _game.NewGame();
+                player.SimulateTick(null);
+            }
         }
 
         /// <summary>The battle screen against 3 File Ghosts, with Carl's actions box open.</summary>

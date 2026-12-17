@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://World/Main.cs" id="1"]
 [ext_resource type="Script" path="res://World/PlayerController.cs" id="2"]
@@ -8,6 +8,7 @@
 [ext_resource type="Resource" path="res://data/dialogs/airship.tres" id="7"]
 
 [ext_resource type="Script" path="res://Combat/CombatDirector.cs" id="6"]
+[ext_resource type="Script" path="res://World/FlightDirector.cs" id="8"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1")
@@ -40,3 +41,6 @@ AirshipDialog = ExtResource("7")
 
 [node name="CombatDirector" type="Node" parent="."]
 script = ExtResource("6")
+
+[node name="FlightDirector" type="Node" parent="."]
+script = ExtResource("8")

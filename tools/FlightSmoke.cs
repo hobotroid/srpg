@@ -12,7 +12,7 @@ using Saganrpg.World.Objects;
 
 namespace Saganrpg.Tools
 {
-    /// <summary>Headless check of the airship on the ground (and, from Task 4, the flight screen).
+    /// <summary>Headless check of the airship on the ground and of the Mode 7 flight screen.
     /// Prints VERIFY OK and exits 0, else exits 1.</summary>
     public partial class FlightSmoke : Node
     {
@@ -48,6 +48,13 @@ namespace Saganrpg.Tools
             Run(nameof(FlyAsksForFlight), FlyAsksForFlight);
             Run(nameof(AirshipSpotIsUsedOnLoad), AirshipSpotIsUsedOnLoad);
             Run(nameof(NewGameForgetsTheSpot), NewGameForgetsTheSpot);
+            Run(nameof(FlyOpensTheFlightScreen), FlyOpensTheFlightScreen);
+            Run(nameof(SteeringMovesTheModel), SteeringMovesTheModel);
+            Run(nameof(LandingOnClearGround), LandingOnClearGround);
+            Run(nameof(BlockedLandingKeepsFlying), BlockedLandingKeepsFlying);
+            Run(nameof(AirshipStaysWhereItLanded), AirshipStaysWhereItLanded);
+            Run(nameof(NoEncountersWhileFlying), NoEncountersWhileFlying);
+            Run(nameof(KeyHeldFromTheDialogDoesNotLand), KeyHeldFromTheDialogDoesNotLand);
         }
 
         /// <summary>Runs a case with Pace instant, then puts the shared state back.</summary>
@@ -74,6 +81,12 @@ namespace Saganrpg.Tools
         {
             _game.NewGame();
             _game.ChangeMap("mode7");
+            return WalkIntoAirship();
+        }
+
+        /// <summary>Puts the party just under the airship, walks the leader up into it and presses X.</summary>
+        AirshipObject WalkIntoAirship()
+        {
             var airship = Airship;
             var rect = airship.BlockerRect;
             var f = _game.Leader!.FeetLocal;
@@ -186,6 +199,214 @@ namespace Saganrpg.Tools
             Check(_game.AirshipSpot == null, "spot survived NewGame");
             _game.ChangeMap("mode7");
             Check(Airship.Position == new Vector2(480, 239), $"airship at {Airship.Position}");
+        }
+
+        // ---------------------------------------------------------------- flight (Main's real FlightDirector)
+
+        FlightScreen? Flight => _game.CurrentScreen as FlightScreen;
+
+        /// <summary>A fresh game on mode7, Fly chosen and "Hold on tight!" read: the flight screen should be open.</summary>
+        FlightScreen? TakeOff()
+        {
+            TalkToAirship();
+            Dialog?.Press("accept");   // Fly
+            Dialog?.Press("accept");   // Hold on tight!
+            var f = Flight;
+            Check(f != null, $"flight screen opens (screen {_game.CurrentScreen?.GetType().Name})");
+            return f;
+        }
+
+        static bool HasBlocker(GameMap map, object tag) => map.Collision.All().Any(b => b.Tag == tag);
+
+        /// <summary>A cell of mode7's collidable layer by the castle door: the centre of the castle rock.</summary>
+        public static Vector2 CastleRock(GameMap map)
+        {
+            var layer = map.GetNode<TileMapLayer>("collidable layer");
+            var ts = layer.TileSet.TileSize;
+            var door = map.Actors!.GetNode<Portal>("Portal_to_castle").Position + new Vector2(24, 24);
+            var cell = layer.GetUsedCells()
+                .Select(c => new Vector2(c.X * ts.X + ts.X / 2f, c.Y * ts.Y + ts.Y / 2f))
+                .Where(p => p.X >= 48 && p.Y >= 48)
+                .OrderBy(p => p.DistanceTo(door))
+                .First();
+            return cell;
+        }
+
+        static Vector2 Centre(RectI r) => new(r.X + r.W / 2f, r.Y + r.H / 2f);
+
+        /// <summary>Open grass north of the airship's home: 10 forward ticks from takeoff.</summary>
+        static readonly Vector2 ClearSpot = new(504, 163);
+
+        void FlyOpensTheFlightScreen()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            var map = _game.CurrentMap!;
+            var airship = Airship;
+            Check(_game.MapHost is Node2D { Visible: false }, "MapHost still visible");
+            Check(!airship.Visible, "airship node still visible");
+            Check(airship.CollisionHandle == 0 && !HasBlocker(map, airship), "the airship's blocker is still in the collision world");
+            Check(!HasBlocker(map, _game.Leader!), "the leader's blocker is still in the collision world");
+            Check(_game.InputLocked, "input not locked");
+            _player.SimulateTick(null);
+            Check(_game.InputLocked, "input unlocked at the end of the tick under the flight screen");
+            Check(Flight == flight, "flight screen gone after a tick");
+            Check(flight.Model.X == 504 && flight.Model.Y == 263 && flight.Model.Altitude == FlightModel.MinAltitude,
+                $"model starts at {flight.Model.X},{flight.Model.Y} alt {flight.Model.Altitude}");
+            Check(!flight.LandingBlocked, "landing blocked on the airship's own spot");
+        }
+
+        void SteeringMovesTheModel()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            float x0 = flight.Model.X, y0 = flight.Model.Y;
+            for (int t = 0; t < 30; t++) flight.SimulateTick(false, false, false, true, false, false);
+            for (int t = 0; t < 10; t++) flight.SimulateTick(true, false, false, false, false, false);
+            float dx = flight.Model.X - x0, dy = flight.Model.Y - y0;
+            Check(Mathf.Abs(dx - 100) < 0.01f && Mathf.Abs(dy) < 0.01f, $"moved {dx},{dy}");
+            var sprite = flight.AirshipSprite.Position;
+            Check(sprite.IsEqualApprox(new Vector3(flight.Model.X, flight.Model.Altitude, flight.Model.Y)), $"airship sprite at {sprite}");
+            for (int t = 0; t < 5; t++) flight.SimulateTick(false, false, false, false, true, false);
+            Check(flight.Model.Altitude == 150, $"altitude {flight.Model.Altitude} after climbing 5 ticks");
+        }
+
+        void LandingOnClearGround()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            var map = _game.CurrentMap!;
+            var airship = Airship;
+            for (int t = 0; t < 10; t++) flight.SimulateTick(true, false, false, false, false, false);
+            Check(new Vector2(Mathf.Round(flight.Model.X), Mathf.Round(flight.Model.Y)) == ClearSpot, $"at {flight.Model.X},{flight.Model.Y}");
+            Check(!flight.LandingBlocked, "landing blocked on open grass");
+            var rect = flight.Model.AirshipRect;
+            flight.Press("accept");
+            Check(_game.CurrentScreen == null, $"screen {_game.CurrentScreen?.GetType().Name} still open after landing");
+            Check(airship.Visible && airship.Position == new Vector2(rect.X, rect.Y), $"airship node at {airship.Position}, visible {airship.Visible}");
+            Check(airship.BlockerRect == rect, $"airship blocker rect {airship.BlockerRect}");
+            Check(airship.CollisionHandle != 0 && map.Collision.All().Any(b => b.Handle == airship.CollisionHandle && b.Tag == airship && b.Rect == rect
+                && b.Kind == BlockerKind.Airship), "airship blocker not at the new rect");
+            Check(_game.AirshipSpot == ("mode7", new Vector2I(rect.X, rect.Y)), $"spot {_game.AirshipSpot}");
+
+            var leader = _game.Leader!;
+            var feet = leader.FeetRect;
+            Check(feet.Y == rect.Y + rect.H, $"leader feet {feet} not just under airship {rect}");
+            var (lx, ly) = FlightModel.LeaderTopLeft(rect, leader.FeetLocal, leader.Data.Width);
+            Check(leader.PixelPos == new Vector2I(lx, ly) && lx + leader.Data.Width / 2 == rect.X + rect.W / 2,
+                $"leader at {leader.PixelPos}, not centred under {rect}");
+            Check(leader.Facing == Direction.Down, $"leader faces {leader.Facing}");
+            Check(_game.PartyActors.All(a => a.PixelPos == leader.PixelPos && a.Visible), "followers not on the leader, or someone hidden");
+            Check(leader.CollisionHandle != 0 && map.Collision.All().Any(b => b.Handle == leader.CollisionHandle && b.Rect == feet),
+                "leader blocker not at its feet");
+            Check(_game.MapHost is Node2D { Visible: true }, "MapHost hidden after landing");
+            _player.SimulateTick(null);
+            Check(!_game.InputLocked, "input still locked after landing");
+        }
+
+        void BlockedLandingKeepsFlying()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            var map = _game.CurrentMap!;
+            var actors = map.Actors!;
+            var box = actors.GetNode<BoxObject>("Box");
+            var spots = new (string Name, Vector2 Centre)[]
+            {
+                ("solid tile", CastleRock(map)),
+                ("Joshua", Centre(actors.GetNode<NpcSpawn>("Npc_joshua").BlockerRect)),
+                ("the townsman", Centre(actors.GetNode<NpcSpawn>("Npc_townsman").BlockerRect)),
+                ("a box", Centre(box.BlockerRect)),
+                ("the moon portal", Centre(actors.GetNode<Portal>("Portal_to_moon").BlockerRect)),
+                ("the map's bottom edge", new Vector2(1200, map.PixelSize.Y - FlightModel.Half)),
+                // the airship itself is clear, but the leader's feet would land on the box
+                ("feet on a box", new Vector2(Centre(box.BlockerRect).X, box.BlockerRect.Y - FlightModel.Half)),
+            };
+            foreach (var (name, centre) in spots)
+            {
+                flight.TestPlace(centre.X, centre.Y);
+                flight.SimulateTick(false, false, false, false, false, false);
+                Check(flight.LandingBlocked, $"{name}: landing not blocked at {centre}");
+                if (name == "feet on a box")
+                    Check(!map.Collision.Hits(flight.Model.AirshipRect).Any(), $"{name}: the airship itself hits something");
+                Check(flight.Shadow.Modulate == Colors.Red, $"{name}: shadow {flight.Shadow.Modulate}");
+                flight.Press("accept");
+                Check(Flight == flight, $"{name}: X closed the flight screen");
+                Check(_game.AirshipSpot == null, $"{name}: spot set to {_game.AirshipSpot}");
+
+                flight.TestPlace(ClearSpot.X, ClearSpot.Y);
+                flight.SimulateTick(false, false, false, false, false, false);
+                Check(!flight.LandingBlocked, $"{name}: still blocked back on clear ground");
+                Check(flight.Shadow.Modulate == Colors.White, $"{name}: shadow {flight.Shadow.Modulate} on clear ground");
+            }
+            // the airship sprite follows a test placement too
+            Check(flight.AirshipSprite.Position.X == ClearSpot.X && flight.AirshipSprite.Position.Z == ClearSpot.Y, $"sprite at {flight.AirshipSprite.Position}");
+        }
+
+        void AirshipStaysWhereItLanded()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            flight.TestPlace(ClearSpot.X, ClearSpot.Y);
+            var rect = flight.Model.AirshipRect;
+            flight.Press("accept");
+            Check(_game.CurrentScreen == null, "didn't land");
+            _player.SimulateTick(null);
+            _game.ChangeMap("moon", "to_mode7");
+            _game.ChangeMap("mode7", "to_moon");
+            var airship = Airship;
+            Check(airship.Position == new Vector2(rect.X, rect.Y), $"airship back at {airship.Position}, landed at {rect}");
+            Check(airship.BlockerRect == rect && HasBlocker(_game.CurrentMap!, airship), $"blocker {airship.BlockerRect}");
+            WalkIntoAirship();
+            var d = Dialog;
+            Check(d != null && d.Choices.SequenceEqual(new[] { "Fly", "Rest", "Leave" }),
+                $"talking at the new spot: {_game.CurrentScreen?.GetType().Name} {string.Join(",", d?.Choices ?? Array.Empty<string>())}");
+        }
+
+        void NoEncountersWhileFlying()
+        {
+            _game.EncounterRandom = new LowRandom();   // threshold 100
+            int fights = 0;
+            Game.RandomEncounterRequestedEventHandler counter = () => fights++;
+            _game.RandomEncounterRequested += counter;
+            try
+            {
+                var flight = TakeOff();
+                if (flight == null) return;
+                Check(_game.Encounters.Threshold == 100, $"threshold {_game.Encounters.Threshold}");
+                _game.Encounters.Reset();   // the walk up to the airship counted
+                for (int t = 0; t < 200; t++)
+                {
+                    flight.SimulateTick(true, false, false, false, false, false);
+                    _player.SimulateTick(Direction.Up);
+                }
+                Check(_game.Encounters.Count == 0, $"count {_game.Encounters.Count}");
+                Check(fights == 0 && Flight == flight, $"{fights} fights, screen {_game.CurrentScreen?.GetType().Name}");
+            }
+            finally { _game.RandomEncounterRequested -= counter; }
+        }
+
+        void KeyHeldFromTheDialogDoesNotLand()
+        {
+            TalkToAirship();
+            Dialog?.Press("accept");   // Fly
+            var d = Dialog;
+            Check(d?.Text == "Hold on tight!", $"text '{d?.Text}'");
+            if (d == null) return;
+            // X goes down on the dialog and its line closes (as a release would), opening the flight screen ...
+            d._UnhandledInput(new InputEventAction { Action = "accept", Pressed = true });
+            d.Press("accept");
+            var flight = Flight;
+            Check(flight != null, "flight screen didn't open");
+            if (flight == null) return;
+            Check(!flight.LandingBlocked, "the airship's own spot is blocked");
+            // ... and that X's release reaches the flight screen: it began elsewhere, so it doesn't land
+            flight._UnhandledInput(new InputEventAction { Action = "accept", Pressed = false });
+            Check(Flight == flight, "the dialog's X landed the airship");
+            // a fresh X, pressed and released while flying, does land
+            flight._UnhandledInput(new InputEventAction { Action = "accept", Pressed = true });
+            flight._UnhandledInput(new InputEventAction { Action = "accept", Pressed = false });
+            Check(_game.CurrentScreen == null, "a fresh X didn't land");
         }
     }
 }
