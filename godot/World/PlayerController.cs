@@ -24,6 +24,8 @@ namespace Saganrpg.World
         MapObject? _lastBlocked;
         /// <summary>Whether the accept press that is now down began while input was free.</summary>
         bool _acceptArmed;
+        /// <summary>Whether the menu press that is now down began while input was free.</summary>
+        bool _menuArmed;
 
         Game Game => Game.Instance!;
 
@@ -49,6 +51,8 @@ namespace Saganrpg.World
             // Master's action keys fire on key-up.
             if (Input.IsActionJustPressed("accept")) AcceptPressed();
             if (Input.IsActionJustReleased("accept")) AcceptReleased();
+            if (Input.IsActionJustPressed("menu")) MenuPressed();
+            if (Input.IsActionJustReleased("menu")) MenuReleased();
             Game.EndTick();
         }
 
@@ -71,6 +75,19 @@ namespace Saganrpg.World
             if (!armed || Game.InputLocked || _lastBlocked == null || !IsInstanceValid(_lastBlocked)) return;
             GD.Print($"Interact: {_lastBlocked.Name} ({_lastBlocked.Blocker}) on {Game.CurrentMap?.MapName}");
             Game.EmitSignal(Game.SignalName.InteractRequested, _lastBlocked);
+        }
+
+        /// <summary>The menu key went down. Armed like <see cref="AcceptPressed"/>: a press that begins while
+        /// input is locked must not open the menu when it is released.</summary>
+        public void MenuPressed() => _menuArmed = !Game.InputLocked;
+
+        /// <summary>The menu key went up: ask for the character screen.</summary>
+        public void MenuReleased()
+        {
+            bool armed = _menuArmed;
+            _menuArmed = false;
+            if (!armed || Game.InputLocked) return;
+            Game.EmitSignal(Game.SignalName.MenuRequested);
         }
 
         void Tick(Direction? held)

@@ -41,6 +41,38 @@ namespace Saganrpg.Tools
 
             await Kit();
             await Dialogs();
+            await Screens();
+        }
+
+        void Fail(string msg) { _failures++; GD.PrintErr("FAIL: " + msg); }
+
+        /// <summary>Joshua's shop (pointer on BUY), the character screen (full bars) and the equipment screen
+        /// (Phil selected: his slots, the inventory below).</summary>
+        async Task Screens()
+        {
+            _game.ChangeMap("mode7");
+            _game.EmitSignal(Game.SignalName.InteractRequested, _game.CurrentMap!.Actors!.GetNode<NpcSpawn>("Npc_joshua"));
+            if (_game.CurrentScreen is not ShopScreen) { Fail("Joshua opened no shop"); return; }
+            await Wait(0.3);
+            await Save("shop.png");
+            _game.CloseScreen();
+
+            _game.EmitSignal(Game.SignalName.MenuRequested);
+            if (_game.CurrentScreen is not CharacterScreen cs) { Fail("no character screen"); return; }
+            await Wait(0.3);
+            foreach (var bar in cs.HpBars) if (bar.FillFraction != 1f) Fail($"hp bar at {bar.FillFraction}");
+            foreach (var bar in cs.SpBars) if (bar.FillFraction != 1f) Fail($"sp bar at {bar.FillFraction}");
+            await Save("character.png");
+
+            cs.Press("accept");     // EQUIPMENT
+            cs.Press("move_down");  // Phil
+            cs.Press("accept");
+            if (_game.CurrentScreen is not EquipmentScreen es) { Fail("no equipment screen"); return; }
+            es.Press("move_right");
+            es.Press("accept");     // Phil's slots
+            await Wait(0.3);
+            await Save("equipment.png");
+            _game.CloseScreen();
         }
 
         /// <summary>On mode7: the townsman's opening prompt with its choices, and a box's gift-card message.</summary>

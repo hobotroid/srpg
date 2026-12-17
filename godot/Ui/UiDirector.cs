@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using Godot;
 using Saganrpg.Core.Dialog;
 using Saganrpg.Core.Ui;
@@ -9,7 +10,8 @@ using Saganrpg.World.Objects;
 namespace Saganrpg.Ui
 {
     /// <summary>Turns map interactions into screens: NPC conversations, the shop and treasure boxes
-    /// (master's Map.interact / Box). Loot state goes to Game so it survives map changes.</summary>
+    /// (master's Map.interact / Box), and the menu key into the character screen. Loot state goes to Game
+    /// so it survives map changes.</summary>
     public partial class UiDirector : Node
     {
         /// <summary>The conversation every treasure box runs (master's "boxman").</summary>
@@ -24,11 +26,14 @@ namespace Saganrpg.Ui
             _game = Game.Instance;
             if (_game == null) { GD.PushError("UiDirector: no Game"); return; }
             _game.InteractRequested += OnInteract;
+            _game.MenuRequested += OnMenu;
         }
 
         public override void _ExitTree()
         {
-            if (_game != null && IsInstanceValid(_game)) _game.InteractRequested -= OnInteract;
+            if (_game == null || !IsInstanceValid(_game)) return;
+            _game.InteractRequested -= OnInteract;
+            _game.MenuRequested -= OnMenu;
         }
 
         void OnInteract(MapObject target)
@@ -37,8 +42,7 @@ namespace Saganrpg.Ui
             switch (target)
             {
                 case NpcSpawn spawn when spawn.ShopItemIds.Count > 0:
-                    // Task 5 opens the ShopScreen here.
-                    GD.Print($"Shop requested: {spawn.Character?.Id ?? spawn.Name} ({spawn.ShopItemIds.Count} items)");
+                    OpenShop(spawn);
                     break;
                 case NpcSpawn spawn when spawn.Character?.Dialog != null:
                     Talk(spawn);
@@ -48,6 +52,24 @@ namespace Saganrpg.Ui
                     break;
                 // an opened box (master's DEAD_BOX), the airship (Plan 4) and anything else: nothing
             }
+        }
+
+        void OnMenu()
+        {
+            if (_game == null || _game.CurrentScreen != null) return;
+            _game.OpenScreen(CharacterScreen.Create(_game.Party));
+        }
+
+        void OpenShop(NpcSpawn spawn)
+        {
+            var stock = new List<ItemData>();
+            foreach (var id in spawn.ShopItemIds)
+            {
+                var item = ItemCatalog.ById(id);
+                if (item != null) stock.Add(item);
+                else GD.PushWarning($"{spawn.Name}: shop sells unknown item id {id}");
+            }
+            _game!.OpenScreen(ShopScreen.Create(stock));
         }
 
         void Talk(NpcSpawn spawn)

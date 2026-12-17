@@ -20,6 +20,8 @@ namespace Saganrpg.World
         [Signal] public delegate void ScreenChangedEventHandler(Node? screen);
         /// <summary>A conversation ended in a fight with <paramref name="source"/>'s character (handled by Plan 3).</summary>
         [Signal] public delegate void EncounterRequestedEventHandler(NpcSpawn source);
+        /// <summary>The menu key (P) was released on the map: open the character screen.</summary>
+        [Signal] public delegate void MenuRequestedEventHandler();
 
         /// <summary>Looted boxes, as <see cref="BoxKey"/>s. Lives here so it survives map changes.</summary>
         public HashSet<string> OpenedBoxes { get; } = new();

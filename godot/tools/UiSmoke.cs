@@ -65,6 +65,12 @@ namespace Saganrpg.Tools
             Run(nameof(BadBoxContents), BadBoxContents);
             Run(nameof(DialogTextWraps), DialogTextWraps);
             Run(nameof(CloseDoesNotRetrigger), CloseDoesNotRetrigger);
+
+            Run(nameof(JoshuaShop), JoshuaShop);
+            Run(nameof(CharacterScreenFlow), CharacterScreenFlow);
+            Run(nameof(EquipBombOnPhilsHead), EquipBombOnPhilsHead);
+            Run(nameof(EmptyInventoryEquip), EmptyInventoryEquip);
+            Run(nameof(MenuKeyDoesNotRetrigger), MenuKeyDoesNotRetrigger);
         }
 
         /// <summary>Runs one case; any screen it left open is closed and the lock released before the next.</summary>
@@ -500,6 +506,181 @@ namespace Saganrpg.Tools
             _player.AcceptPressed();
             _player.AcceptReleased();
             Check(Dialog != null && Dialog.Text == "I intend to murder you.", "a fresh accept did not reopen the dialog");
+        }
+
+        // ---- shop, character and equipment screens ----
+
+        static string Labels(MenuBox box) => string.Join("|", box.ItemLabels);
+
+        /// <summary>Presses <paramref name="action"/> on the open screen (a failure if none is open).</summary>
+        void Key(string action, string when)
+        {
+            var s = _game.CurrentScreen;
+            if (s == null) { Fail($"{when}: no screen open to press {action}"); return; }
+            s.Press(action);
+        }
+
+        T? Expect<T>(string when) where T : Screen
+        {
+            var s = _game.CurrentScreen as T;
+            if (s == null) Fail($"{when}: expected {typeof(T).Name}, screen is {_game.CurrentScreen?.GetType().Name ?? "none"}");
+            return s;
+        }
+
+        void JoshuaShop()
+        {
+            _game.ChangeMap("mode7");
+            Interact(Actor<NpcSpawn>("Npc_joshua"));
+            var shop = Expect<ShopScreen>("Joshua");
+            if (shop == null) return;
+            var type = shop.Box("type");
+            var items = shop.Box("items");
+            Check(shop.CurrentBox == type && type.ItemLabels.SequenceEqual(new[] { "BUY", "SELL", "EXIT" }),
+                $"shop current {shop.CurrentBox?.Name}, type [{Labels(type)}]");
+            Check(items.ItemLabels.Contains("RARE SHOES") && items.ItemLabels.Contains("STANDARD SWORD"), $"shop items [{Labels(items)}]");
+            Check(type.Position == new Vector2(390, 30) && type.Size == new Vector2(100, 100)
+                && items.Position == new Vector2(10, 10) && items.Size == new Vector2(410, 440), "shop box rects");
+            if (items.Count > 0)
+            {
+                var row = items.ItemControl(0);
+                var label = row.GetChildren().OfType<Label>().FirstOrDefault();
+                Check(row.Size.Y == 48 && label != null && label.Position.X == 48, $"shop row {row.Size}, label at {label?.Position}");
+            }
+            Key("accept", "BUY");
+            Check(shop.CurrentBox == items, $"after BUY current {shop.CurrentBox?.Name}");
+            Key("accept", "item");              // master crashed: now nothing
+            Check(_game.CurrentScreen == shop && shop.CurrentBox == items, $"X on an item: current {shop.CurrentBox?.Name}");
+            Key("cancel", "items");
+            Check(shop.CurrentBox == type, $"after cancel current {shop.CurrentBox?.Name}");
+            Key("move_down", "type");
+            Key("accept", "SELL");              // nothing
+            Check(_game.CurrentScreen == shop && shop.CurrentBox == type, "SELL changed something");
+            Key("move_down", "type");
+            Key("accept", "EXIT");
+            Check(_game.CurrentScreen == null, $"shop still open after EXIT: {_game.CurrentScreen?.GetType().Name}");
+            _player.SimulateTick(null);
+            Check(!_game.InputLocked, "input locked after leaving the shop");
+        }
+
+        CharacterScreen? OpenCharacterScreen(string when)
+        {
+            _player.MenuPressed();
+            _player.MenuReleased();
+            return Expect<CharacterScreen>(when);
+        }
+
+        void CharacterScreenFlow()
+        {
+            _game.ChangeMap("mode7");
+            _player.SimulateTick(null);
+            var cs = OpenCharacterScreen("P");
+            if (cs == null) return;
+            var chars = cs.Box("characters");
+            var menu = cs.Box("menu");
+            Check(chars.Count == 2 && menu.ItemLabels.SequenceEqual(new[] { "EQUIPMENT", "SCIENCE", "ITEM", "EXIT" }),
+                $"characters {chars.Count}, menu [{Labels(menu)}]");
+            Check(cs.CurrentBox == menu, $"starts in {cs.CurrentBox?.Name}");
+            Key("accept", "EQUIPMENT");
+            Check(cs.CurrentBox == chars, $"after EQUIPMENT current {cs.CurrentBox?.Name}");
+            Key("cancel", "characters");
+            Check(cs.CurrentBox == menu, $"after cancel current {cs.CurrentBox?.Name}");
+            Key("accept", "EQUIPMENT");
+            Key("move_down", "characters");
+            Check(chars.SelectedIndex == 1, $"down: selected {chars.SelectedIndex}");
+            Key("accept", "Phil");
+            Check(Expect<EquipmentScreen>("Phil on EQUIPMENT") != null && _game.InputLocked, "equipment screen not open or input unlocked");
+        }
+
+        void EquipBombOnPhilsHead()
+        {
+            _game.ChangeMap("mode7");
+            _player.SimulateTick(null);
+            var cs = OpenCharacterScreen("P");
+            if (cs == null) return;
+            Key("accept", "EQUIPMENT");
+            Key("accept", "Carl");
+            var es = Expect<EquipmentScreen>("EquipmentScreen");
+            if (es == null) return;
+            var members = es.Box("characters");
+            var equip = es.Box("equip");
+            var inv = es.Box("inventory");
+            Check(es.CurrentBox == members && members.ItemLabels.SequenceEqual(new[] { "Carl", "Phillip Lasko" }),
+                $"starts in {es.CurrentBox?.Name}, members [{Labels(members)}]");
+            Check(equip.Count == PartyState.EquipmentSlots.Length && es.SlotText("L. Hand") == "L. Hand: Nunchucks",
+                $"leader slots: {equip.Count}, L. Hand '{es.SlotText("L. Hand")}'");
+            Key("move_right", "characters");
+            Key("accept", "Phil");
+            Check(es.CurrentBox == equip && es.SlotText("L. Hand") == "L. Hand: Pistol" && es.SlotText("Head") == "Head: Nothing",
+                $"Phil's slots: current {es.CurrentBox?.Name}, L. Hand '{es.SlotText("L. Hand")}', Head '{es.SlotText("Head")}'");
+            Key("move_down", "equip");
+            Key("move_down", "equip");
+            Key("move_right", "equip");
+            Check(equip.SelectedIndex == 5, $"slot index {equip.SelectedIndex}");
+            Key("accept", "Head");
+            Check(es.CurrentBox == inv, $"after the slot current {es.CurrentBox?.Name}");
+            int bomb = inv.ItemLabels.ToList().IndexOf("Bomb");
+            Check(bomb >= 0 && inv.Select(bomb), $"no Bomb in [{Labels(inv)}]");
+            Key("accept", "Bomb");
+            var bombId = ItemCatalog.ByName("Bomb")!.Id;
+            Check(_game.Party.EquippedItem("phillip lasko", "Head") == bombId, $"Phil's head {_game.Party.EquippedItem("phillip lasko", "Head")}");
+            Check(_game.Party.EquippedItem("carl", "Head") == null, "Carl's head got the bomb");
+            Check(_game.Party.Inventory.GetValueOrDefault(bombId) >= 1, "the bomb left the inventory");
+            Check(es.SlotText("Head") == "Head: Bomb" && es.CurrentBox == equip, $"Head '{es.SlotText("Head")}', current {es.CurrentBox?.Name}");
+            Key("cancel", "equip");
+            Check(es.CurrentBox == members, $"after cancel current {es.CurrentBox?.Name}");
+            Key("cancel", "characters");
+            Check(_game.CurrentScreen == null, $"still open: {_game.CurrentScreen?.GetType().Name}");
+            _player.SimulateTick(null);
+            Check(!_game.InputLocked, "input locked after the equipment screen");
+            _game.Party.Equipment["phillip lasko"].Remove("Head");
+        }
+
+        void EmptyInventoryEquip()
+        {
+            var saved = new Dictionary<int, int>(_game.Party.Inventory);
+            var equipment = _game.Party.Equipment.ToDictionary(kv => kv.Key, kv => new Dictionary<string, int>(kv.Value));
+            _game.Party.Inventory.Clear();
+            try
+            {
+                _game.OpenScreen(EquipmentScreen.Create(_game.Party));
+                var es = Expect<EquipmentScreen>("open");
+                if (es == null) return;
+                Key("accept", "Carl");
+                Key("accept", "L. Hand");
+                Check(es.CurrentBox == es.Box("inventory") && es.Box("inventory").Count == 0, $"current {es.CurrentBox?.Name}");
+                Key("accept", "empty inventory");
+                Key("move_down", "empty inventory");
+                Check(_game.Party.Equipment.Count == equipment.Count
+                    && equipment.All(kv => kv.Value.Count == _game.Party.Equipment[kv.Key].Count
+                        && kv.Value.All(s => _game.Party.EquippedItem(kv.Key, s.Key) == s.Value)), "something was equipped");
+                Check(es.CurrentBox == es.Box("inventory"), $"accept in an empty inventory moved to {es.CurrentBox?.Name}");
+                Key("cancel", "empty inventory");
+                Check(es.CurrentBox == es.Box("equip"), $"after cancel current {es.CurrentBox?.Name}");
+            }
+            finally
+            {
+                foreach (var kv in saved) _game.Party.Inventory[kv.Key] = kv.Value;
+            }
+        }
+
+        void MenuKeyDoesNotRetrigger()
+        {
+            _game.ChangeMap("mode7");
+            _player.SimulateTick(null);
+            var cs = OpenCharacterScreen("P");
+            if (cs == null) return;
+            for (int i = 0; i < 3; i++) Key("move_down", "menu");
+            Check(cs.Box("menu").SelectedIndex == 3, $"menu selection {cs.Box("menu").SelectedIndex}");
+            int changes = _screenChanges.Count;
+            Key("accept", "EXIT");              // closes on key-up ...
+            _player.MenuPressed();              // ... and P goes down and up in the same tick
+            _player.MenuReleased();
+            _player.SimulateTick(null);
+            Check(_game.CurrentScreen == null, $"a screen reopened: {_game.CurrentScreen?.GetType().Name}");
+            Check(_screenChanges.Count == changes + 1, $"screen changes after closing: {_screenChanges.Count - changes}");
+            Check(!_game.InputLocked, "input locked after closing");
+            // a fresh press+release opens it again
+            Check(OpenCharacterScreen("fresh P") != null, "a fresh P did not reopen the character screen");
         }
     }
 }
