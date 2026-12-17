@@ -6,9 +6,11 @@ using Godot;
 using Saganrpg.Combat;
 using Saganrpg.Core.Combat;
 using Saganrpg.Core.Ui;
+using Saganrpg.Ui;
 using Saganrpg.Data;
 using Side = Saganrpg.Core.Combat.Side;
 using Saganrpg.World;
+using Saganrpg.World.Objects;
 
 namespace Saganrpg.Tools
 {
@@ -17,6 +19,7 @@ namespace Saganrpg.Tools
     {
         int _failures;
         Game _game = null!;
+        PlayerController _player = null!;
 
         public override void _Ready()
         {
@@ -34,7 +37,8 @@ namespace Saganrpg.Tools
             _game = Game.Instance ?? throw new InvalidOperationException("Game autoload missing");
             var main = GD.Load<PackedScene>("res://World/Main.tscn").Instantiate<Main>();
             AddChild(main);
-            main.GetNode<PlayerController>("PlayerController").SetPhysicsProcess(false);
+            _player = main.GetNode<PlayerController>("PlayerController");
+            _player.SetPhysicsProcess(false);
 
             Run(nameof(SetupFromParty), SetupFromParty);
             Run(nameof(Layout), Layout);
@@ -46,6 +50,11 @@ namespace Saganrpg.Tools
             Run(nameof(ConditionChangesFrame), ConditionChangesFrame);
             Run(nameof(DeadMemberDisabled), DeadMemberDisabled);
             Run(nameof(BarsFollowEvents), BarsFollowEvents);
+            Run(nameof(TownsmanWin), TownsmanWin);
+            Run(nameof(DebugKeyStartsGhostFight), DebugKeyStartsGhostFight);
+            Run(nameof(DebugKeyIgnoredOnScreens), DebugKeyIgnoredOnScreens);
+            Run(nameof(PartyWipeGameOver), PartyWipeGameOver);
+            Run(nameof(DeadMemberRevivedAfterWin), DeadMemberRevivedAfterWin);
         }
 
         /// <summary>Runs a case with Pace instant (unless the case changes it), and always puts Pace back to normal.</summary>
@@ -280,6 +289,189 @@ namespace Saganrpg.Tools
             Check(s.ViewOf(b.Party[0]).Sprite.Animation == "dead", $"dead Carl shows {s.ViewOf(b.Party[0]).Sprite.Animation}");
             s.Press("accept"); s.Box("actions").Select(3); s.Press("accept");   // Phil passes: the turn plays
             Check(!s.Playing && s.InputEnabled && partyBox.SelectedIndex == 1, "turn played with only Phil planning");
+        }
+
+        // ---------------------------------------------------------------- encounters (Main's real CombatDirector)
+
+        const string PhilId = "phillip lasko";
+
+        DialogBox? Dialog => _game.CurrentScreen as DialogBox;
+        CombatScreen? Combat => _game.CurrentScreen as CombatScreen;
+
+        /// <summary>Restores what the encounter cases change: the random source, and a fresh game on the plane.</summary>
+        void ResetGame()
+        {
+            _game.CombatRandom = new MasterRandom();
+            _game.NewGame();
+            _player.SimulateTick(null); // let a closed screen's unlock take effect
+        }
+
+        /// <summary>Talks to the townsman on mode7 and agrees to the fight.</summary>
+        NpcSpawn StartTownsmanFight()
+        {
+            _game.NewGame();
+            _game.ChangeMap("mode7");
+            var townsman = _game.CurrentMap!.Actors!.GetNode<NpcSpawn>("Npc_townsman");
+            _game.EmitSignal(Game.SignalName.InteractRequested, townsman);
+            Check(Dialog != null, "townsman dialog opens");
+            Dialog?.Press("move_down"); Dialog?.Press("accept");   // Let's do this.
+            Dialog?.Press("accept");                               // Agreed.
+            return townsman;
+        }
+
+        /// <summary>Opens Attack's target list to read the enemy names, then goes back to the party box.</summary>
+        string[] EnemyNames(CombatScreen s)
+        {
+            s.Press("accept"); s.Press("accept");
+            var names = s.Box("targets").ItemLabels.ToArray();
+            s.Press("cancel"); s.Press("cancel");
+            return names;
+        }
+
+        void Pass(CombatScreen s)
+        {
+            s.Press("accept"); s.Box("actions").Select(3); s.Press("accept");
+        }
+
+        /// <summary>Carl casts Millions and Millions on the first enemy; Phil passes if he's alive.</summary>
+        void WinTheFight(CombatScreen s, bool philPasses)
+        {
+            s.Press("accept"); s.Box("actions").Select(1); s.Press("accept");   // Carl, Science
+            s.Press("accept");                                                   // Millions and Millions!
+            s.Press("accept");                                                   // the townsman
+            if (philPasses) Pass(s);
+        }
+
+        void TownsmanWin()
+        {
+            Pace.Current = Pace.Mode.Instant;
+            try
+            {
+                int interactions = 0;
+                Game.InteractRequestedEventHandler counter = _ => interactions++;
+                var townsman = StartTownsmanFight();
+                _game.InteractRequested += counter;
+                try
+                {
+                    var s = Combat;
+                    Check(s != null, $"screen after Agreed.: {_game.CurrentScreen?.GetType().Name}");
+                    if (s == null) return;
+                    Check(EnemyNames(s).SequenceEqual(new[] { "Townsman" }), "one enemy: the townsman");
+                    WinTheFight(s, true);
+                    Check(Dialog?.Text == "You've done it!", $"win line 1: {Dialog?.Text} (screen {_game.CurrentScreen?.GetType().Name})");
+                    Check(_game.InputLocked, "input locked during the win dialog");
+                    _player.AcceptPressed();                 // the key that will close the last line goes down while locked
+                    Dialog?.Press("accept");
+                    Check(Dialog?.Text == "You got stuff!", $"win line 2: {Dialog?.Text}");
+                    Dialog?.Press("accept");
+                    _player.AcceptReleased();
+                    Check(_game.CurrentScreen == null, $"screen after the win: {_game.CurrentScreen?.GetType().Name}");
+                    Check(_game.InputLocked, "input unlocks only at the end of the tick");
+                    _player.SimulateTick(null);
+                    Check(!_game.InputLocked, "input still locked after the win");
+                    Check(_game.Party.Mp["carl"] == 40, $"Carl's Mp {_game.Party.Mp["carl"]}");
+                    Check(_game.Party.Hp["carl"] > 0, "Carl alive");
+                    Check(_game.DefeatedNpcs.Contains("mode7:Npc_townsman"), $"DefeatedNpcs [{string.Join(",", _game.DefeatedNpcs)}]");
+                    Check(_game.CurrentMap!.Actors!.GetNodeOrNull("Npc_townsman") == null, "townsman still on the map");
+                    Check(interactions == 0, $"{interactions} interactions from the closing X");
+                    _game.ChangeMap("plane2");
+                    _game.ChangeMap("mode7");
+                    Check(_game.CurrentMap!.Actors!.GetNodeOrNull("Npc_townsman") == null, "townsman came back after a map change");
+                }
+                finally { _game.InteractRequested -= counter; }
+            }
+            finally { ResetGame(); }
+        }
+
+        void DebugKeyStartsGhostFight()
+        {
+            try
+            {
+                _game.NewGame();
+                _player.DebugEncounterPressed();
+                _player.DebugEncounterReleased();
+                var s = Combat;
+                Check(s != null, $"screen after R: {_game.CurrentScreen?.GetType().Name}");
+                if (s == null) return;
+                Check(EnemyNames(s).SequenceEqual(new[] { "File Ghost", "File Ghost", "File Ghost" }), "three File Ghosts");
+            }
+            finally { ResetGame(); }
+        }
+
+        void DebugKeyIgnoredOnScreens()
+        {
+            try
+            {
+                _game.NewGame();
+                _game.ChangeMap("mode7");
+                _game.EmitSignal(Game.SignalName.InteractRequested, _game.CurrentMap!.Actors!.GetNode<NpcSpawn>("Npc_townsman"));
+                var dialog = Dialog;
+                Check(dialog != null, "dialog open");
+                _player.DebugEncounterPressed();
+                _player.DebugEncounterReleased();
+                Check(_game.CurrentScreen == dialog, $"R changed the screen to {_game.CurrentScreen?.GetType().Name}");
+                // and the director itself ignores the signal while a screen is open
+                _game.EmitSignal(Game.SignalName.DebugEncounterRequested);
+                Check(_game.CurrentScreen == dialog, $"the signal changed the screen to {_game.CurrentScreen?.GetType().Name}");
+            }
+            finally { ResetGame(); }
+        }
+
+        void PartyWipeGameOver()
+        {
+            Pace.Current = Pace.Mode.Instant;
+            try
+            {
+                _game.NewGame();
+                _game.Party.Hp["carl"] = 1;
+                _game.Party.Hp[PhilId] = 1;
+                _game.CombatRandom = new LowRandom();
+                _player.DebugEncounterPressed();
+                _player.DebugEncounterReleased();
+                var s = Combat;
+                Check(s != null, $"screen after R: {_game.CurrentScreen?.GetType().Name}");
+                if (s == null) return;
+                Pass(s);
+                Pass(s);
+                var over = _game.CurrentScreen as GameOverScreen;
+                Check(over != null, $"screen after the wipe: {_game.CurrentScreen?.GetType().Name}");
+                if (over == null) return;
+                Check(over.Box("gameover").ItemLabels.SequenceEqual(new[] { "Try again" }), "game over has Try again");
+                over.Press("cancel");
+                Check(_game.CurrentScreen == over, "Z closed the game over screen");
+                over.Press("accept");
+                Check(_game.CurrentScreen == null, $"screen after Try again: {_game.CurrentScreen?.GetType().Name}");
+                Check(_game.CurrentMap?.MapName == "plane2", $"map {_game.CurrentMap?.MapName}");
+                Check(_game.Party.Hp["carl"] == 100 && _game.Party.Hp[PhilId] == _game.Party.Members[1].Hp, $"party Hp {_game.Party.Hp["carl"]}/{_game.Party.Hp[PhilId]}");
+                var boot = PartyState.Boot().Inventory;
+                Check(_game.Party.Inventory.Count == boot.Count && boot.All(kv => _game.Party.Inventory.GetValueOrDefault(kv.Key) == kv.Value), "boot inventory");
+                Check(_game.DefeatedNpcs.Count == 0, "DefeatedNpcs not empty");
+                _player.SimulateTick(null);
+                Check(!_game.InputLocked, "input still locked after the new game");
+            }
+            finally { ResetGame(); }
+        }
+
+        void DeadMemberRevivedAfterWin()
+        {
+            Pace.Current = Pace.Mode.Instant;
+            try
+            {
+                _game.NewGame();
+                _game.Party.Hp[PhilId] = 0;
+                _game.ChangeMap("mode7");
+                var townsman = _game.CurrentMap!.Actors!.GetNode<NpcSpawn>("Npc_townsman");
+                _game.EmitSignal(Game.SignalName.InteractRequested, townsman);
+                Dialog?.Press("move_down"); Dialog?.Press("accept"); Dialog?.Press("accept");
+                var s = Combat;
+                Check(s != null, $"screen after Agreed.: {_game.CurrentScreen?.GetType().Name}");
+                if (s == null) return;
+                WinTheFight(s, false);
+                Check(Dialog?.Text == "You've done it!", $"win line 1: {Dialog?.Text}");
+                Dialog?.Press("accept"); Dialog?.Press("accept");
+                Check(_game.Party.Hp[PhilId] == 1, $"Phil's Hp {_game.Party.Hp[PhilId]}");
+            }
+            finally { ResetGame(); }
         }
 
         void SetupFromParty()

@@ -42,6 +42,7 @@ namespace Saganrpg.Tools
             _game = Game.Instance ?? throw new InvalidOperationException("Game autoload missing");
             var main = GD.Load<PackedScene>("res://World/Main.tscn").Instantiate<Main>();
             AddChild(main);
+            main.GetNode("CombatDirector").Free(); // these cases test the dialog-to-signal contract alone
             _player = main.GetNode<PlayerController>("PlayerController");
             _player.SetPhysicsProcess(false); // only simulated ticks from here on
             _game.ScreenChanged += s => _screenChanges.Add(s);
