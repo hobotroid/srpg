@@ -17,6 +17,10 @@ namespace Saganrpg.Combat
         /// <summary>True when changes should animate (Normal mode).</summary>
         public static bool Animates => Current == Mode.Normal;
 
+        /// <summary>Raised after a Normal-pace or flushed callback threw (and was logged): whatever chain it belonged to
+        /// has stopped, so its owner must recover (CombatScreen ends its turn).</summary>
+        public static event Action<Exception>? CallbackFailed;
+
         static readonly Queue<(Node Owner, Action Then)> Queued = new();
 
         /// <summary>Runs <paramref name="then"/> after <paramref name="seconds"/>: a scene-tree timer in Normal (skipped if
@@ -33,8 +37,20 @@ namespace Saganrpg.Combat
                     break;
                 default:
                     var timer = ((SceneTree)Engine.GetMainLoop()).CreateTimer(seconds);
-                    timer.Timeout += () => { if (GodotObject.IsInstanceValid(owner)) then(); };
+                    timer.Timeout += () => { if (GodotObject.IsInstanceValid(owner)) Invoke(then); };
                     break;
+            }
+        }
+
+        /// <summary>Runs a deferred callback; one that throws is logged and reported through <see cref="CallbackFailed"/>
+        /// instead of escaping into the engine, where it would silently end the chain it belonged to.</summary>
+        static void Invoke(Action then)
+        {
+            try { then(); }
+            catch (Exception e)
+            {
+                GD.PushError($"Pace: a callback threw {e.GetType().Name}: {e.Message}\n{e.StackTrace}");
+                CallbackFailed?.Invoke(e);
             }
         }
 
@@ -46,7 +62,7 @@ namespace Saganrpg.Combat
             {
                 var (owner, then) = Queued.Dequeue();
                 any = true;
-                if (GodotObject.IsInstanceValid(owner)) then();
+                if (GodotObject.IsInstanceValid(owner)) Invoke(then);
             }
             return any;
         }

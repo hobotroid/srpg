@@ -321,6 +321,9 @@ namespace Saganrpg.Tools
             s.AddChild(empty);
             empty.SetValue(0, animate: false);
             Check(empty.FillFraction == 0f, $"max 0 fraction {empty.FillFraction}");
+            bar.SetValue(0, animate: false);
+            Check(bar.FillFraction == 0f && bar.RightCapX >= 0, $"empty bar: fraction {bar.FillFraction}, right cap at {bar.RightCapX}");
+            Check(empty.RightCapX >= 0, $"max 0: right cap at {empty.RightCapX}");
             // changing Max redraws at the current value, without a tween
             var hp = UiBar.Create(new Color("#00ff00"), 100, "hp");
             s.AddChild(hp);

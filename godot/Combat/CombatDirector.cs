@@ -50,16 +50,22 @@ namespace Saganrpg.Combat
         /// is taken inside an EncounterRequested callback). <paramref name="source"/> is the NPC removed on a win.</summary>
         public void Begin(IReadOnlyList<CharacterData> enemies, NpcSpawn? source)
         {
+            if (enemies.Count == 0 || enemies.Any(e => e == null))
+            {
+                GD.PushError("CombatDirector.Begin: a fight needs at least one enemy, none of them null");
+                return;
+            }
             var game = _game!;
+            string? mapName = game.CurrentMap?.MapName;
             var party = game.Party;
             var members = party.Members.ToList();
             var partyC = members.Select((m, i) => CombatSetup.FromMember(m, party, i)).ToList();
             var enemyC = enemies.Select((e, i) => CombatSetup.FromEnemy(e, i)).ToList();
             var battle = new Battle(partyC, enemyC, party.Inventory, CombatSetup.Items(), game.CombatRandom);
-            game.OpenScreen(CombatScreen.Create(battle, members, enemies, outcome => Finished(battle, outcome, source)));
+            game.OpenScreen(CombatScreen.Create(battle, members, enemies, outcome => Finished(battle, outcome, source, mapName)));
         }
 
-        void Finished(Battle battle, BattleOutcome outcome, NpcSpawn? source)
+        void Finished(Battle battle, BattleOutcome outcome, NpcSpawn? source, string? mapName)
         {
             var game = _game!;
             switch (outcome)
@@ -68,9 +74,9 @@ namespace Saganrpg.Combat
                     CombatSetup.WriteBack(battle, game.Party);
                     foreach (var m in game.Party.Members)
                         if (game.Party.Hp.GetValueOrDefault(m.Id) <= 0) game.Party.Hp[m.Id] = 1;
-                    if (source != null && game.CurrentMap != null)
+                    if (source != null && mapName != null && game.CurrentMap != null)
                     {
-                        game.DefeatedNpcs.Add(Game.NpcKey(game.CurrentMap.MapName, source));
+                        game.DefeatedNpcs.Add(Game.NpcKey(mapName, source));
                         game.CurrentMap.RemoveNpc(source);
                     }
                     game.OpenScreen(DialogBox.Create(WinScript, _ => { }));

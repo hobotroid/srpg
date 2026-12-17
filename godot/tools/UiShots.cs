@@ -20,6 +20,7 @@ namespace Saganrpg.Tools
     {
         string _out = "";
         Game _game = null!;
+        Main _main = null!;
         int _failures;
 
         public override async void _Ready()
@@ -41,12 +42,14 @@ namespace Saganrpg.Tools
             _game = Game.Instance ?? throw new InvalidOperationException("Game autoload missing");
             var main = GD.Load<PackedScene>("res://World/Main.tscn").Instantiate<Main>();
             AddChild(main);
+            _main = main;
             main.GetNode<PlayerController>("PlayerController").SetPhysicsProcess(false);
 
             await Kit();
             await Dialogs();
             await Screens();
             await Combat();
+            await CombatWin();
         }
 
         /// <summary>The battle screen against 3 File Ghosts, with Carl's actions box open.</summary>
@@ -77,6 +80,50 @@ namespace Saganrpg.Tools
             if (battle.Enemies[0].Hp >= battle.Enemies[0].MaxHp) Fail("Carl's attack didn't land");
             await Save("combat-after-turn.png");
             _game.CloseScreen();
+        }
+
+        /// <summary>Normal pace, real timers, the real director: Carl's Millions and Millions beats the townsman, so the win
+        /// dialog must open from a timer callback (the view that owned it is gone by then), then two X's close it and
+        /// give the map its input back. Game state and the random source are restored afterwards.</summary>
+        async Task CombatWin()
+        {
+            var player = _main.GetNode<PlayerController>("PlayerController");
+            var director = _main.GetNode<CombatDirector>("CombatDirector");
+            var oldRandom = _game.CombatRandom;
+            try
+            {
+                _game.NewGame();
+                _game.CombatRandom = new LowRandom();
+                _game.ChangeMap("mode7");
+                var townsman = _game.CurrentMap!.Actors!.GetNode<NpcSpawn>("Npc_townsman");
+                director.Begin(new[] { townsman.Character! }, townsman);
+                if (_game.CurrentScreen is not CombatScreen screen) { Fail("the townsman fight didn't open"); return; }
+                screen.Press("accept"); screen.Box("actions").Select(1); screen.Press("accept");   // Carl, Science
+                screen.Press("accept");                                                             // Millions and Millions!
+                screen.Press("accept");                                                             // the townsman
+                screen.Press("accept"); screen.Box("actions").Select(3); screen.Press("accept");   // Phil passes
+                if (!screen.Playing) { Fail("the winning turn didn't start playing"); return; }
+                for (int i = 0; i < 600 && _game.CurrentScreen == screen; i++) await Wait(0.05);
+                if (_game.CurrentScreen is not DialogBox win || win.Text != "You've done it!")
+                {
+                    Fail($"after the winning turn: {_game.CurrentScreen?.GetType().Name} '{(_game.CurrentScreen as DialogBox)?.Text}', not the win dialog");
+                    return;
+                }
+                await Wait(0.3);
+                await Save("combat-win.png");
+                win.Press("accept");
+                win.Press("accept");
+                if (_game.CurrentScreen != null) Fail($"screen after closing the win dialog: {_game.CurrentScreen.GetType().Name}");
+                player.SimulateTick(null);
+                if (_game.InputLocked) Fail("input still locked after the win dialog closed");
+            }
+            finally
+            {
+                _game.CombatRandom = oldRandom;
+                if (_game.CurrentScreen != null) _game.CloseScreen();
+                _game.NewGame();
+                player.SimulateTick(null);
+            }
         }
 
         void Fail(string msg) { _failures++; GD.PrintErr("FAIL: " + msg); }

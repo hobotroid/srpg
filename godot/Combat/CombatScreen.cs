@@ -220,7 +220,7 @@ namespace Saganrpg.Combat
             var actions = Box(ActionsBox);
             actions.Clear();
             actions.AddMenuText("Attack", () => StartTargets(t => new AttackAction(m, t), Side.Enemy, ActionsBox));
-            actions.AddMenuText("Science", ShowScience, enabled: m.Spells.Count > 0);
+            actions.AddMenuText("Science", ShowScience, enabled: m.Spells.Any(sp => CombatRules.CanCast(m, sp)));
             actions.AddMenuText("Things", ShowThings, enabled: _battle.UsableItems(m).Count > 0);
             actions.AddMenuText("Pass", () => Planned(new PassAction(m)));
             ShowActions();
@@ -401,7 +401,16 @@ namespace Saganrpg.Combat
             SwitchBox(PartyBox);
             SyncIndicators();
             _events = _battle.ExecuteTurn();
+            Pace.CallbackFailed += OnPlaybackFailed;
             PlayEvent(0);
+        }
+
+        public override void _ExitTree() => Pace.CallbackFailed -= OnPlaybackFailed;
+
+        /// <summary>A callback of the playing turn threw: skip the rest of the playback the way finishing the last event does.</summary>
+        void OnPlaybackFailed(Exception e)
+        {
+            if (Playing) TurnPlayed();
         }
 
         /// <summary>Raised when an event's playback is done, before the next starts (a test hook).</summary>
@@ -411,6 +420,16 @@ namespace Saganrpg.Combat
         void PlayEvent(int i)
         {
             if (i >= _events.Count) { TurnPlayed(); return; }
+            try { PlayEventUnchecked(i); }
+            catch (Exception e)
+            {
+                GD.PushError($"CombatScreen: event {i} ({_events.ElementAtOrDefault(i)?.GetType().Name}) threw {e.GetType().Name}: {e.Message}\n{e.StackTrace}");
+                if (Playing) TurnPlayed();
+            }
+        }
+
+        void PlayEventUnchecked(int i)
+        {
             var current = _events[i];
             Action next = () =>
             {
@@ -475,9 +494,23 @@ namespace Saganrpg.Combat
             if (bar.Value != value) bar.SetValue(value, Pace.Animates);
         }
 
+        /// <summary>Every party bar to the combatant's live value: playback was cut short, so the events that would have set them never ran.</summary>
+        void SyncBarsToBattle()
+        {
+            for (int i = 0; i < _battle.Party.Count; i++)
+            {
+                var c = _battle.Party[i];
+                if (_hpBars[i].Value != c.Hp) _hpBars[i].SetValue(c.Hp, animate: false);
+                if (_spBars[i].Value != c.Mp) _spBars[i].SetValue(c.Mp, animate: false);
+            }
+        }
+
         void TurnPlayed()
         {
+            if (!Playing) return;
             Playing = false;
+            Pace.CallbackFailed -= OnPlaybackFailed;
+            SyncBarsToBattle();
             _events = Array.Empty<TurnEvent>();
             if (_battle.Outcome == BattleOutcome.Ongoing)
             {

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Saganrpg.Combat;
+using Saganrpg.Core;
 using Saganrpg.Core.Combat;
 using Saganrpg.Core.Ui;
 using Saganrpg.Ui;
@@ -20,6 +21,7 @@ namespace Saganrpg.Tools
         int _failures;
         Game _game = null!;
         PlayerController _player = null!;
+        CombatDirector _director = null!;
 
         public override void _Ready()
         {
@@ -39,6 +41,7 @@ namespace Saganrpg.Tools
             AddChild(main);
             _player = main.GetNode<PlayerController>("PlayerController");
             _player.SetPhysicsProcess(false);
+            _director = main.GetNode<CombatDirector>("CombatDirector");
 
             Run(nameof(SetupFromParty), SetupFromParty);
             Run(nameof(Layout), Layout);
@@ -50,7 +53,11 @@ namespace Saganrpg.Tools
             Run(nameof(ConditionChangesFrame), ConditionChangesFrame);
             Run(nameof(DeadMemberDisabled), DeadMemberDisabled);
             Run(nameof(BarsFollowEvents), BarsFollowEvents);
+            Run(nameof(ScienceNeedsAnAffordableSpell), ScienceNeedsAnAffordableSpell);
+            Run(nameof(ThrowingEventStillEndsTurn), ThrowingEventStillEndsTurn);
+            Run(nameof(DirectorRefusesNoEnemies), DirectorRefusesNoEnemies);
             Run(nameof(TownsmanWin), TownsmanWin);
+            Run(nameof(WinKeyUsesTheMapTheFightStartedOn), WinKeyUsesTheMapTheFightStartedOn);
             Run(nameof(DebugKeyStartsGhostFight), DebugKeyStartsGhostFight);
             Run(nameof(DebugKeyIgnoredOnScreens), DebugKeyIgnoredOnScreens);
             Run(nameof(PartyWipeGameOver), PartyWipeGameOver);
@@ -307,16 +314,27 @@ namespace Saganrpg.Tools
         }
 
         /// <summary>Talks to the townsman on mode7 and agrees to the fight.</summary>
-        NpcSpawn StartTownsmanFight()
+        NpcSpawn StartTownsmanFight(bool walkIntoBox = false)
         {
             _game.NewGame();
             _game.ChangeMap("mode7");
             var townsman = _game.CurrentMap!.Actors!.GetNode<NpcSpawn>("Npc_townsman");
+            if (walkIntoBox) WalkIntoBox();
             _game.EmitSignal(Game.SignalName.InteractRequested, townsman);
             Check(Dialog != null, "townsman dialog opens");
             Dialog?.Press("move_down"); Dialog?.Press("accept");   // Let's do this.
             Dialog?.Press("accept");                               // Agreed.
             return townsman;
+        }
+
+        /// <summary>Walks the leader up into the Box on mode7, so the map's last-blocked target is that live box.</summary>
+        void WalkIntoBox()
+        {
+            var rect = _game.CurrentMap!.Actors!.GetNode<BoxObject>("Box").BlockerRect;
+            var f = _game.Leader!.FeetLocal;
+            _game.PlaceParty(new Vector2I(rect.X + rect.W / 2 - (f.X + f.W / 2), rect.Y + rect.H - f.Y + 4), Direction.Up);
+            for (int t = 0; t < 10; t++) _player.SimulateTick(Direction.Up);
+            _player.SimulateTick(null);
         }
 
         /// <summary>Opens Attack's target list to read the enemy names, then goes back to the party box.</summary>
@@ -342,6 +360,67 @@ namespace Saganrpg.Tools
             if (philPasses) Pass(s);
         }
 
+        /// <summary>Carl with too little Mp for any spell: Science is disabled, not an empty-looking box.</summary>
+        void ScienceNeedsAnAffordableSpell()
+        {
+            var (s, _) = Open(new LowRandom(), new[] { Townsman }, (party, _) => party[0].Mp = 5);
+            s.Press("accept");
+            var actions = s.Box("actions");
+            Check(!actions.Select(1), "Science should be disabled at Mp 5");
+        }
+
+        /// <summary>A callback that throws during playback (the EventPlayed hook stands in for one) must still end the
+        /// turn and give input back, in Instant pace (thrown through PlayEvent) and in Manual pace (thrown through Pace.Flush).</summary>
+        void ThrowingEventStillEndsTurn()
+        {
+            foreach (var mode in new[] { Pace.Mode.Instant, Pace.Mode.Manual })
+            {
+                Pace.Current = mode;
+                var (s, b) = Open(new LowRandom(), new[] { Townsman });
+                s.EventPlayed += _ => throw new InvalidOperationException("test: an event callback failed");
+                s.Press("accept"); s.Press("accept"); s.Press("accept");   // Carl attacks the townsman
+                Pass(s);                                                   // Phil passes: the turn plays
+                while (Pace.Flush()) { }
+                Check(!s.Playing && s.InputEnabled, $"{mode}: after a throwing callback playing {s.Playing}, input {s.InputEnabled}");
+                Check(s.CurrentBox == s.Box("party"), $"{mode}: party box not current after the failure");
+                Check(_outcome == null, $"{mode}: outcome {_outcome}");
+                _game.CloseScreen();
+                Pace.Reset();
+            }
+        }
+
+        /// <summary>No enemies (or a null one): the director refuses, takes no input lock and opens nothing.</summary>
+        void DirectorRefusesNoEnemies()
+        {
+            _game.NewGame();
+            _player.SimulateTick(null);
+            Check(!_game.InputLocked, "input locked before the test");
+            _director.Begin(new CharacterData[0], null);
+            Check(_game.CurrentScreen == null && !_game.InputLocked, $"empty list: screen {_game.CurrentScreen?.GetType().Name}, locked {_game.InputLocked}");
+            _director.Begin(new CharacterData?[] { null }!, null);
+            Check(_game.CurrentScreen == null && !_game.InputLocked, $"null enemy: screen {_game.CurrentScreen?.GetType().Name}, locked {_game.InputLocked}");
+        }
+
+        /// <summary>The beaten NPC is keyed by the map the fight began on, whatever map is current when it ends.</summary>
+        void WinKeyUsesTheMapTheFightStartedOn()
+        {
+            try
+            {
+                _game.NewGame();
+                _game.ChangeMap("mode7");
+                var townsman = _game.CurrentMap!.Actors!.GetNode<NpcSpawn>("Npc_townsman");
+                _director.Begin(new[] { Townsman }, townsman);
+                var s = Combat;
+                Check(s != null, "no fight");
+                if (s == null) return;
+                _game.ChangeMap("plane2");
+                WinTheFight(s, true);
+                Check(_game.DefeatedNpcs.Contains("mode7:Npc_townsman") && !_game.DefeatedNpcs.Contains("plane2:Npc_townsman"),
+                    $"DefeatedNpcs [{string.Join(",", _game.DefeatedNpcs)}]");
+            }
+            finally { ResetGame(); }
+        }
+
         void TownsmanWin()
         {
             Pace.Current = Pace.Mode.Instant;
@@ -349,7 +428,7 @@ namespace Saganrpg.Tools
             {
                 int interactions = 0;
                 Game.InteractRequestedEventHandler counter = _ => interactions++;
-                var townsman = StartTownsmanFight();
+                StartTownsmanFight(walkIntoBox: true);
                 _game.InteractRequested += counter;
                 try
                 {
@@ -373,7 +452,13 @@ namespace Saganrpg.Tools
                     Check(_game.Party.Hp["carl"] > 0, "Carl alive");
                     Check(_game.DefeatedNpcs.Contains("mode7:Npc_townsman"), $"DefeatedNpcs [{string.Join(",", _game.DefeatedNpcs)}]");
                     Check(_game.CurrentMap!.Actors!.GetNodeOrNull("Npc_townsman") == null, "townsman still on the map");
+                    // the leader last walked into the Box (still on the map), so a closing X that leaked through would open it
                     Check(interactions == 0, $"{interactions} interactions from the closing X");
+                    _player.AcceptPressed();
+                    _player.AcceptReleased();
+                    Check(interactions == 1, $"a fresh X after the win gave {interactions} interactions (the Box should be the target)");
+                    _game.CloseScreen();
+                    _player.SimulateTick(null);
                     _game.ChangeMap("plane2");
                     _game.ChangeMap("mode7");
                     Check(_game.CurrentMap!.Actors!.GetNodeOrNull("Npc_townsman") == null, "townsman came back after a map change");

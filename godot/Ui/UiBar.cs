@@ -41,7 +41,7 @@ namespace Saganrpg.Ui
 
         /// <summary>Current fill width as a fraction of 88; settles at floor(v/max*100)/100.</summary>
         public float FillFraction { get; private set; } = 1f;
-        /// <summary>Current x of the right cap; settles at ceil(v/max*88 − 7).</summary>
+        /// <summary>Current x of the right cap; settles at ceil(v/max*88 − 7), never left of 0.</summary>
         public float RightCapX { get; private set; } = BarWidth - CapWidth;
 
         ColorRect? Fill => GetNodeOrNull<ColorRect>("Fill");
@@ -71,7 +71,7 @@ namespace Saganrpg.Ui
             Value = v;
             float raw = Max > 0 ? Math.Clamp((float)v / Max, 0f, 1f) : 0f;
             float fill = Mathf.Floor(raw * 100) / 100;
-            float cap = Mathf.Ceil(raw * BarWidth - CapWidth);
+            float cap = Mathf.Max(0f, Mathf.Ceil(raw * BarWidth - CapWidth));
             _tween?.Kill();
             _tween = null;
             if (!animate || !IsInsideTree())
