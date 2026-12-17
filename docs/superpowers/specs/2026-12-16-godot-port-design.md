@@ -12,6 +12,13 @@ The first milestone is a **faithful port** of the game as it stood on the
 `master` branch in November 2012, minus debug hacks, with half-finished pieces
 completed just enough to be playable. New features come after, as separate work.
 
+> **Repo layout since Dec 17 2026.** After Plan 3, the repo became Godot-only:
+> - the Godot project sits at the repo root, with the xUnit tests in `tests/`;
+> - the AS3 game (the Nov 2012 `master`, plus its old builds under `builds/`) lives on the `as3` branch;
+> - the one-time importers and the TMX/XML parsers were removed.
+>
+> In this doc, read `godot/X` as `X`, `godot-tests` as `tests`, and the AS3 paths (`src/`, `maps/*.tmx`, the XML files) as paths on `as3`.
+
 ## Goals
 
 - The Nov 2012 game, playable in Godot: walk the maps, talk to NPCs, open boxes,
@@ -38,7 +45,7 @@ completed just enough to be playable. New features come after, as separate work.
 ## Anti-goals
 
 - Losing or altering the original project. The AS3 source, assets and git
-  history stay untouched; the Godot project lives alongside.
+  history stay intact, on the `as3` branch and in history.
 - Content locked inside code. If a character, item, spell, dialog line or map
   object can only be changed by editing C#, that's a failure.
 - A reinterpretation that feels different: same 640×480 view, same pixel art at
@@ -243,18 +250,27 @@ My calls (Matt can overturn any of these):
   Nunchucks) aren't selectable there.
 - **Combat end:** win as on master (both dialogs, back to the map). Lose
   (added): all party dead → simple game-over screen → reload `plane2`.
-- **Random encounters:** working with master's rule (trigger after 100–200
-  frames of walking; 3 × File Ghost), behind a project setting that defaults
-  to **on** (master had the trigger commented out). Debug `R` still forces one.
+- **Random encounters:** turned back on with master's rule, since master had the trigger commented out:
+  - a fight starts after 100–199 ticks of a held arrow, and walking into a wall counts;
+  - the enemies are 3 × File Ghost.
+
+  Encounters happen only on maps whose `EncounterParty` (an editor field on the map) is set. At the start that's `mode7`, `dungeon` and `dungeon2`. Debug `R` still forces one anywhere. *(Changed Dec 17 2026; was "a project setting, on everywhere".)*
+- **Recovery (added Dec 17 2026):** HP and MP still never regenerate. Using the airship on the ground offers **Fly / Rest / Leave**:
+  - Rest restores every member to full HP and MP, dead ones included.
+  - The airship's dialog is a `DialogData` resource.
 - **Party following:** Phil (and any other party members) visibly follow the
   leader on the map — the 2012 intent, never finished.
 - **Dangling data:** placeholder Bomb and Chip items; drop the duplicate
   `phillip lasko`; leave the `rasputin` enemy object out until it has a
   character.
 - **Mode 7:** a 3D scene — the map rendered to a texture on a ground plane,
-  tilted perspective camera, airship sprite + shadow as billboards. Arrows fly,
-  PageUp/PageDown change altitude (as `Awesome.as`), X lands; landing puts the
-  airship and party at that spot on the map (completing `endMode7`).
+  tilted perspective camera, airship sprite + shadow as billboards. Keyboard
+  only (Dec 17 2026: `Awesome.as` turned with the mouse):
+  - Up/Down fly forward and back, and Left/Right turn.
+  - PageUp/PageDown change altitude, as `Awesome.as` did.
+  - X lands.
+
+  Landing puts the airship and the party at that spot on the map (completing `endMode7`).
 - **Input:** Godot input map with master's keys: `move_*` (arrows), `accept`
   (X), `cancel` (Z), `menu` (P), `fullscreen` (F), `fly_up`/`fly_down`
   (PageUp/PageDown), and `debug_*` (R, C, D, 0–9, numpad, Space). One active
@@ -280,7 +296,7 @@ My calls (Matt can overturn any of these):
 
 ## Done looks like
 
-From a fresh clone on `godot-port`, opening `godot/project.godot` in Godot 4.8
+From a fresh clone of `master`, opening `project.godot` in Godot 4.8
 .NET, building and pressing Play starts on the plane with Carl and Phil (Phil
 following). You can go through the plane's door to the overworld, reach every
 imported map through portals, talk to the Townsman and fight him, open boxes,
