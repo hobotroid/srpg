@@ -124,7 +124,7 @@ namespace Saganrpg.Tools
         {
             var party = _game.Party;
             var members = party.Members.ToList();
-            var ghost = GD.Load<CharacterData>(DataPaths.Character("file ghost"));
+            var ghost = DataCache.Character("file ghost");
             var enemies = new[] { ghost, ghost, ghost };
             var battle = new Battle(members.Select((m, i) => CombatSetup.FromMember(m, party, i)).ToList(),
                 enemies.Select((e, i) => CombatSetup.FromEnemy(e, i)).ToList(), party.Inventory, CombatSetup.Items(), new LowRandom());

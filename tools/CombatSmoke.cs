@@ -83,8 +83,8 @@ namespace Saganrpg.Tools
             }
         }
 
-        static CharacterData Townsman => GD.Load<CharacterData>(DataPaths.Character("townsman"));
-        static CharacterData GhostData => GD.Load<CharacterData>(DataPaths.Character("file ghost"));
+        static CharacterData Townsman => DataCache.Character("townsman");
+        static CharacterData GhostData => DataCache.Character("file ghost");
 
         /// <summary>A fresh game, then a fight of the party against <paramref name="enemies"/>, opened with Game.OpenScreen.
         /// <paramref name="tweak"/> runs on the combatants before the battle is built.</summary>
@@ -588,7 +588,7 @@ namespace Saganrpg.Tools
             party.Equipment["carl"].Remove(PartyState.LeftHand);
             Check(CombatSetup.FromMember(carlData, party, 0).Weapon?.Name == "Fists", "unarmed member should wield Fists");
 
-            var ghostData = GD.Load<CharacterData>(DataPaths.Character("file ghost"));
+            var ghostData = DataCache.Character("file ghost");
             var ghost = CombatSetup.FromEnemy(ghostData, 2);
             Check(ghost.Side == Side.Enemy && ghost.Slot == 2 && ghost.Hp == 200 && ghost.MaxHp == 200 && ghost.Name == "File Ghost", $"ghost {ghost.Side}/{ghost.Slot}/{ghost.Hp}/{ghost.Name}");
             Check(ghost.Mp == ghostData.Mp, "ghost Mp");

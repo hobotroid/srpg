@@ -564,7 +564,7 @@ namespace Saganrpg.Tools
         void DialogTextWraps()
         {
             _game.ChangeMap("mode7");
-            var joshua = GD.Load<CharacterData>(DataPaths.Character("joshua"));
+            var joshua = DataCache.Character("joshua");
             var d = DialogBox.Create(DialogBox.ScriptFrom(joshua.Dialog!), _ => { }, _ => 2);
             _game.OpenScreen(d);
             var longest = joshua.Dialog!.Prompts.First(p => p.Type == "initial").RandomTexts[2];

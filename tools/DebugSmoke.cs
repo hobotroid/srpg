@@ -60,6 +60,20 @@ namespace Saganrpg.Tools
             Run(nameof(KeyHeldFromABusyStateDoesNothing), KeyHeldFromABusyStateDoesNothing);
             Run(nameof(NotInReleaseBuilds), NotInReleaseBuilds);
             Run(nameof(NewGameClearsDebugState), NewGameClearsDebugState);
+            Run(nameof(DataSurvivesCollection), DataSurvivesCollection);
+        }
+
+        /// <summary>Pinned data must load again after the managed wrapper's local is dropped and the GC runs
+        /// (an unpinned one can crash the next GD.Load).</summary>
+        void DataSurvivesCollection()
+        {
+            int ItemIdOf() { var b = ItemCatalog.ByName("Bomb"); return b?.Id ?? -1; }
+            int id = ItemIdOf();
+            Check(id >= 0, "Bomb not in the catalog");
+            Check(DataCache.Character("file ghost") != null, "no ghost");
+            for (int i = 0; i < 3; i++) { GC.Collect(); }
+            var again = GD.Load<ItemData>(DataPaths.Item("Bomb"));
+            Check(again != null && again.Id == id, $"Bomb after GC: {again?.Id}, wanted {id}");
         }
 
         void Run(string name, Action check)
@@ -226,7 +240,7 @@ namespace Saganrpg.Tools
         void DebugKeysIgnoredWhileBusy()
         {
             var offset = _camera.Offset;
-            var ghost = GD.Load<CharacterData>(DataPaths.Character("file ghost"));
+            var ghost = DataCache.Character("file ghost");
 
             _game.OpenScreen(DialogBox.Create(DialogScript.Message("x"), _ => { }));
             var dialog = _game.CurrentScreen;

@@ -52,7 +52,7 @@ namespace Saganrpg.Combat
         void OnDebugEncounter()
         {
             if (_game == null || _game.CurrentScreen != null) return;
-            var ghost = GD.Load<CharacterData>(DataPaths.Character("file ghost"));
+            var ghost = DataCache.Character("file ghost");
             Begin(new[] { ghost, ghost, ghost }, null);
         }
 

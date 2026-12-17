@@ -29,7 +29,7 @@ namespace Saganrpg.World
                 if (!name.EndsWith(".tres")) continue;
                 var item = ResourceLoader.Load<ItemData>(Dir + name);
                 if (item != null) items.Add(item);
-                else GD.PushWarning("ItemCatalog: cannot load " + Dir + name);
+                else GD.PushError("ItemCatalog: cannot load " + Dir + name);
             }
             return items;
         }
