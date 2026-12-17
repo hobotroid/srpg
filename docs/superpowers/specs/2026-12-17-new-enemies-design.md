@@ -63,9 +63,10 @@ view of the sheet.
   so hops, bobs and scuttles are drawn as offsets inside that canvas and don't jitter. The character's
   Width/Height (used for layout, the hit "pow" and the death slide) stay the size of the creature itself.
 - Painted creatures (Maymum, Flitch) are the hardest; new limbs are drawn to match as closely as practical.
-- *(My call, on timing.)* The user sees preview sheets (each animation's frames side by side, plus an
-  animated look if practical) together with the first build that has them, not as a stop in the middle of
-  the work. Because the generator is rerunnable, any frame the user dislikes is redrawn afterwards.
+- **The user's call, on timing:** once the frames are generated, the work stops and the user previews them
+  (each animation's frames side by side, plus animated GIFs) before anything is added to the game. Frames
+  they dislike are redrawn (the generator is rerunnable) until they approve; only then does the game
+  wiring start.
 - Idle motion (hops, bobbing, scuttling) is drawn into the frames on a larger canvas where needed, so
   combat code stays frame-driven.
 
