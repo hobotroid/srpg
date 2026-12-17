@@ -10,6 +10,9 @@ using Saganrpg.Data;
 
 namespace Saganrpg.Tools
 {
+    // ARCHIVAL, ONE-TIME TOOL: the .tres resources under res://data are the source of truth once generated.
+    // Re-running refuses to overwrite existing files unless the user arg --force is given
+    // (godot ... res://tools/ConvertData.tscn -- --force).
     /// <summary>One-time conversion of the original characters.xml / items.xml into .tres resources.</summary>
     public partial class ConvertData : Node
     {
@@ -27,6 +30,7 @@ namespace Saganrpg.Tools
 
         static void Save(Resource r, string path)
         {
+            if (!ToolPaths.ShouldWrite(path)) return;
             var err = ResourceSaver.Save(r, path);
             if (err != Error.Ok) throw new IOException($"save {path}: {err}");
             // Re-point at the file so later references are external, not embedded.
@@ -69,7 +73,10 @@ namespace Saganrpg.Tools
                     else throw new InvalidDataException($"{def.Id}: unknown spell '{sn}'");
 
                 foreach (var f in def.Frames)
+                {
                     if (!string.IsNullOrEmpty(f.Replace)) data.FrameReplacements[f.Label] = f.Replace!;
+                    if (f.Speed is { } ticks) data.FrameTicks[f.Label] = ticks;
+                }
 
                 if (def.Frames.Count > 0)
                 {

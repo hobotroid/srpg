@@ -20,15 +20,24 @@ namespace Saganrpg.Core.World
 
             var probe = feet.Offset(nx, ny);
             (BlockerKind Kind, object? Tag)? blocker = null;
+            int bestRank = int.MaxValue;
             foreach (var hit in world.Hits(probe))
             {
                 if (ignoreHandle.HasValue && hit.Handle == ignoreHandle.Value) continue;
-                if (hit.Kind == BlockerKind.Portal) { blocker = (hit.Kind, hit.Tag); break; }
-                blocker ??= (hit.Kind, hit.Tag);
+                int rank = Rank(hit.Kind);
+                if (rank < bestRank) { bestRank = rank; blocker = (hit.Kind, hit.Tag); }
             }
 
             if (blocker.HasValue) return new MoveResult(x, y, false, blocker);
             return new MoveResult(nx, ny, true, null);
         }
+
+        /// <summary>Which of several simultaneous hits is reported: portals, then interactables, then solids.</summary>
+        static int Rank(BlockerKind kind) => kind switch
+        {
+            BlockerKind.Portal => 0,
+            BlockerKind.Solid => 2,
+            _ => 1,
+        };
     }
 }

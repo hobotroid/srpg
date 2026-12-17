@@ -20,6 +20,19 @@ namespace Saganrpg.World
         public GameMap? CurrentMap { get; private set; }
         /// <summary>When true the player can't move or interact (dialog, combat).</summary>
         public bool InputLocked { get; set; }
+        bool _unlockPending;
+
+        /// <summary>Release the input lock, but only after the current physics tick has finished, so an
+        /// accept key-up that closed a dialog can't also be seen as a fresh interaction in the same tick.</summary>
+        public void UnlockInput() => _unlockPending = true;
+
+        /// <summary>Called by the PlayerController at the end of every physics tick.</summary>
+        public void EndTick()
+        {
+            if (!_unlockPending) return;
+            _unlockPending = false;
+            InputLocked = false;
+        }
 
         /// <summary>Node new maps are added under (Main's MapHost).</summary>
         public Node? MapHost { get; set; }
@@ -68,6 +81,9 @@ namespace Saganrpg.World
                 a.CollisionHandle = 0;
                 map.Actors!.AddChild(a);
             }
+            // Everyone starts on the same pixel and Actors y-sorts (ties go to tree order): keep the leader last
+            // so it draws over its followers.
+            map.Actors!.MoveChild(leader, -1);
             leader.Position = arrival;
             leader.CollisionHandle = map.Collision.Add(leader.FeetRect, BlockerKind.Solid, leader);
             PlaceParty(arrival, leader.Facing);

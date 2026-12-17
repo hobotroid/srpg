@@ -11,6 +11,9 @@ using Saganrpg.World.Objects;
 
 namespace Saganrpg.Tools
 {
+    // ARCHIVAL, ONE-TIME TOOL: the scenes under res://maps are the source of truth once generated.
+    // Re-running refuses to overwrite existing files unless the user arg --force is given
+    // (godot ... res://tools/ImportMaps.tscn -- --force).
     /// <summary>One-time conversion of the original Tiled maps (../maps/*.tmx) into res://maps/*.tscn.
     /// After this, the scenes are the source of truth.</summary>
     public partial class ImportMaps : Node
@@ -56,6 +59,11 @@ namespace Saganrpg.Tools
             {
                 var ts = BuildTileSet(grid);
                 var path = TileSetPath(grid);
+                if (!ToolPaths.ShouldWrite(path))
+                {
+                    _tileSets[grid] = GD.Load<TileSet>(path);
+                    continue;
+                }
                 var err = ResourceSaver.Save(ts, path);
                 if (err != Error.Ok) throw new IOException($"save {path}: {err}");
                 ts.TakeOverPath(path);
@@ -64,6 +72,7 @@ namespace Saganrpg.Tools
 
             foreach (var name in MapNames)
             {
+                if (!ToolPaths.ShouldWrite($"res://maps/{name}.tscn")) continue;
                 var xml = File.ReadAllText(Path.Combine(ToolPaths.RepoRoot, "maps", name + ".tmx"));
                 var root = BuildMap(name, TmxParser.Parse(xml));
                 SetOwners(root, root);

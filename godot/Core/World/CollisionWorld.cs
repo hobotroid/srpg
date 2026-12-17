@@ -25,6 +25,13 @@ namespace Saganrpg.Core.World
 
         public void Remove(int handle) => _items.Remove(handle);
 
+        /// <summary>Every registered blocker.</summary>
+        public IEnumerable<(int Handle, RectI Rect, BlockerKind Kind, object? Tag)> All()
+        {
+            foreach (var kv in _items)
+                yield return (kv.Key, kv.Value.Rect, kv.Value.Kind, kv.Value.Tag);
+        }
+
         public IEnumerable<(int Handle, RectI Rect, BlockerKind Kind, object? Tag)> Hits(RectI probe)
         {
             foreach (var kv in _items)

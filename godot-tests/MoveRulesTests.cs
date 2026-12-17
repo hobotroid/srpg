@@ -20,6 +20,23 @@ namespace Saganrpg.Core.Tests
         }
 
         [Fact]
+        public void InteractableBeatsSolid_PortalBeatsAll()
+        {
+            var w = new CollisionWorld();
+            var npc = new object();
+            var portal = new object();
+            w.Add(new RectI(0, 50, 48, 10), BlockerKind.Solid, null);
+            w.Add(new RectI(0, 50, 48, 10), BlockerKind.Npc, npc);
+            var r = MoveRules.TryStep(w, 0, 0, Feet, Direction.Down, 3);
+            Assert.Equal(BlockerKind.Npc, r.Blocker!.Value.Kind);
+            Assert.Same(npc, r.Blocker!.Value.Tag);
+
+            w.Add(new RectI(0, 50, 48, 10), BlockerKind.Portal, portal);
+            r = MoveRules.TryStep(w, 0, 0, Feet, Direction.Down, 3);
+            Assert.Equal(BlockerKind.Portal, r.Blocker!.Value.Kind);
+        }
+
+        [Fact]
         public void FreeStep()
         {
             var r = MoveRules.TryStep(new CollisionWorld(), 0, 0, Feet, Direction.Down, 3);

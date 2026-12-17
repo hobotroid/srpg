@@ -71,6 +71,7 @@ namespace Saganrpg.World
                     npc.Position = spawn.Position;
                     npc.World = Collision;
                     Actors!.AddChild(npc);
+                    spawn.Spawned = npc;
                 }
             }
 
@@ -119,6 +120,7 @@ namespace Saganrpg.World
             };
             foreach (var c in candidates)
                 if (!Collision.Hits(f.Offset(c.X, c.Y)).Any()) return c;
+            GD.PushWarning($"{MapName}: every side of the arrival '{arrivalId ?? portal.Id}' (portal '{portal.Id}') is blocked; using the first");
             return candidates[0];
         }
 

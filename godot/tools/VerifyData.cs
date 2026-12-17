@@ -53,6 +53,8 @@ namespace Saganrpg.Tools
                 Check(town.Dex == 10, $"townsman Dex {town.Dex} != 10");
                 var p = town.Dialog?.Prompts.FirstOrDefault(x => x.Id == 3);
                 Check(p != null && p.Action == "encounter", "townsman dialog prompt 3 Action should be 'encounter'");
+                Check(town.FrameTicks.TryGetValue("leftblink", out var ft) && ft == 2,
+                    "townsman FrameTicks leftblink == 2");
                 Check(town.FrameReplacements.TryGetValue("leftblink", out var r) && r == "leftstill",
                     "townsman FrameReplacements leftblink -> leftstill");
             }

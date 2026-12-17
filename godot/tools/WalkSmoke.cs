@@ -59,6 +59,7 @@ namespace Saganrpg.Tools
             SmallMapCamera();
             Trolley();
             Interaction();
+            InputLockAndAccept();
             Reachability();
         }
 
@@ -104,7 +105,7 @@ namespace Saganrpg.Tools
             // Bucket blockers by 96px cells: CollisionWorld.Hits is linear and maps have thousands of tile blockers.
             const int cell = 96;
             var buckets = new Dictionary<(int, int), List<(RectI Rect, BlockerKind Kind, object? Tag)>>();
-            foreach (var h in world.Hits(new RectI(int.MinValue / 4, int.MinValue / 4, int.MaxValue / 2, int.MaxValue / 2)))
+            foreach (var h in world.All())
             {
                 if (h.Handle == selfHandle) continue;
                 for (int cx = FloorDiv(h.Rect.X, cell); cx <= FloorDiv(h.Rect.X + h.Rect.W - 1, cell); cx++)
@@ -155,11 +156,20 @@ namespace Saganrpg.Tools
             Check(start != null && Leader.PixelPos == (Vector2I)start.Position, $"leader {Leader.PixelPos} not at PlayerStart {start?.Position}");
             int party = Objects<MapCharacter>(Map).Count(c => _game.PartyActors.Contains(c));
             Check(party == 2, $"party characters in Actors: {party}");
+            LeaderDrawsLast("boot");
             Check(_mapChanges.SequenceEqual(new[] { "plane2" }), $"boot MapChanged [{string.Join(",", _mapChanges)}]");
             _mapChanges.Clear();
             Check(Leader.Data.Id == "carl" && Phil.Data.Id == "phillip lasko", $"party {Leader.Data.Id},{Phil.Data.Id}");
             Check(_game.Party.Equipment["carl"]["L. Hand"] == 3 && _game.Party.Equipment["phillip lasko"]["L. Hand"] == 4, "boot equipment");
             Check(_game.Party.Inventory.GetValueOrDefault(6) == 1 && _game.Party.Inventory.GetValueOrDefault(3) == 1, "boot inventory");
+        }
+
+        /// <summary>The leader must be the last party child of Actors (it draws over followers on the same pixel).</summary>
+        void LeaderDrawsLast(string when)
+        {
+            int li = Leader.GetIndex();
+            foreach (var f in _game.PartyActors.Skip(1))
+                Check(li > f.GetIndex(), $"{when}: leader index {li} not after follower {f.Data.Id} index {f.GetIndex()}");
         }
 
         void WalkDown()
@@ -214,6 +224,7 @@ namespace Saganrpg.Tools
             for (int t = 0; t < 60 && _mapChanges.Count == 0; t++) _player.SimulateTick(Direction.Down);
             Check(_mapChanges.Count == 1 && Map.MapName == "mode7", $"door: map changes [{string.Join(",", _mapChanges)}], now {Map.MapName}");
             Check((Phil.Position - Leader.Position).Length() <= 1f, $"door: Phil {Phil.Position} vs leader {Leader.Position}");
+            LeaderDrawsLast("after map change");
         }
 
         void PortalSmoke()
@@ -314,8 +325,27 @@ namespace Saganrpg.Tools
             _interactions.Clear();
             for (int t = 0; t < 10; t++) _player.SimulateTick(Direction.Up);
             _player.SimulateTick(null);
+            _player.AcceptPressed();
             _player.AcceptReleased();
             Check(_interactions.Count == 1 && _interactions[0] == joshua, $"interactions: {_interactions.Count}");
+        }
+
+        /// <summary>Builds on Interaction (leader still against joshua). A dialog that closes on accept key-up
+        /// must not retrigger the interaction in the same tick; a fresh press+release afterwards must.</summary>
+        void InputLockAndAccept()
+        {
+            _interactions.Clear();
+            _game.InputLocked = true;               // dialog open
+            _player.AcceptPressed();                // the press that will close it began while locked
+            _game.UnlockInput();                    // dialog closes on key-up ...
+            _player.AcceptReleased();               // ... in the same tick as that release
+            Check(_game.InputLocked, "unlock took effect before the tick ended");
+            Check(_interactions.Count == 0, $"dialog-closing release re-interacted ({_interactions.Count})");
+            _player.SimulateTick(null);
+            Check(!_game.InputLocked, "unlock did not take effect after the tick");
+            _player.AcceptPressed();
+            _player.AcceptReleased();
+            Check(_interactions.Count == 1, $"fresh press+release interactions: {_interactions.Count}");
         }
     }
 }

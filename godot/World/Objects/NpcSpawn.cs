@@ -17,6 +17,9 @@ namespace Saganrpg.World.Objects
         /// <summary>Tiled "items": shop stock as item ids.</summary>
         [Export] public Godot.Collections.Array<int> ShopItemIds { get; set; } = new();
 
+        /// <summary>The character the runtime spawned for this spawn point (set by GameMap.Activate).</summary>
+        public MapCharacter? Spawned { get; set; }
+
         public override BlockerKind? Blocker => BlockerKind.Npc;
         public override RectI BlockerRect =>
             Character != null && Character.HasCollision ? Rect(Character.Collision) : base.BlockerRect;

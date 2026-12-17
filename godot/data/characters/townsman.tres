@@ -71,4 +71,9 @@ FrameReplacements = Dictionary[String, String]({
 "leftblink": "leftstill",
 "rightblink": "rightstill"
 })
+FrameTicks = Dictionary[String, int]({
+"downblink": 2,
+"leftblink": 2,
+"rightblink": 2
+})
 Dialog = SubResource("Resource_n8tsk")

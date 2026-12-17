@@ -8,6 +8,21 @@ namespace Saganrpg.Core.Tests
     public class CollisionWorldTests
     {
         [Fact]
+        public void All_ListsEveryBlocker()
+        {
+            var w = new CollisionWorld();
+            var tag = new object();
+            int a = w.Add(new RectI(0, 0, 10, 10), BlockerKind.Solid, null);
+            int b = w.Add(new RectI(1000, 1000, 5, 5), BlockerKind.Npc, tag);
+            var all = w.All().ToList();
+            Assert.Equal(2, all.Count);
+            Assert.Contains(all, x => x.Handle == a && x.Kind == BlockerKind.Solid);
+            Assert.Contains(all, x => x.Handle == b && x.Kind == BlockerKind.Npc && ReferenceEquals(x.Tag, tag));
+            w.Remove(a);
+            Assert.Single(w.All());
+        }
+
+        [Fact]
         public void AddHitsMoveRemove_RoundTrip()
         {
             var w = new CollisionWorld();

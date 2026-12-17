@@ -2,6 +2,7 @@ using System.Collections.Generic;
 
 namespace Saganrpg.Tools
 {
+    // ARCHIVAL: only consumed by the one-time ImportMaps tool; the map scenes are the source of truth.
     /// <summary>Portals that the original maps lack, added at import so re-importing keeps them.
     /// X/Y = top-left in map pixels. Id empty = default ("to_" + Destination); each pairs with the
     /// destination's portal back here through the default ArrivalId ("to_" + source map).</summary>

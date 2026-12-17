@@ -22,6 +22,8 @@ namespace Saganrpg.World
         Camera2D? _camera;
         /// <summary>The NPC/box/airship the leader last walked into (master's collidingWith).</summary>
         MapObject? _lastBlocked;
+        /// <summary>Whether the accept press that is now down began while input was free.</summary>
+        bool _acceptArmed;
 
         Game Game => Game.Instance!;
 
@@ -45,16 +47,28 @@ namespace Saganrpg.World
             }
             Tick(_input.Current);
             // Master's action keys fire on key-up.
+            if (Input.IsActionJustPressed("accept")) AcceptPressed();
             if (Input.IsActionJustReleased("accept")) AcceptReleased();
+            Game.EndTick();
         }
 
         /// <summary>Test hook: one tick with <paramref name="held"/> as the direction being held.</summary>
-        public void SimulateTick(Direction? held) => Tick(held);
+        public void SimulateTick(Direction? held)
+        {
+            Tick(held);
+            Game.EndTick();
+        }
+
+        /// <summary>The accept key went down. A press that begins while input is locked (e.g. the one that
+        /// dismisses a dialog) must not interact when it is released.</summary>
+        public void AcceptPressed() => _acceptArmed = !Game.InputLocked;
 
         /// <summary>The accept key went up: interact with what the leader last walked into.</summary>
         public void AcceptReleased()
         {
-            if (Game.InputLocked || _lastBlocked == null || !IsInstanceValid(_lastBlocked)) return;
+            bool armed = _acceptArmed;
+            _acceptArmed = false;
+            if (!armed || Game.InputLocked || _lastBlocked == null || !IsInstanceValid(_lastBlocked)) return;
             GD.Print($"Interact: {_lastBlocked.Name} ({_lastBlocked.Blocker}) on {Game.CurrentMap?.MapName}");
             Game.EmitSignal(Game.SignalName.InteractRequested, _lastBlocked);
         }
