@@ -4,15 +4,18 @@ write their SpriteFrames (data/frames/*.tres) and previews (docs/art/enemies/).
 Every frame is built from the creature's own pixels in the sheet: cut-out parts are moved, re-posed or redrawn
 in the creature's palette. Cut-outs turn by majority vote over a 4x upscale (rotate_majority) and get a clean
 one-pixel outline (clean_cutout), so nothing is smoothed and every colour is the source's own. (The one
-exception is the whirr of Flitch's saw: its streaks lighten its gold, its swooshes are the swipe's white and
-lavender and its blur trails its teeth.)
+exceptions are Flitch's whirr and claws: the whirr's streaks lighten his saw's gold, its blur trails the saw's
+teeth, and its swooshes and his claw slashes are white edged with lavender, fading.)
 
     tvrtle             combat: a hover            attack: the screen flares, a light cone fans out and fades
     chickitten(_purple) combat: a hop (crouch, up about 10 px, land)
     dogs               combat: both weeners flaccid, then both erect
     maymum             combat: his right arm (the visible one) slowly rises into a gesture at the party;
                                the painted forearm and hand turn about a drawn elbow, at a few held angles
-    flitch             combat: an eased bob       attack: the right arm swipes; both: his gold saw turns on
+    flitch             combat: an eased bob       attack: he raises his claw, slashes down at the party and
+                               follows through: the whole arm moves, the upper arm turning at the shoulder and
+                               the forearm and hand at the elbow, and the claws leave three slashes; both: his
+                               gold saw turns on
                                its own axle in his crotch, its teeth running out from under his belt, down the
                                near edge in front of his thigh (which shows between them), round the bottom and
                                on out of sight into his body; the far edge stays as drawn (slowly, whirring, in
@@ -98,7 +101,7 @@ def lerp(c0, c1, t):
     return tuple(int(round(a + (b - a) * t)) for a, b in zip(c0, c1))
 
 
-# ------------------------------------------------------------------------------------------------ RotSprite
+# ------------------------------------------------------------------------------------------------ Scale2x
 
 def _scale2x(a):
     """EPX/Scale2x on an RGBA array (pixels compared exactly)."""
@@ -113,27 +116,6 @@ def _scale2x(a):
     out = np.empty((p.shape[0] * 2, p.shape[1] * 2), np.uint32)
     out[0::2, 0::2], out[0::2, 1::2], out[1::2, 0::2], out[1::2, 1::2] = e0, e1, e2, e3
     return out.view(np.uint8).reshape(out.shape[0], out.shape[1], 4)
-
-
-def rotate(img, pivot, deg):
-    """Rotate img about pivot (x, y) by deg, counter-clockwise as seen on screen. RotSprite: Scale2x three
-    times, then each output pixel samples the 8x image at its rotated centre. Same canvas size."""
-    if deg % 360 == 0:
-        return img.copy()
-    big = _scale2x(_scale2x(_scale2x(np.ascontiguousarray(img))))
-    H, W = img.shape[:2]
-    th = math.radians(deg)
-    c, s = math.cos(th), math.sin(th)
-    ys, xs = np.mgrid[0:H, 0:W]
-    dx, dy = xs + 0.5 - pivot[0], ys + 0.5 - pivot[1]
-    # screen-CCW rotation with y down: x' = x c + y s, y' = -x s + y c; invert it
-    sx = dx * c - dy * s + pivot[0]
-    sy = dx * s + dy * c + pivot[1]
-    bx, by = np.floor(sx * 8).astype(int), np.floor(sy * 8).astype(int)
-    ok = (bx >= 0) & (by >= 0) & (bx < W * 8) & (by < H * 8)
-    out = np.zeros_like(img)
-    out[ok] = big[by[ok], bx[ok]]
-    return out
 
 
 # ------------------------------------------------------------------------------------------------ inpaint
@@ -604,9 +586,56 @@ def maymum(sheet):
 
 # ---------------------------------------------------------------- Flitch
 
-FL_FOREARM = [(603, 566), (618, 562), (636, 563), (648, 567), (649, 584), (634, 593), (627, 604),
-              (624, 619), (596, 619), (586, 603), (588, 590), (600, 580)]
-FL_ELBOW = (648, 575)
+# The arm on the party's side, as drawn: the upper arm runs right from his shoulder (under the bronze strap)
+# to the elbow; the forearm folds back from the elbow, through its bronze bracer and red wristband, to the
+# hand clawing at his chest, in front of the upper arm. In the swipe the upper arm turns about the shoulder
+# (FL_SHOULDER: its root is a ball of radius FL_SHOULDER_R there, under the strap) and the forearm and hand
+# about the elbow (FL_ELBOW). FL_UPPER and FL_FORE bound the two as drawn (sheet coordinates); FL_UPPER_END
+# adds the upper arm's end, hidden behind the elbow at rest, which grows from the arm's own colours; FL_SIDE
+# is his torso, its side closed where his hand covered it.
+FL_UPPER = [(592, 543), (612, 545), (642, 548), (660, 553), (650, 556), (645, 560), (640, 564), (634, 568),
+            (631, 571), (617, 571), (615, 577), (608, 578), (600, 570), (598, 560), (593, 550)]
+FL_UPPER_END = [(592, 543), (612, 545), (642, 548), (652, 552), (658, 556), (661, 562), (659, 569),
+                (652, 573), (640, 573), (631, 571), (617, 571), (615, 577), (608, 578), (600, 570),
+                (598, 560), (593, 550)]
+FL_FORE = [(655, 551), (663, 553), (668, 558), (668, 573), (659, 579), (646, 581), (640, 588), (632, 594),
+           (626, 606), (622, 616), (608, 616), (595, 608), (590, 596), (590, 589), (598, 584), (604, 580),
+           (605, 575), (613, 568), (617, 568), (631, 571), (634, 568), (640, 564), (645, 560), (650, 556)]
+FL_SIDE = [(560, 566), (607, 566), (607, 571), (606, 576), (605, 580), (606, 586), (608, 594), (610, 602),
+           (611, 608), (612, 613), (612, 640), (560, 640)]
+FL_STRAP_RIGHT = 612              # the shoulder strap's bronze lies left of this column
+FL_SHOULDER = (604.5, 557.5)
+FL_SHOULDER_R = 12.5
+FL_ELBOW = (651.5, 563.5)
+FL_FORE_AT = 214.0                # the forearm's direction at rest, degrees counter-clockwise from the right
+FL_FLESH = [(230, 226, 241), (195, 190, 206), (138, 130, 154)]
+FL_BRONZE = [(217, 175, 89), (169, 152, 62), (139, 90, 18)]
+FL_BAND = [(246, 96, 55), (217, 47, 0), (163, 43, 10), (149, 197, 97), (237, 208, 71), (211, 161, 62)]
+# The swipe, one entry per frame at 24 fps: the upper arm's turn about the shoulder (degrees counter-
+# clockwise), the forearm's direction (degrees counter-clockwise from the right), whether the forearm is
+# mirrored (reaching out, so the hand leads with its claws), the claw slashes (from and to angle round
+# FL_CLAW_CENTRE, in degrees clockwise from the right; widest px; strength) and how hard the saw runs. He
+# raises his claw beside his head and holds it, slashes down and out at the party, follows through while
+# the slashes fade, and folds his arm back.
+FL_SWIPE = [
+    (0, 214, False, None, 0.4), (0, 214, False, None, 0.45),
+    (9, 178, False, None, 0.5), (12, 145, False, None, 0.6),
+    (14, 112, False, None, 0.7), (14, 112, False, None, 0.75), (14, 112, False, None, 0.8),
+    (16, 106, False, None, 0.85), (16, 106, False, None, 0.9),
+    (5, 35, True, (-75, -27, 4, 1.0), 1.0),
+    (-20, -30, True, (-70, 21, 7, 1.0), 1.0),
+    (-36, -60, True, (-45, 38, 7, 0.85), 1.0),
+    (-38, -63, True, (-20, 41, 6, 0.6), 0.95),
+    (-38, -63, True, (5, 43, 4, 0.35), 0.9),
+    (-38, -63, True, None, 0.8),
+    (-22, 272, True, None, 0.7), (-8, 236, False, None, 0.6), (-3, 222, False, None, 0.5),
+    (0, 214, False, None, 0.45), (0, 214, False, None, 0.4),
+]
+FL_CLAW_CENTRE = (638.7, 565.4)   # the claw tips' arc through the swipe (sheet coordinates) ...
+FL_CLAW_R = 82.0                  # ... and its radius, a little outside the tips
+FL_CLAW_GAPS = (-7, 0, 7)         # the three slashes' offsets from that arc, px
+FL_CLAW_STAGGER = 0.06            # ... and along it, as a share of its length
+FL_CLAW_HEAD = 0.8                # where along a slash it is widest
 # His saw is a gold disc mounted in his crotch, seen nearly edge-on, its top running up under his belt. It
 # turns on its own axle: its teeth travel along the rim, out from under the belt's rivet row at the top left,
 # down the near (left, lit) edge in front of his left thigh, round the bottom in the air between his legs and
@@ -868,6 +897,78 @@ class FlitchSaw:
         return out
 
 
+def _fl_grow(img, hole):
+    """Grow img's own colours (opaque, not outline) into hole, ring by ring: each pixel takes the colour most of
+    its filled neighbours have (edge neighbours count double)."""
+    img, hole = img.copy(), hole.copy()
+    H, W = hole.shape
+    while hole.any():
+        updates = []
+        for y, x in zip(*np.nonzero(hole)):
+            counts = {}
+            for ddy in (-1, 0, 1):
+                for ddx in (-1, 0, 1):
+                    ny, nx = y + ddy, x + ddx
+                    if (ddy or ddx) and 0 <= ny < H and 0 <= nx < W and not hole[ny, nx] \
+                            and img[ny, nx, 3] == 255 and int(img[ny, nx, :3].astype(int).sum()) >= 40:
+                        px = tuple(int(v) for v in img[ny, nx])
+                        counts[px] = counts.get(px, 0) + (2 if ddx == 0 or ddy == 0 else 1)
+            if counts:
+                updates.append((y, x, max(sorted(counts), key=lambda k: counts[k])))
+        if not updates:
+            break
+        for y, x, px in updates:
+            img[y, x] = px
+            hole[y, x] = False
+    return img
+
+
+def _turn_point(p, pivot, deg):
+    """p turned deg counter-clockwise (on screen) about pivot."""
+    th = math.radians(deg)
+    x, y = p[0] - pivot[0], p[1] - pivot[1]
+    return (pivot[0] + x * math.cos(th) + y * math.sin(th), pivot[1] - x * math.sin(th) + y * math.cos(th))
+
+
+def _fl_place(piece, pivot, deg, to, mirror=False):
+    """A cut-out (on its canvas) mirrored left to right about pivot if asked, turned deg counter-clockwise about
+    it and moved so pivot lands on `to` (to the nearest pixel), with a clean outline. Same canvas."""
+    ys, xs = np.nonzero(piece[..., 3])
+    reach = int(math.ceil(np.hypot(xs + 0.5 - pivot[0], ys + 0.5 - pivot[1]).max())) + 3
+    x0, y0 = int(math.floor(pivot[0])) - reach, int(math.floor(pivot[1])) - reach
+    size = 2 * reach + 2
+    box = over(canvas(size, size), piece, -x0, -y0)
+    px, py = pivot[0] - x0, pivot[1] - y0
+    if mirror:
+        box = np.ascontiguousarray(box[:, ::-1])
+        px = size - px
+    turned = clean_cutout(rotate_majority(box, (px, py), deg))
+    return over(np.zeros_like(piece), turned, int(round(to[0] - px)), int(round(to[1] - py)))
+
+
+def _fl_claws(img, centre, a0, a1, width, strength):
+    """Three claw slashes side by side along arcs round centre, from angle a0 to a1 (degrees clockwise from
+    the right): each grows from a point to `width` px near its head and closes to a point; white edged with
+    the swipe's lavender, at `strength` opacity."""
+    H, W = img.shape[:2]
+    ys, xs = np.mgrid[0:H, 0:W]
+    r = np.hypot(xs + 0.5 - centre[0], ys + 0.5 - centre[1])
+    ang = np.degrees(np.arctan2(ys + 0.5 - centre[1], xs + 0.5 - centre[0]))
+    t = ((ang - a0 + 540) % 360 - 180) / (a1 - a0)          # 0 at a0, 1 at a1
+    a = int(round(255 * strength))
+    layer = np.zeros_like(img)
+    for k, gap in enumerate(FL_CLAW_GAPS):
+        tk = t + (k - 1) * FL_CLAW_STAGGER
+        w = width * np.where(tk < FL_CLAW_HEAD, np.clip(tk / FL_CLAW_HEAD, 0, 1) ** 0.9,
+                             np.clip((1 - tk) / (1 - FL_CLAW_HEAD), 0, 1) ** 0.5)
+        d = np.abs(r - (FL_CLAW_R + gap))
+        on = (tk >= 0) & (tk <= 1) & (d <= w / 2) & (w >= 0.6)
+        core = on & (d <= w / 2 - 1)
+        layer[on & ~core] = FL_SWOOSH_EDGE + (a,)
+        layer[core] = (255, 255, 255, a)
+    return over(img, layer)
+
+
 def flitch(sheet):
     still = crop(sheet, FLITCH)
     ox, oy = FLITCH[0], FLITCH[1]
@@ -877,34 +978,50 @@ def flitch(sheet):
     def rel(pts):
         return [(x - ox, y - oy) for x, y in pts]
 
-    rgb = still[..., :3].astype(int)
-    blackpx = (rgb.sum(axis=2) < 40) & (still[..., 3] == 255)
-
-    # ---- the swiping forearm (the arm on the party's side)
-    fore_zone = poly_mask(still.shape, rel(FL_FOREARM))
-    navy = (rgb[..., 2] > rgb[..., 0] + 15) & (rgb.sum(axis=2) < 300)
-    limb = fore_zone & (still[..., 3] == 255) & ~navy & ~blackpx
-    lp = np.pad(limb, 1)
-    near = np.zeros_like(limb)
-    for ddy in (-1, 0, 1):
-        for ddx in (-1, 0, 1):
-            near |= lp[1 + ddy:1 + ddy + H0, 1 + ddx:1 + ddx + W0]
-    fore_mask = limb | (fore_zone & blackpx & near)
-    forearm = still.copy()
-    forearm[~fore_mask] = 0
-    elbow = (FL_ELBOW[0] - ox + 0.5, FL_ELBOW[1] - oy + 0.5)
-    # keep the elbow itself in place
-    ys, xs = np.mgrid[0:H0, 0:W0]
-    joint = (xs + 0.5 - elbow[0]) ** 2 + (ys + 0.5 - elbow[1]) ** 2 <= 7 ** 2
-    armless = inpaint(still, fore_mask & ~joint)
-
     WIDE = 288
-    LIFT = 0
 
     def on_canvas(img, w, dy):
         c = canvas(w, H0)
         over(c, img, 0, dy)
         return c
+
+    # ---- the arm on the party's side, in two cut-outs: the upper arm (its root a ball round the shoulder, its
+    # end grown under the elbow) and the forearm with its bracer, wristband and hand; and his body without it
+    opaque = still[..., 3] == 255
+    blackpx = (still[..., :3].astype(int).sum(axis=2) < 40) & opaque
+
+    def colours(cs):
+        return np.any([np.all(still[..., :3] == np.array(c, np.uint8), axis=2) for c in cs], axis=0) & opaque
+
+    flesh, bronze, band = colours(FL_FLESH), colours(FL_BRONZE), colours(FL_BAND)
+    ys, xs = np.mgrid[0:H0, 0:W0]
+    strap = bronze & (xs + ox < FL_STRAP_RIGHT)
+    fore_zone, upper_zone = poly_mask(still.shape, rel(FL_FORE)), poly_mask(still.shape, rel(FL_UPPER))
+    fore_fill = fore_zone & (flesh | bronze | band) & ~strap
+    upper_fill = upper_zone & flesh & ~fore_fill
+    fore = fore_fill | (fore_zone & blackpx & (_n4(fore_fill) > 0) & ~upper_fill)
+    upper = upper_fill | (upper_zone & blackpx & (_n4(upper_fill) > 0) & ~fore)
+    # outline and bronze of the arm the zones miss: right of his body, above his tail
+    stray = opaque & (xs + ox >= 615) & (ys + oy < 600) & ~(upper | fore)
+    fore |= stray & ((ys + oy >= 566) | (xs + ox >= 640))
+    upper |= stray & ~fore
+
+    shoulder = (FL_SHOULDER[0] - ox, FL_SHOULDER[1] - oy)
+    elbow = (FL_ELBOW[0] - ox, FL_ELBOW[1] - oy)
+    ball = (xs + 0.5 - shoulder[0]) ** 2 + (ys + 0.5 - shoulder[1]) ** 2 <= FL_SHOULDER_R ** 2
+    shape = ((poly_mask(still.shape, rel(FL_UPPER_END)) | upper) & (xs + 0.5 >= shoulder[0])) | ball
+    upper_img = still.copy()
+    upper_img[~(upper & shape) | blackpx] = 0            # its outline is redrawn round its new shape
+    upper_img = _fl_grow(upper_img, shape & (upper_img[..., 3] == 0))
+    upper_img[~shape] = 0
+    upper_piece = clean_cutout(on_canvas(upper_img, WIDE, 0))
+    fore_piece = on_canvas(np.where(fore[..., None], still, 0).astype(np.uint8), WIDE, 0)
+    strap_line = blackpx & (_n4(strap) > 0) & ~upper & ~fore & (xs + ox < 610) & (ys + oy < 582)
+    strap_piece = on_canvas(np.where((strap | strap_line)[..., None], still, 0).astype(np.uint8), WIDE, 0)
+    side = poly_mask(still.shape, rel(FL_SIDE))
+    armless = still.copy()
+    armless[(upper | fore) & ~side] = 0
+    armless = inpaint(armless, (upper | fore) & side)
 
     # ---- combat: an eased bob, the saw idling round a sixth of a tooth a frame (two teeth a loop), whirring:
     # light streaks on its face and swooshes in the air below it (three times as fast, so they too loop)
@@ -915,60 +1032,30 @@ def flitch(sheet):
                         arcs=((2, 0.6, 3, 1.0), (6, 0.45, 2, 0.75)), arc_rate=3.0)
         bob.append(Frame(on_canvas(spun, W0, -lift)))
 
-    # ---- attack
-    def slash(img, start, end, fade):
-        """A white crescent along the hand's path, swept from angle start to end around the elbow."""
-        if fade <= 0:
-            return img
-        c = canvas(img.shape[1], img.shape[0])
-        hand0 = (-46.0, 30.0)          # hand relative to the elbow in the still pose
-        r0 = math.hypot(*hand0)
-        steps = 60
-        outer, inner = [], []
-        for i in range(steps + 1):
-            t = i / steps
-            deg = start + (end - start) * t
-            th = math.radians(deg)
-            hx = hand0[0] * math.cos(th) + hand0[1] * math.sin(th)
-            hy = -hand0[0] * math.sin(th) + hand0[1] * math.cos(th)
-            u = math.hypot(hx, hy)
-            nx, ny = hx / u, hy / u
-            width = 1 + 7 * math.sin(math.pi * t) ** 0.8
-            ro = r0 + 12
-            outer.append((elbow[0] + nx * ro, elbow[1] + LIFT + ny * ro))
-            inner.append((elbow[0] + nx * (ro - width), elbow[1] + LIFT + ny * (ro - width)))
-        im = Image.new('RGBA', (c.shape[1], c.shape[0]), (0, 0, 0, 0))
-        d = ImageDraw.Draw(im)
-        d.polygon(outer + inner[::-1], fill=(214, 206, 246, int(255 * fade)))
-        # a white core one step inside the edge
-        core_o = [(elbow[0] + (x - elbow[0]) * 0.985, elbow[1] + LIFT + (y - elbow[1] - LIFT) * 0.985)
-                  for x, y in outer]
-        core_i = [(elbow[0] + (x - elbow[0]) * 1.01, elbow[1] + LIFT + (y - elbow[1] - LIFT) * 1.01)
-                  for x, y in inner]
-        d.polygon(core_o[5:-5] + core_i[5:-5][::-1], fill=(255, 255, 255, int(255 * fade)))
-        over(img, np.array(im))
-        return img
-
-    # the swipe's eight poses at 12 fps as before, each held for two frames at 24 fps, while the saw revs up
-    # into the swipe (rev: how hard it runs) and runs down after it
-    poses = [(-20, 0.5, None, 1.0), (-55, 1.0, None, 1.0), (-70, 1.0, None, 1.0), (40, 1.0, None, 1.0),
-             (115, 1.0, (55, 115), 1.0), (135, 1.0, (85, 135), 0.55), (80, 0.8, None, 1.0), (25, 0.4, None, 1.0)]
+    # ---- attack: the swipe (FL_SWIPE), while the saw revs up into it (rev: how hard it runs) and runs down
+    # after it. At rest the arm is the still's own; posed, the upper arm turns about the shoulder (the strap
+    # over its root), and the forearm, in front, follows the elbow round.
+    claw_centre = (FL_CLAW_CENTRE[0] - ox, FL_CLAW_CENTRE[1] - oy)
     attack = []
     phase = 0.0
-    for i in range(2 * len(poses)):
-        deg, rev, arc, fade = poses[i // 2]
+    for up, fore_dir, mirror, claws, rev in FL_SWIPE:
         speed = 0.1 + 0.28 * rev
         phase += speed
+        at_rest = (up, fore_dir, mirror) == (0, FL_FORE_AT, False)
         # (the swooshes run half as fast again as the teeth: any faster and at full rev they would seem to
         # jump back)
-        body = saw.draw(armless, phase, streaks=(7, 11, 15) if rev >= 0.8 else (8, 14), streak_len=0.3 + 0.3 * rev,
-                        smear=0.55 * rev, speed=speed,
+        body = saw.draw(still if at_rest else armless, phase, streaks=(7, 11, 15) if rev >= 0.8 else (8, 14),
+                        streak_len=0.3 + 0.3 * rev, smear=0.55 * rev, speed=speed,
                         arcs=((2, 0.5 + 0.25 * rev, 2 + 2 * rev, 1.0), (6, 0.4 + 0.2 * rev, 2 + rev, 0.6 + 0.3 * rev)),
                         arc_rate=1.5)
-        over(body, rotate(forearm, elbow, deg))
-        img = on_canvas(body, WIDE, LIFT)
-        if arc:
-            slash(img, arc[0], arc[1], fade)
+        img = on_canvas(body, WIDE, 0)
+        if not at_rest:
+            over(img, _fl_place(upper_piece, shoulder, up, shoulder))
+            over(img, strap_piece)
+            turn = fore_dir - (180 - FL_FORE_AT if mirror else FL_FORE_AT) - up
+            over(img, _fl_place(fore_piece, elbow, turn, _turn_point(elbow, shoulder, up), mirror))
+        if claws:
+            _fl_claws(img, claw_centre, *claws)
         attack.append(Frame(img))
     return [Anim('flitch', 'combat', 12.0, True, bob),
             Anim('flitch', 'attack', 24.0, False, attack)]

@@ -14,57 +14,57 @@ filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_combat_0"]
 atlas = ExtResource("1_11vru")
-region = Rect2(0, 5568, 144, 100)
+region = Rect2(0, 5904, 144, 100)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_combat_1"]
 atlas = ExtResource("1_11vru")
-region = Rect2(144, 5568, 144, 100)
+region = Rect2(144, 6000, 144, 100)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_combat_2"]
 atlas = ExtResource("1_11vru")
-region = Rect2(288, 5616, 144, 100)
+region = Rect2(288, 6000, 144, 100)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_combat_3"]
 atlas = ExtResource("1_11vru")
-region = Rect2(432, 5616, 144, 100)
+region = Rect2(432, 6000, 144, 100)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_attack_0"]
 atlas = ExtResource("1_11vru")
-region = Rect2(480, 5040, 240, 100)
+region = Rect2(240, 5424, 240, 100)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_attack_1"]
 atlas = ExtResource("1_11vru")
-region = Rect2(0, 5136, 240, 100)
+region = Rect2(480, 5424, 240, 100)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_attack_2"]
 atlas = ExtResource("1_11vru")
-region = Rect2(240, 5136, 240, 100)
+region = Rect2(240, 5568, 240, 100)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_attack_3"]
 atlas = ExtResource("1_11vru")
-region = Rect2(480, 5184, 240, 100)
+region = Rect2(480, 5568, 240, 100)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_attack_4"]
 atlas = ExtResource("1_11vru")
-region = Rect2(0, 5280, 240, 100)
+region = Rect2(0, 5616, 240, 100)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_attack_5"]
 atlas = ExtResource("1_11vru")
-region = Rect2(240, 5280, 240, 100)
+region = Rect2(240, 5712, 240, 100)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_tvrtle_attack_6"]
 atlas = ExtResource("1_11vru")
-region = Rect2(480, 5328, 240, 100)
+region = Rect2(480, 5712, 240, 100)
 filter_clip = true
 
 [resource]
