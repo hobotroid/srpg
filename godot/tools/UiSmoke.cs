@@ -1,22 +1,18 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
 using Godot;
+using Saganrpg.Core;
 using Saganrpg.Core.Ui;
+using Saganrpg.Data;
 using Saganrpg.Ui;
 using Saganrpg.World;
+using Saganrpg.World.Objects;
 
 namespace Saganrpg.Tools
 {
-    /// <summary>A bare screen for kit checks and demo shots: boxes are added from outside.</summary>
-    public partial class TestScreen : Screen
-    {
-        public MenuBox Add(string name, Rect2I rect, MenuLayout layout, int columns = 0) => AddBox(name, rect, layout, columns);
-        public void Switch(string name) => SwitchBox(name);
-        public int OpenedCount { get; private set; }
-        public override void OnOpened() => OpenedCount++;
-    }
-
     /// <summary>Headless check of the UI kit and the screen flow. Drives screens through Screen.Press and
     /// PlayerController.SimulateTick instead of real input. Prints VERIFY OK and exits 0, else exits 1.</summary>
     public partial class UiSmoke : Node
@@ -25,6 +21,7 @@ namespace Saganrpg.Tools
         Game _game = null!;
         PlayerController _player = null!;
         readonly List<Node?> _screenChanges = new();
+        readonly List<NpcSpawn> _encounters = new();
 
         public override void _Ready()
         {
@@ -45,6 +42,7 @@ namespace Saganrpg.Tools
             _player = main.GetNode<PlayerController>("PlayerController");
             _player.SetPhysicsProcess(false); // only simulated ticks from here on
             _game.ScreenChanged += s => _screenChanges.Add(s);
+            _game.EncounterRequested += spawn => _encounters.Add(spawn);
 
             Check(_game.ScreenHost != null && _game.ScreenHost.Theme != null, "ScreenHost missing or has no theme");
 
@@ -57,6 +55,16 @@ namespace Saganrpg.Tools
             Run(nameof(ReleaseEventPresses), ReleaseEventPresses);
             Run(nameof(ReplaceScreenStaysLocked), ReplaceScreenStaysLocked);
             Run(nameof(UiBarValue), UiBarValue);
+
+            Run(nameof(TownsmanFight), TownsmanFight);
+            Run(nameof(TownsmanDecline), TownsmanDecline);
+            Run(nameof(BoxMoney), BoxMoney);
+            Run(nameof(BoxDecline), BoxDecline);
+            Run(nameof(BoxItemQuantity), BoxItemQuantity);
+            Run(nameof(BoxStaysOpenAcrossMaps), BoxStaysOpenAcrossMaps); // after BoxMoney
+            Run(nameof(BadBoxContents), BadBoxContents);
+            Run(nameof(DialogTextWraps), DialogTextWraps);
+            Run(nameof(CloseDoesNotRetrigger), CloseDoesNotRetrigger);
         }
 
         /// <summary>Runs one case; any screen it left open is closed and the lock released before the next.</summary>
@@ -295,6 +303,203 @@ namespace Saganrpg.Tools
             s.AddChild(empty);
             empty.SetValue(0, animate: false);
             Check(empty.FillFraction == 0f, $"max 0 fraction {empty.FillFraction}");
+        }
+
+        // ---- dialogs and boxes (all on mode7) ----
+
+        GameMap Map => _game.CurrentMap!;
+        T Actor<T>(string name) where T : Node => Map.Actors!.GetNode<T>(name);
+        DialogBox? Dialog => _game.CurrentScreen as DialogBox;
+
+        void Interact(MapObject target) => _game.EmitSignal(Game.SignalName.InteractRequested, target);
+
+        /// <summary>Presses <paramref name="action"/> on the open dialog (a failure if none is open).</summary>
+        void Press(string action, string when)
+        {
+            var d = Dialog;
+            if (d == null) { Fail($"{when}: no dialog open to press {action}"); return; }
+            d.Press(action);
+        }
+
+        void ExpectDialog(string text, string[] choices, string when)
+        {
+            var d = Dialog;
+            Check(d != null && d.Text == text && d.Choices.SequenceEqual(choices),
+                $"{when}: dialog '{d?.Text}' [{string.Join("|", d?.Choices ?? Array.Empty<string>())}], expected '{text}' [{string.Join("|", choices)}]");
+        }
+
+        static Rect2 BoxRegion(BoxObject box) => (box.GetNode<Sprite2D>("Sprite").Texture as AtlasTexture)?.Region ?? new Rect2();
+        static readonly Rect2 OpenRegion = new((57 % 17) * 48, (57 / 17) * 48, 48, 48);
+        static readonly Rect2 ClosedRegion = new((56 % 17) * 48, (56 / 17) * 48, 48, 48);
+
+        const string BoxmanText = "I may have something for you, but its retrieval would mean the end of my life.";
+        static readonly string[] BoxmanChoices = { "Give it to me.", "That price is too high." };
+
+        int ItemCount(string name) => _game.Party.Inventory.GetValueOrDefault(ItemCatalog.ByName(name)!.Id);
+
+        void TownsmanFight()
+        {
+            _game.ChangeMap("mode7");
+            _encounters.Clear();
+            var townsman = Actor<NpcSpawn>("Npc_townsman");
+            Interact(townsman);
+            ExpectDialog("I intend to murder you.", new[] { "Don't.", "Let's do this." }, "townsman");
+            Press("move_down", "townsman");
+            Press("accept", "townsman");
+            ExpectDialog("Agreed.", Array.Empty<string>(), "after Let's do this.");
+            Check(_encounters.Count == 0, "encounter before the last line");
+            Press("accept", "Agreed.");
+            Check(_game.CurrentScreen == null, $"screen after Agreed.: {_game.CurrentScreen?.GetType().Name}");
+            Check(_encounters.Count == 1 && _encounters[0] == townsman, $"encounters [{string.Join(",", _encounters.Select(e => e.Name))}]");
+            _player.SimulateTick(null);
+            Check(!_game.InputLocked, "input locked after the townsman dialog");
+        }
+
+        void TownsmanDecline()
+        {
+            _game.ChangeMap("mode7");
+            _encounters.Clear();
+            Interact(Actor<NpcSpawn>("Npc_townsman"));
+            Press("accept", "Don't.");
+            ExpectDialog("Alright.", Array.Empty<string>(), "after Don't.");
+            Press("accept", "Alright.");
+            Check(_game.CurrentScreen == null && _encounters.Count == 0, $"screen {_game.CurrentScreen?.GetType().Name}, encounters {_encounters.Count}");
+            _player.SimulateTick(null);
+            Check(!_game.InputLocked, "input locked after declining");
+        }
+
+        void BoxMoney()
+        {
+            _game.ChangeMap("mode7");
+            var box = Actor<BoxObject>("Box");
+            Check(!box.Opened && BoxRegion(box) == ClosedRegion, $"Box starts opened {box.Opened}, region {BoxRegion(box)}");
+            int before = _game.Party.GiftCards;
+            Interact(box);
+            ExpectDialog(BoxmanText, BoxmanChoices, "box");
+            Press("accept", "Give it to me.");
+            ExpectDialog("Cruel. Very cruel of you.", Array.Empty<string>(), "after Give it to me.");
+            Press("accept", "Cruel.");
+            var m = Regex.Match(Dialog?.Text ?? "", @"^You found (\d+) gift cards!$");
+            int n = m.Success ? int.Parse(m.Groups[1].Value) : -1;
+            Check(m.Success && n >= 1 && n <= 8, $"money message '{Dialog?.Text}'");
+            Check(_game.Party.GiftCards == before + n, $"gift cards {before} -> {_game.Party.GiftCards}, found {n}");
+            Check(box.Opened && _game.OpenedBoxes.Contains(Game.BoxKey("mode7", box)), $"box opened {box.Opened}, keys [{string.Join(",", _game.OpenedBoxes)}]");
+            Check(BoxRegion(box) == OpenRegion, $"open box region {BoxRegion(box)}");
+            Check(BoxRegion(Actor<BoxObject>("Box_2")) == ClosedRegion, $"Box_2 region changed with Box: {BoxRegion(Actor<BoxObject>("Box_2"))}");
+            Press("accept", "money message");
+            Check(_game.CurrentScreen == null, $"screen after the money message: {_game.CurrentScreen?.GetType().Name}");
+        }
+
+        void BoxDecline()
+        {
+            _game.ChangeMap("mode7");
+            var box = Actor<BoxObject>("Box_2");
+            var inventory = new Dictionary<int, int>(_game.Party.Inventory);
+            int cards = _game.Party.GiftCards;
+            Interact(box);
+            ExpectDialog(BoxmanText, BoxmanChoices, "Box_2");
+            Press("move_down", "Box_2");
+            Press("accept", "That price is too high.");
+            ExpectDialog("Thank you.", Array.Empty<string>(), "after That price is too high.");
+            Press("accept", "Thank you.");
+            Check(_game.CurrentScreen == null, $"screen after Thank you.: {_game.CurrentScreen?.GetType().Name}");
+            Check(!box.Opened && !_game.OpenedBoxes.Contains(Game.BoxKey("mode7", box)) && BoxRegion(box) == ClosedRegion, "declined box opened");
+            Check(_game.Party.Inventory.Count == inventory.Count && inventory.All(kv => _game.Party.Inventory.GetValueOrDefault(kv.Key) == kv.Value)
+                && _game.Party.GiftCards == cards, "declining changed the inventory or gift cards");
+        }
+
+        void BoxItemQuantity()
+        {
+            _game.ChangeMap("mode7");
+            var box = Actor<BoxObject>("Box_3");
+            int chips = ItemCount("Chip");
+            Interact(box);
+            Press("accept", "Give it to me.");
+            Press("accept", "Cruel.");
+            ExpectDialog("You found Chip x5!", Array.Empty<string>(), "Box_3 loot");
+            Check(ItemCount("Chip") == chips + 5, $"chips {chips} -> {ItemCount("Chip")}");
+            Check(box.Opened && BoxRegion(box) == OpenRegion, "Box_3 not opened");
+            Press("accept", "item message");
+            Check(_game.CurrentScreen == null, "screen after the item message");
+        }
+
+        void BoxStaysOpenAcrossMaps()
+        {
+            _game.ChangeMap("moon");
+            _game.ChangeMap("mode7");
+            var box = Actor<BoxObject>("Box");
+            Check(box.Opened && BoxRegion(box) == OpenRegion, $"Box after coming back: opened {box.Opened}, region {BoxRegion(box)}");
+            int cards = _game.Party.GiftCards, changes = _screenChanges.Count;
+            Interact(box);
+            Check(_game.CurrentScreen == null && _screenChanges.Count == changes, $"interacting with an opened box opened {_game.CurrentScreen?.GetType().Name}");
+            Check(_game.Party.GiftCards == cards, $"gift cards {cards} -> {_game.Party.GiftCards}");
+            Check(!_game.InputLocked, "opened box locked input");
+        }
+
+        void BadBoxContents()
+        {
+            _game.ChangeMap("mode7");
+            var bad = new BoxObject { Name = "BadBox", Contents = "item nonexistent", Size = new Vector2I(48, 48) };
+            Map.Actors!.AddChild(bad);
+            var inventory = new Dictionary<int, int>(_game.Party.Inventory);
+            Interact(bad);
+            ExpectDialog(BoxmanText, BoxmanChoices, "BadBox");
+            Press("accept", "Give it to me.");
+            Press("accept", "Cruel.");          // loot: a warning, no message
+            Check(_game.CurrentScreen == null, $"a screen after looting a bad box: '{Dialog?.Text}'");
+            Check(bad.Opened && _game.OpenedBoxes.Contains(Game.BoxKey("mode7", bad)), "bad box not opened");
+            Check(_game.Party.Inventory.Count == inventory.Count, "bad box changed the inventory");
+            _player.SimulateTick(null);
+            Check(!_game.InputLocked, "input locked after a bad box");
+        }
+
+        void DialogTextWraps()
+        {
+            _game.ChangeMap("mode7");
+            var joshua = GD.Load<CharacterData>(DataPaths.Character("joshua"));
+            var d = DialogBox.Create(DialogBox.ScriptFrom(joshua.Dialog!), _ => { }, _ => 2);
+            _game.OpenScreen(d);
+            var longest = joshua.Dialog!.Prompts.First(p => p.Type == "initial").RandomTexts[2];
+            Check(d.Text == longest, $"random pick 2 gave '{d.Text}'");
+            var box = d.Box("dialog");
+            Check(box.Position == new Vector2(20, 280) && box.Size == new Vector2(600, 125), $"dialog box at {box.Position} size {box.Size}");
+            var body = box.GetNode<Control>("Content/Scroll").GetChild<Label>(0);
+            float line = UiGraphics.UiFont.GetHeight(UiGraphics.UiFontSize);
+            Check(body.Text == longest, $"body label '{body.Text}'");
+            Check(body.Size.Y > line && body.GetLineCount() > 1, $"body height {body.Size.Y} (line {line}), lines {body.GetLineCount()}");
+            Check(body.Size.X <= box.ContentSize.X, $"body width {body.Size.X} > content {box.ContentSize.X}");
+            Check(body.Size.Y + MenuBox.TextGap == box.ItemRect(0).Position.Y,
+                $"body height {body.Size.Y} + {MenuBox.TextGap} != first choice y {box.ItemRect(0).Position.Y}");
+            Check(body.Size.Y >= body.GetLineCount() * line, $"body height {body.Size.Y} < {body.GetLineCount()} lines of {line}");
+        }
+
+        void CloseDoesNotRetrigger()
+        {
+            _game.ChangeMap("mode7");
+            var townsman = Actor<NpcSpawn>("Npc_townsman");
+            var rect = townsman.BlockerRect;
+            var leader = _game.Leader!;
+            var f = leader.FeetLocal;
+            _game.PlaceParty(new Vector2I(rect.X + rect.W / 2 - (f.X + f.W / 2), rect.Y + rect.H - f.Y + 4), Direction.Up);
+            for (int t = 0; t < 10; t++) _player.SimulateTick(Direction.Up);
+            _player.SimulateTick(null);
+            _player.AcceptPressed();
+            _player.AcceptReleased();
+            ExpectDialog("I intend to murder you.", new[] { "Don't.", "Let's do this." }, "walked-into townsman");
+            Press("accept", "Don't.");
+            ExpectDialog("Alright.", Array.Empty<string>(), "after Don't.");
+            int changes = _screenChanges.Count;
+            Press("accept", "Alright.");        // closes the dialog on key-up ...
+            _player.AcceptPressed();            // ... and the map sees the same key in the same tick
+            _player.AcceptReleased();
+            _player.SimulateTick(null);
+            Check(_game.CurrentScreen == null, $"a screen reopened: {_game.CurrentScreen?.GetType().Name} '{Dialog?.Text}'");
+            Check(_screenChanges.Count == changes + 1, $"screen changes after closing: {_screenChanges.Count - changes}");
+            Check(!_game.InputLocked, "input locked after closing");
+            // a fresh press+release does talk again
+            _player.AcceptPressed();
+            _player.AcceptReleased();
+            Check(Dialog != null && Dialog.Text == "I intend to murder you.", "a fresh accept did not reopen the dialog");
         }
     }
 }

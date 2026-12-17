@@ -328,6 +328,14 @@ namespace Saganrpg.Tools
             _player.AcceptPressed();
             _player.AcceptReleased();
             Check(_interactions.Count == 1 && _interactions[0] == joshua, $"interactions: {_interactions.Count}");
+            CloseAnyScreen();
+        }
+
+        /// <summary>Closes a screen the interaction opened (UiDirector reacts to it) and lets the unlock land.</summary>
+        void CloseAnyScreen()
+        {
+            _game.CloseScreen();
+            _player.SimulateTick(null);
         }
 
         /// <summary>Builds on Interaction (leader still against joshua). A dialog that closes on accept key-up
@@ -346,6 +354,7 @@ namespace Saganrpg.Tools
             _player.AcceptPressed();
             _player.AcceptReleased();
             Check(_interactions.Count == 1, $"fresh press+release interactions: {_interactions.Count}");
+            CloseAnyScreen();
         }
     }
 }

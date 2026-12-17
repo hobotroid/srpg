@@ -64,6 +64,8 @@ namespace Saganrpg.World
                 if (obj.Blocker is { } kind)
                     obj.CollisionHandle = Collision.Add(obj.BlockerRect, kind, obj);
                 if (obj is Movable m) _movables.Add(m);
+                if (obj is BoxObject box && Game.Instance?.OpenedBoxes.Contains(Game.BoxKey(MapName, box)) == true)
+                    box.SetOpened();
                 if (obj is NpcSpawn spawn && spawn.Character != null)
                 {
                     // NPCs stand still (master never implemented "wander"); the spawn's blocker is theirs.

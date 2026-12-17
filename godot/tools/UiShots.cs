@@ -6,6 +6,7 @@ using Godot;
 using Saganrpg.Core.Ui;
 using Saganrpg.Ui;
 using Saganrpg.World;
+using Saganrpg.World.Objects;
 
 namespace Saganrpg.Tools
 {
@@ -39,6 +40,32 @@ namespace Saganrpg.Tools
             main.GetNode<PlayerController>("PlayerController").SetPhysicsProcess(false);
 
             await Kit();
+            await Dialogs();
+        }
+
+        /// <summary>On mode7: the townsman's opening prompt with its choices, and a box's gift-card message.</summary>
+        async Task Dialogs()
+        {
+            _game.ChangeMap("mode7");
+            var actors = _game.CurrentMap!.Actors!;
+            _game.EmitSignal(Game.SignalName.InteractRequested, actors.GetNode<NpcSpawn>("Npc_townsman"));
+            if (_game.CurrentScreen is not DialogBox) { _failures++; GD.PrintErr("FAIL: townsman opened no dialog"); return; }
+            await Wait(0.3);
+            await Save("dialog-townsman.png");
+            _game.CloseScreen();
+
+            _game.EmitSignal(Game.SignalName.InteractRequested, actors.GetNode<BoxObject>("Box"));
+            _game.CurrentScreen?.Press("accept");   // "Give it to me."
+            _game.CurrentScreen?.Press("accept");   // "Cruel. Very cruel of you." -> loot
+            if (_game.CurrentScreen is not DialogBox d || !d.Text.StartsWith("You found "))
+            {
+                _failures++;
+                GD.PrintErr($"FAIL: no gift-card message ({(_game.CurrentScreen as DialogBox)?.Text})");
+                return;
+            }
+            await Wait(0.3);
+            await Save("box-message.png");
+            _game.CloseScreen();
         }
 
         /// <summary>The kit: a vertical box (text plus 3 choices), a 3-column box and a UiBar animating to 60%.</summary>
