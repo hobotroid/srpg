@@ -83,9 +83,17 @@ namespace Saganrpg.Core.Combat
             EndOfTurn(Enemies, events);
             EndOfTurn(Party, events);
 
+            Settle();
+            return events;
+        }
+
+        /// <summary>Ends an ongoing battle if a side is wiped out: Lost when the whole party is dead, else Won when every
+        /// enemy is. Run after each turn, and after HP is changed directly (the combat debug menu).</summary>
+        public void Settle()
+        {
+            if (Outcome != BattleOutcome.Ongoing) return;
             if (Party.All(c => c.IsDead)) Outcome = BattleOutcome.Lost;
             else if (Enemies.All(c => c.IsDead)) Outcome = BattleOutcome.Won;
-            return events;
         }
 
         /// <summary>Master's randomizeArray: repeatedly take the remaining action at Index(remaining).</summary>
