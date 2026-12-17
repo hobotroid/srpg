@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using Godot;
 using Saganrpg.Core;
@@ -144,6 +145,25 @@ namespace Saganrpg.World
             if (Instance == this) Instance = null;
             foreach (var a in PartyActors)
                 if (a.GetParent() == null) a.Free();
+        }
+
+        public override void _Notification(int what)
+        {
+            if (what == NotificationPredelete) DrainFinalizers();
+        }
+
+        /// <summary>Runs every pending .NET finalizer now. Godot frees this autoload while quitting, shortly before it
+        /// tears down the .NET runtime. A Godot object wrapper that was collected but not yet finalized would otherwise
+        /// be finalized on .NET's finalizer thread during that teardown, which aborts the process (exit 132, "FATAL:
+        /// Condition csharp_lang && !csharp_lang->script_bindings.is_empty()" in _instance_binding_free_callback, or a
+        /// segfault). tools/ShutdownSmoke reproduces it.</summary>
+        public static void DrainFinalizers()
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
         }
 
         public override void _Ready()
