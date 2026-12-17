@@ -62,6 +62,8 @@ namespace Saganrpg.Combat
         string _targetReturn = ActionsBox;
 
         public bool Playing { get; private set; }
+        /// <summary>True while the combat debug menu is open (debug builds only).</summary>
+        public bool DebugOpen => Box(DebugBox).Visible;
         public CombatantView ViewOf(Combatant c) => _views[c];
         public Vector2 PointerPosition => _pointer.Position;
         public bool PointerVisible => _pointer.Visible;
@@ -111,6 +113,12 @@ namespace Saganrpg.Combat
                 Visible = false,
             };
             s.AddChild(s._pointer);
+
+            // The debug menu goes last, so it draws over the fighters and the pointer.
+            s.AddBox(DebugBox, DebugRect, MenuLayout.Vertical).DefaultCancel = s.CloseDebug;
+            s.AddBox(DebugStatsBox, DebugStatsRect, MenuLayout.Vertical);
+            s.Box(DebugBox).Visible = false;
+            s.Box(DebugStatsBox).Visible = false;
             return s;
         }
 
@@ -299,6 +307,11 @@ namespace Saganrpg.Combat
 
         protected override bool OnPress(StringName action)
         {
+            if (action == "debug_overlay")
+            {
+                if (DebugKeys.DebugBuild && !Playing && !DebugOpen) OpenDebug();
+                return true;
+            }
             var box = CurrentBox;
             bool targets = box == Box(TargetsBox), party = box == Box(PartyBox);
             if (!targets && !party) return false;
@@ -386,6 +399,100 @@ namespace Saganrpg.Combat
             var parent = _selector.GetParent();
             if (parent == null) return;
             parent.MoveChild(_selector, _selector.Frame >= SelectorBehindFrom ? 0 : -1);
+        }
+
+        // ---------------------------------------------------------------- debug menu
+
+        const string DebugBox = "debug", DebugStatsBox = "debugstats";
+        public static readonly Rect2I DebugRect = new(40, 10, 130, 140);
+        public static readonly Rect2I DebugStatsRect = new(180, 10, 450, 140);
+
+        /// <summary>The box and selection the debug menu returns to.</summary>
+        string _debugReturnBox = PartyBox;
+        int _debugReturnIndex;
+
+        void OpenDebug()
+        {
+            var current = CurrentBox;
+            _debugReturnBox = current?.Name ?? PartyBox;
+            _debugReturnIndex = current?.SelectedIndex ?? 0;
+            Box(DebugBox).Visible = true;
+            Box(DebugStatsBox).Visible = true;
+            ShowDebugCommands();
+        }
+
+        void CloseDebug()
+        {
+            Box(DebugBox).Visible = false;
+            Box(DebugStatsBox).Visible = false;
+            SwitchBox(_debugReturnBox);
+            CurrentBox!.Select(_debugReturnIndex);
+            SyncIndicators();
+        }
+
+        void ShowDebugCommands()
+        {
+            var box = Box(DebugBox);
+            box.Clear();
+            box.AddMenuText("Win now", () => DebugRun("Win now", () => CombatDebug.Win(_battle)));
+            box.AddMenuText("Lose now", () => DebugRun("Lose now", () => CombatDebug.Lose(_battle)));
+            box.AddMenuText("Heal party", () => DebugRun("Heal party", () => CombatDebug.HealParty(_battle)));
+            box.AddMenuText("Kill enemy", () => ShowDebugEnemies("Kill", e => CombatDebug.Kill(_battle, e)));
+            box.AddMenuText("Hurt enemy", () => ShowDebugEnemies("Hurt", CombatDebug.Hurt));
+            RefreshDebugStats();
+            SwitchBox(DebugBox);
+            SyncIndicators();
+        }
+
+        /// <summary>The living enemies as a pick list; Z goes back to the commands.</summary>
+        void ShowDebugEnemies(string verb, Action<Combatant> act)
+        {
+            var box = Box(DebugBox);
+            box.Clear();
+            foreach (var e in _battle.Enemies.Where(e => !e.IsDead))
+            {
+                var enemy = e;
+                box.AddMenuText(enemy.Name, () => DebugRun($"{verb} {enemy.Name}", () => act(enemy)), ShowDebugCommands);
+            }
+            SwitchBox(DebugBox);
+        }
+
+        void RefreshDebugStats()
+        {
+            var stats = Box(DebugStatsBox);
+            stats.Clear();
+            stats.AddText(string.Join("\n", CombatDebug.StatsLines(_battle)));
+        }
+
+        /// <summary>Runs a debug command, logs it, and brings the fight's views up to date with the new HP: deaths,
+        /// revivals, bars and which members can be chosen. A finished battle ends the way a played turn does.</summary>
+        void DebugRun(string label, Action command)
+        {
+            var wasDead = _battle.Party.Concat(_battle.Enemies).Where(c => c.IsDead).ToHashSet();
+            command();
+            DebugLog.Write("Combat debug: " + label);
+
+            foreach (var c in _battle.Party.Concat(_battle.Enemies))
+            {
+                bool died = c.IsDead && !wasDead.Contains(c), revived = !c.IsDead && wasDead.Contains(c);
+                if (died && c.Side == Side.Enemy) _views[c].ShowDeath(() => { });
+                else if (died) _views[c].ShowDead();
+                else if (revived) _views[c].PlayFrame("combat");
+            }
+            SyncBarsToBattle();
+            var party = Box(PartyBox);
+            for (int i = 0; i < _battle.Party.Count; i++) party.SetEnabled(i, !_battle.Party[i].IsDead);
+
+            if (_battle.Outcome != BattleOutcome.Ongoing)
+            {
+                Box(DebugBox).Visible = false;
+                Box(DebugStatsBox).Visible = false;
+                InputEnabled = false;
+                SyncIndicators();
+                _onFinished(_battle.Outcome);
+                return;
+            }
+            ShowDebugCommands();
         }
 
         // ---------------------------------------------------------------- playback

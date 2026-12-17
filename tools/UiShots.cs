@@ -157,6 +157,20 @@ namespace Saganrpg.Tools
             if (screen.Playing || !screen.InputEnabled) Fail("the turn didn't finish playing within 15 s");
             if (battle.Enemies[0].Hp >= battle.Enemies[0].MaxHp) Fail("Carl's attack didn't land");
             await Save("combat-after-turn.png");
+
+            // the debug menu over the fight, after one ghost is hurt to 1 HP
+            var oldForce = DebugKeys.ForceDebugBuild;
+            DebugKeys.ForceDebugBuild = true;
+            try
+            {
+                screen.Press("debug_overlay");
+                if (!screen.DebugOpen) { Fail("the combat debug menu didn't open"); return; }
+                screen.Box("debug").Select(4); screen.Press("accept");   // Hurt enemy
+                screen.Press("accept");                                  // the first living ghost
+                await Wait(0.3);
+                await Save("combat-debug.png");
+            }
+            finally { DebugKeys.ForceDebugBuild = oldForce; }
             _game.CloseScreen();
         }
 

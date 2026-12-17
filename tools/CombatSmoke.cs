@@ -68,16 +68,25 @@ namespace Saganrpg.Tools
             Run(nameof(NoCountWhileLocked), NoCountWhileLocked);
             Run(nameof(CounterResetsAfterAFight), CounterResetsAfterAFight);
             Run(nameof(NewGameResetsTheCounter), NewGameResetsTheCounter);
+            Run(nameof(DebugOpensWhileChoosing), DebugOpensWhileChoosing);
+            Run(nameof(DebugIgnoredWhilePlaying), DebugIgnoredWhilePlaying);
+            Run(nameof(DebugIgnoredInRelease), DebugIgnoredInRelease);
+            Run(nameof(DebugWinRemovesNpc), DebugWinRemovesNpc);
+            Run(nameof(DebugLoseIsGameOver), DebugLoseIsGameOver);
+            Run(nameof(DebugHealRevives), DebugHealRevives);
+            Run(nameof(DebugKillAndHurt), DebugKillAndHurt);
         }
 
         /// <summary>Runs a case with Pace instant (unless the case changes it), and always puts Pace back to normal.</summary>
         void Run(string name, Action check)
         {
             Pace.Current = Pace.Mode.Instant;
+            DebugKeys.ForceDebugBuild = true;
             try { check(); }
             catch (Exception e) { Fail($"{name}: exception: {e}"); }
             finally
             {
+                DebugKeys.ForceDebugBuild = null;
                 Pace.Reset();
                 _game.CloseScreen();
             }
@@ -735,6 +744,143 @@ namespace Saganrpg.Tools
                 Check(_game.Encounters.Count == 0 && _game.Encounters.Threshold == 107, $"after NewGame: count {_game.Encounters.Count}, threshold {_game.Encounters.Threshold}");
             }
             finally { ResetGame(); }
+        }
+
+        // ---------------------------------------------------------------- combat debug menu
+
+        static readonly string[] DebugCommands = { "Win now", "Lose now", "Heal party", "Kill enemy", "Hurt enemy" };
+
+        void PressDebug(CombatScreen s) => s.Press("debug_overlay");
+
+        /// <summary>Picks a command in the open debug box by its label.</summary>
+        void DebugCommand(CombatScreen s, string label)
+        {
+            var box = s.Box("debug");
+            int i = box.ItemLabels.ToList().IndexOf(label);
+            Check(i >= 0 && box.Select(i), $"debug command {label} in {string.Join(",", box.ItemLabels)}");
+            s.Press("accept");
+        }
+
+        void DebugOpensWhileChoosing()
+        {
+            var (s, b) = Open(new LowRandom(), new[] { GhostData, GhostData });
+            var party = s.Box("party");
+            party.Select(1);
+            PressDebug(s);
+            var debug = s.Box("debug");
+            Check(s.DebugOpen && s.CurrentBox == debug && debug.Visible && s.Box("debugstats").Visible, "D opens the debug box");
+            Check(debug.ItemLabels.SequenceEqual(DebugCommands), $"debug commands {string.Join(",", debug.ItemLabels)}");
+            var stats = s.Box("debugstats").BodyText.Split('\n');
+            Check(stats.Length == 4 && stats[0].StartsWith("Carl  HP 100/100") && stats[2].StartsWith("File Ghost  HP"),
+                $"stats lines: {s.Box("debugstats").BodyText}");
+            s.Press("cancel");
+            Check(!s.DebugOpen && !debug.Visible && !s.Box("debugstats").Visible, "Z closes the debug box");
+            Check(s.CurrentBox == party && party.SelectedIndex == 1, $"back to the party box on Phil: {s.CurrentBox?.Name} {party.SelectedIndex}");
+
+            s.Press("accept"); s.Press("accept");   // Phil, Attack: the targets box
+            var targets = s.Box("targets");
+            targets.Select(1);
+            s.Press("debug_overlay"); // via OnPress, the same path as a key release
+            Check(s.DebugOpen && !s.PointerVisible, "debug box over the targets box hides the pointer");
+            s.Press("cancel");
+            Check(s.CurrentBox == targets && targets.SelectedIndex == 1 && targets.Visible && s.PointerVisible,
+                $"back to targets on the second ghost: {s.CurrentBox?.Name} {targets.SelectedIndex} pointer {s.PointerVisible}");
+            Check(b.Outcome == BattleOutcome.Ongoing && b.PlannedFor(b.Party[1]) == null, "opening the debug box changed nothing");
+        }
+
+        void DebugIgnoredWhilePlaying()
+        {
+            Pace.Current = Pace.Mode.Manual;
+            var (s, _) = Open(new LowRandom(), new[] { Townsman });
+            Pass(s); Pass(s);
+            Check(s.Playing, "the turn plays");
+            PressDebug(s);
+            Check(!s.DebugOpen, "D while a turn plays opened the debug box");
+            int flushes = 0;
+            while (Pace.Flush()) if (++flushes > 1000) break;
+            Check(!s.Playing && !s.DebugOpen, "debug box closed after the turn");
+        }
+
+        void DebugIgnoredInRelease()
+        {
+            DebugKeys.ForceDebugBuild = false;
+            var (s, _) = Open(new LowRandom(), new[] { Townsman });
+            PressDebug(s);
+            Check(!s.DebugOpen && s.CurrentBox == s.Box("party"), "D in a release build opened the debug box");
+        }
+
+        void DebugWinRemovesNpc()
+        {
+            try
+            {
+                var townsman = StartTownsmanFight();
+                var s = Combat;
+                Check(s != null, "fight open");
+                if (s == null) return;
+                PressDebug(s);
+                DebugCommand(s, "Win now");
+                Check(Dialog?.Text == "You've done it!", $"win dialog: {Dialog?.Text} (screen {_game.CurrentScreen?.GetType().Name})");
+                Check(_game.DefeatedNpcs.Contains(Game.NpcKey("mode7", townsman)), "townsman recorded as beaten");
+                Check(DebugLog.Lines.Count > 0 && DebugLog.Lines[^1] == "Combat debug: Win now",
+                    $"last log line: {(DebugLog.Lines.Count > 0 ? DebugLog.Lines[^1] : "(none)")}");
+            }
+            finally { ResetGame(); }
+        }
+
+        void DebugLoseIsGameOver()
+        {
+            try
+            {
+                StartTownsmanFight();
+                var s = Combat;
+                if (s == null) { Fail("fight open"); return; }
+                PressDebug(s);
+                DebugCommand(s, "Lose now");
+                Check(_game.CurrentScreen is GameOverScreen, $"screen after Lose now: {_game.CurrentScreen?.GetType().Name}");
+            }
+            finally { ResetGame(); }
+        }
+
+        void DebugHealRevives()
+        {
+            var (s, b) = Open(new LowRandom(), new[] { Townsman }, (party, _) => { party[0].Hp = 0; party[1].Hp = 10; party[1].Mp = 0; });
+            PressDebug(s);
+            DebugCommand(s, "Heal party");
+            Check(s.DebugOpen && s.Box("debugstats").BodyText.Split('\n')[0].StartsWith("Carl  HP 100/100"), "stats refreshed after Heal");
+            s.Press("cancel");
+            var party = s.Box("party");
+            Check(party.Select(0), "Carl enabled again after Heal party");
+            Check(s.HpBar(0).Value == b.Party[0].MaxHp && s.HpBar(1).Value == b.Party[1].MaxHp && s.SpBar(1).Value == b.Party[1].MaxMp,
+                $"bars after Heal: {s.HpBar(0).Value} {s.HpBar(1).Value} {s.SpBar(1).Value}");
+            Check(s.ViewOf(b.Party[0]).Sprite.Animation == "combat", $"revived Carl shows {s.ViewOf(b.Party[0]).Sprite.Animation}");
+            Check(b.Outcome == BattleOutcome.Ongoing && _outcome == null, "Heal didn't end the fight");
+        }
+
+        void DebugKillAndHurt()
+        {
+            var (s, b) = Open(new LowRandom(), new[] { GhostData, GhostData, GhostData });
+            var debug = s.Box("debug");
+            PressDebug(s);
+            DebugCommand(s, "Kill enemy");
+            Check(debug.ItemLabels.Count == 3 && debug.ItemLabels.All(l => l == "File Ghost"), $"kill list {string.Join(",", debug.ItemLabels)}");
+            s.Press("cancel");
+            Check(s.DebugOpen && debug.ItemLabels.SequenceEqual(DebugCommands), "Z in the kill list goes back to the commands");
+            DebugCommand(s, "Kill enemy");
+            debug.Select(0); s.Press("accept");
+            Check(b.Enemies[0].Hp == 0, $"ghost 0 Hp {b.Enemies[0].Hp}");
+            Check(s.DebugOpen && debug.ItemLabels.SequenceEqual(DebugCommands), "back to the commands after a kill");
+            Check(DebugLog.Lines[^1] == "Combat debug: Kill File Ghost", $"log {DebugLog.Lines[^1]}");
+            DebugCommand(s, "Kill enemy");
+            Check(debug.ItemLabels.Count == 2, $"kill list after one kill: {debug.ItemLabels.Count}");
+            s.Press("cancel");
+            DebugCommand(s, "Hurt enemy");
+            debug.Select(0); s.Press("accept");
+            Check(b.Enemies[1].Hp == 1 && b.Enemies[2].Hp > 1, $"hurt: {b.Enemies[1].Hp} {b.Enemies[2].Hp}");
+            Check(b.Outcome == BattleOutcome.Ongoing && _outcome == null, "the fight goes on");
+            DebugCommand(s, "Kill enemy"); s.Press("accept");
+            DebugCommand(s, "Kill enemy"); s.Press("accept");
+            Check(b.Outcome == BattleOutcome.Won && _outcome == BattleOutcome.Won, $"killing the last ghost wins: {b.Outcome} {_outcome}");
+            Check(!s.DebugOpen && !s.InputEnabled, "debug box closed and input off after the win");
         }
     }
 }

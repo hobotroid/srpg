@@ -75,7 +75,8 @@ namespace Saganrpg.Ui
                 if (action == a) { box.Move(d); return; }
         }
 
-        static readonly StringName[] KeyActions = { "accept", "cancel", "move_up", "move_down", "move_left", "move_right" };
+        /// <summary>debug_overlay reaches screens through <see cref="OnPress"/> only (combat's debug menu); boxes ignore it.</summary>
+        static readonly StringName[] KeyActions = { "accept", "cancel", "move_up", "move_down", "move_left", "move_right", "debug_overlay" };
 
         /// <summary>Keys pressed while this screen was current: only their releases act, so a key held down
         /// before the screen opened does nothing when it comes up.</summary>
