@@ -7,7 +7,7 @@
 - At 640×480 it looks and behaves exactly as now.
 
 **Architecture:**
-- **Rendering:** Godot's `canvas_items` stretch with `expand` aspect over a 640×480 base. The logical view becomes 853⅓×480 on 16:9.
+- **Rendering:** Godot's `canvas_items` stretch with `expand` aspect over a 640×480 base. The logical view becomes 853×480 on 16:9.
 - **View size:** `Game.ViewSize` (the root viewport's visible rect) and a `Game.ViewSizeChanged` event carry the view size.
   - The camera uses it through `CameraMath.Scroll`.
   - `Screen` lays every screen out from it, on open and on every change.
@@ -30,7 +30,7 @@
   - At a 640×480 view every existing check scene passes with no edit to its existing assertions. The only exception is the xUnit `SmallMap_NeverScrolls`, rewritten in Task 1.
   - Headless runs start with a 64×64 window, which `expand` turns into a 640×640 view. So `Game._Ready` sets `GetTree().Root.Size = new Vector2I(640, 480)` when `DisplayServer.GetName() == "headless"`.
 - **Measured facts** (Godot 4.8, headless, `canvas_items` + `expand`):
-  - setting `GetTree().Root.Size = new Vector2I(1920, 1080)` makes `GetVisibleRect().Size` = (853.33, 480), and 2560×1080 makes it (1137.8, 480);
+  - setting `GetTree().Root.Size = new Vector2I(1920, 1080)` makes `GetVisibleRect().Size` = (853, 480), and 2560×1080 makes it (1137, 480);
   - the change is synchronous, and `Root.SizeChanged` fires during the assignment.
 
   Checks set widescreen this way: 16:9 = Root.Size (1920, 1080), 21:9 = (2560, 1080). They always restore (640, 480) afterwards.
@@ -88,12 +88,12 @@
 
 - [ ] **Step 1: WalkSmoke cases.** Each sets `Root.Size` and restores (640, 480) in a `finally`.
   - `ViewIs43WhenHeadless`: `Game.ViewSize == (640, 480)`.
-  - `WideCameraShowsMore`: on mode7, leader placed at map centre, 16:9. Camera offset == `CameraMath.Scroll(centre…, 2400, 2400, 854, 480)` and `ViewSize.X` ≈ 853.33.
-  - `CameraStopsAtWideEdges`: leader at the far right of mode7, 16:9. Offset X == 2400 − 854.
-  - `CastleCentred`: change to castle at 4:3, offset == (−80, 0). At 16:9 the X offset == −((854 − 480) / 2).
+  - `WideCameraShowsMore`: on mode7, leader placed at map centre, 16:9. Camera offset == `CameraMath.Scroll(centre…, 2400, 2400, 853, 480)` and `ViewSize.X` == 853.
+  - `CameraStopsAtWideEdges`: leader at the far right of mode7, 16:9. Offset X == 2400 − 853.
+  - `CastleCentred`: change to castle at 4:3, offset == (−80, 0). At 16:9 the X offset == −((853 − 480) / 2).
   - `DungeonCentredSidewaysAtUltrawide`: dungeon at 21:9. The X offset is negative and centred. Walk down 20 ticks and the Y offset grows.
   - `ResizeMovesCamera`: on mode7, set 16:9 with no step taken. The offset is already the 16:9 value.
-  - `PanClampsToWideView`: debug pan right far past the edge at 16:9. Offset X == 2400 − 854. On castle at 16:9 a pan leaves X at the centred value.
+  - `PanClampsToWideView`: debug pan right far past the edge at 16:9. Offset X == 2400 − 853. On castle at 16:9 a pan leaves X at the centred value.
 - [ ] **Step 2:** Run WalkSmoke. Expected: the new cases FAIL.
 - [ ] **Step 3:** Implement:
   - the project settings (Global Constraints);
@@ -120,10 +120,10 @@
 - **`GameOverScreen`:** `FullView = true`. `LayOut` sizes the black background to `view` and puts the box at `BoxRect.Position + FrameOffset`.
 
 - [ ] **Step 1: UiSmoke cases** (restore 640×480 after each):
-  - `MenusCentredWhenWide`: at 16:9, open a dialog, then the P menu, then the character, equipment and shop screens, and the debug overlay (with `DebugKeys.ForceDebugBuild = true`). Each screen has `Position == (106, 0)`, which is floor((853.33 − 640) / 2), and `Size == (640, 480)`. Each one's first box keeps its 2012 local `Position`.
+  - `MenusCentredWhenWide`: at 16:9, open a dialog, then the P menu, then the character, equipment and shop screens, and the debug overlay (with `DebugKeys.ForceDebugBuild = true`). Each screen has `Position == (106, 0)`, which is floor((853 − 640) / 2), and `Size == (640, 480)`. Each one's first box keeps its 2012 local `Position`.
   - `ResizeRecentresOpenScreen`: open a dialog at 4:3 (Position (0, 0)), then switch to 16:9 (Position (106, 0)), then back (Position (0, 0)).
   - `TallViewCentresVertically`: Root.Size (640, 640) gives a dialog at (0, 80).
-  - `GameOverFillsView`: GameOverScreen at 16:9. The background is 853.33×480 and the box is at (220 + 106, 200).
+  - `GameOverFillsView`: GameOverScreen at 16:9. The background is 853×480 and the box is at (220 + 106, 200).
 - [ ] **Step 2:** Run UiSmoke. Expected: the new cases FAIL.
 - [ ] **Step 3:** Implement as specified.
 - [ ] **Step 4:** Run the build and every headless scene. Expected: all VERIFY OK.
@@ -145,7 +145,7 @@
 - [ ] **Step 1: CombatSmoke cases:**
   - `WideFightLayout`: 3 ghosts at 16:9.
     - the enemies' screen X == 50;
-    - Carl's `ScreenPosOf().X` == floor(853.33) − 640 + 542;
+    - Carl's `ScreenPosOf().X` == 853 − 640 + 542;
     - the party box Position == (10 + 106, 345);
     - the background covers the view (size ≥ view on both axes and centred);
     - the pointer over ghost 0 in the targets box is at `ScreenPosOf(ghost0) − (0, 53)`.
@@ -168,7 +168,7 @@
 - The Camera3D keeps its 60° vertical FOV, with keep-height aspect (Godot's default).
 
 - [ ] **Step 1: FlightSmoke cases:**
-  - `FlightFillsWideView`: at 16:9 the Sky and View are 853.33×480, and the Viewport is 1920×1080.
+  - `FlightFillsWideView`: at 16:9 the Sky and View are 853×480, and the Viewport is 1920×1080.
   - `ResizeWhileFlying`: take off at 4:3 (Viewport 640×480), set 16:9, and the sizes follow. Land, and the landing still works.
   - Existing cases that reference the old container node are updated only where they named it. Record that as a ruling.
 - [ ] **Step 2:** Run FlightSmoke. Expected: the new cases FAIL.
