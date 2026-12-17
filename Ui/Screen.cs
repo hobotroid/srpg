@@ -23,10 +23,55 @@ namespace Saganrpg.Ui
 
         public MenuBox? CurrentBox { get; private set; }
 
+        /// <summary>Where the centred 640x480 frame sits in the view: ((view - BaseView) / 2), floored to whole pixels.</summary>
+        public Vector2 FrameOffset { get; private set; }
+
+        /// <summary>True for a screen that fills the whole view (and lays itself out in <see cref="LayOut"/>);
+        /// false keeps the screen in the centred 640x480 frame.</summary>
+        protected virtual bool FullView => false;
+
+        /// <summary>Called after every layout (on entering the tree and on every view size change) with the view size.</summary>
+        protected virtual void LayOut(Vector2 view) { }
+
         protected Screen()
         {
             MouseFilter = MouseFilterEnum.Ignore;
-            SetAnchorsPreset(LayoutPreset.FullRect);
+            SetAnchorsPreset(LayoutPreset.TopLeft); // ApplyLayout sets Position and Size
+        }
+
+        public override void _EnterTree()
+        {
+            base._EnterTree();
+            if (Game.Instance != null) Game.Instance.ViewSizeChanged += OnViewSizeChanged;
+            ApplyLayout();
+        }
+
+        public override void _ExitTree()
+        {
+            base._ExitTree();
+            if (Game.Instance != null) Game.Instance.ViewSizeChanged -= OnViewSizeChanged;
+        }
+
+        void OnViewSizeChanged(Vector2 view) => ApplyLayout();
+
+        /// <summary>Places the screen for the current view: the centred 640x480 frame, or the whole view when
+        /// <see cref="FullView"/>; then <see cref="LayOut"/>.</summary>
+        void ApplyLayout()
+        {
+            var view = Game.Instance?.ViewSize ?? Game.BaseView;
+            var baseView = (Vector2)Game.BaseView;
+            FrameOffset = new Vector2(Mathf.Floor((view.X - baseView.X) / 2), Mathf.Floor((view.Y - baseView.Y) / 2));
+            if (FullView)
+            {
+                Position = Vector2.Zero;
+                Size = view;
+            }
+            else
+            {
+                Position = FrameOffset;
+                Size = baseView;
+            }
+            LayOut(view);
         }
 
         public MenuBox Box(string name) =>

@@ -529,7 +529,11 @@ namespace Saganrpg.Combat
             PlayEvent(0);
         }
 
-        public override void _ExitTree() => Pace.CallbackFailed -= OnPlaybackFailed;
+        public override void _ExitTree()
+        {
+            base._ExitTree();
+            Pace.CallbackFailed -= OnPlaybackFailed;
+        }
 
         /// <summary>A callback of the playing turn threw: skip the rest of the playback the way finishing the last event does.</summary>
         void OnPlaybackFailed(Exception e)

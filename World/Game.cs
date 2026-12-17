@@ -19,7 +19,7 @@ namespace Saganrpg.World
         /// <summary>The art's base size. The view is always 480 art pixels tall and widens with the window.</summary>
         public static readonly Vector2I BaseView = new(640, 480);
 
-        /// <summary>The visible rect of the root viewport, in art pixels (exact, may be fractional: 853.33 wide at 16:9).</summary>
+        /// <summary>The visible rect of the root viewport, in art pixels (whole pixels: 853 wide at 16:9).</summary>
         public Vector2 ViewSize { get; private set; } = BaseView;
 
         /// <summary>Raised after <see cref="ViewSize"/> changes (a window resize, fullscreen).</summary>

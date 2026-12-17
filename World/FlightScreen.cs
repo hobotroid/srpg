@@ -339,6 +339,7 @@ namespace Saganrpg.World
         /// <summary>Closed without landing (NewGame, or another screen forced open): put the map back as it was.</summary>
         public override void _ExitTree()
         {
+            base._ExitTree();
             if (!_landed && _map != null) ShowMap();
         }
     }

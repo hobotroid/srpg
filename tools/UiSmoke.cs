@@ -21,6 +21,7 @@ namespace Saganrpg.Tools
         int _failures;
         Game _game = null!;
         PlayerController _player = null!;
+        DebugKeys _keys = null!;
         readonly List<Node?> _screenChanges = new();
         readonly List<NpcSpawn> _encounters = new();
         /// <summary>Whether the smoke's encounter handler takes the input lock, like a real handler must.</summary>
@@ -45,6 +46,7 @@ namespace Saganrpg.Tools
             main.GetNode("CombatDirector").Free(); // these cases test the dialog-to-signal contract alone
             _player = main.GetNode<PlayerController>("PlayerController");
             _player.SetPhysicsProcess(false); // only simulated ticks from here on
+            _keys = main.GetNode<DebugKeys>("DebugKeys");
             _game.ScreenChanged += s => _screenChanges.Add(s);
             _game.EncounterRequested += spawn =>
             {
@@ -83,6 +85,11 @@ namespace Saganrpg.Tools
             Run(nameof(EquipBombOnPhilsHead), EquipBombOnPhilsHead);
             Run(nameof(EmptyInventoryEquip), EmptyInventoryEquip);
             Run(nameof(MenuKeyDoesNotRetrigger), MenuKeyDoesNotRetrigger);
+
+            Run(nameof(MenusCentredWhenWide), MenusCentredWhenWide);
+            Run(nameof(ResizeRecentresOpenScreen), ResizeRecentresOpenScreen);
+            Run(nameof(TallViewCentresVertically), TallViewCentresVertically);
+            Run(nameof(GameOverFillsView), GameOverFillsView);
         }
 
         /// <summary>Runs one case; any screen it left open is closed and the lock released before the next.</summary>
@@ -783,6 +790,119 @@ namespace Saganrpg.Tools
             Check(!_game.InputLocked, "input locked after closing");
             // a fresh press+release opens it again
             Check(OpenCharacterScreen("fresh P") != null, "a fresh P did not reopen the character screen");
+        }
+
+        // ---- widescreen layout ----
+
+        static readonly Vector2I Wide169 = new(1920, 1080);
+        static readonly Vector2 View169 = new(853, 480);
+        /// <summary>floor((853 - 640) / 2): where the 640x480 frame sits in a 16:9 view.</summary>
+        static readonly Vector2 Frame169 = new(106, 0);
+
+        /// <summary>Runs <paramref name="body"/> with the root window at <paramref name="size"/>, then restores 640x480.</summary>
+        void AtWindowSize(Vector2I size, Action body)
+        {
+            try
+            {
+                GetTree().Root.Size = size;
+                body();
+            }
+            finally { GetTree().Root.Size = Game.BaseView; }
+        }
+
+        /// <summary>The open screen sits in the centred 640x480 frame at <paramref name="offset"/>, and its first box
+        /// keeps <paramref name="firstBox"/>'s position inside it.</summary>
+        void CheckFrame(string when, Vector2 offset, Rect2I firstBox)
+        {
+            var s = _game.CurrentScreen;
+            if (s == null) { Fail($"{when}: no screen open"); return; }
+            Check(s.Position == offset && s.Size == (Vector2)Game.BaseView, $"{when}: screen at {s.Position} size {s.Size}, expected {offset} (640, 480)");
+            Check(s.FrameOffset == offset, $"{when}: FrameOffset {s.FrameOffset}, expected {offset}");
+            var box = s.GetChildren().OfType<MenuBox>().FirstOrDefault();
+            Check(box != null && box.Position == (Vector2)firstBox.Position, $"{when}: first box at {box?.Position}, expected {firstBox.Position}");
+        }
+
+        /// <summary>Closes the open screen and lets the map take input again.</summary>
+        void CloseAndTick()
+        {
+            _game.CloseScreen();
+            _player.SimulateTick(null);
+        }
+
+        void MenusCentredWhenWide()
+        {
+            _game.ChangeMap("mode7");
+            _player.SimulateTick(null);
+            AtWindowSize(Wide169, () =>
+            {
+                Check(_game.ViewSize == View169, $"view {_game.ViewSize}, expected {View169}");
+                Interact(Actor<NpcSpawn>("Npc_townsman"));
+                CheckFrame("dialog", Frame169, DialogBox.BoxRect);
+                CloseAndTick();
+
+                var cs = OpenCharacterScreen("P");
+                CheckFrame("P menu", Frame169, CharacterScreen.CharactersRect);
+                if (cs == null) return;
+                Key("accept", "EQUIPMENT");
+                Key("accept", "Carl");
+                Expect<EquipmentScreen>("equipment");
+                CheckFrame("equipment", Frame169, EquipmentScreen.CharactersRect);
+                CloseAndTick();
+
+                Interact(Actor<NpcSpawn>("Npc_joshua"));
+                Expect<ShopScreen>("Joshua");
+                CheckFrame("shop", Frame169, ShopScreen.ItemsRect);
+                CloseAndTick();
+
+                DebugKeys.ForceDebugBuild = true;
+                try
+                {
+                    _keys.Pressed("debug_overlay");
+                    _keys.Released("debug_overlay");
+                    Expect<DebugScreen>("debug overlay");
+                    CheckFrame("debug overlay", Frame169, DebugScreen.MapsRect);
+                    CloseAndTick();
+                }
+                finally { DebugKeys.ForceDebugBuild = null; }
+            });
+        }
+
+        void ResizeRecentresOpenScreen()
+        {
+            _game.ChangeMap("mode7");
+            _player.SimulateTick(null);
+            Interact(Actor<NpcSpawn>("Npc_townsman"));
+            CheckFrame("dialog at 4:3", Vector2.Zero, DialogBox.BoxRect);
+            AtWindowSize(Wide169, () => CheckFrame("dialog at 16:9", Frame169, DialogBox.BoxRect));
+            CheckFrame("dialog back at 4:3", Vector2.Zero, DialogBox.BoxRect);
+        }
+
+        void TallViewCentresVertically()
+        {
+            _game.ChangeMap("mode7");
+            _player.SimulateTick(null);
+            AtWindowSize(new Vector2I(640, 640), () =>
+            {
+                Check(_game.ViewSize == new Vector2(640, 640), $"view at 640x640 is {_game.ViewSize}");
+                Interact(Actor<NpcSpawn>("Npc_townsman"));
+                CheckFrame("dialog at 640x640", new Vector2(0, 80), DialogBox.BoxRect);
+            });
+        }
+
+        void GameOverFillsView()
+        {
+            AtWindowSize(Wide169, () =>
+            {
+                _game.OpenScreen(Combat.GameOverScreen.Create());
+                var s = Expect<Combat.GameOverScreen>("game over");
+                if (s == null) return;
+                var bg = s.GetNode<ColorRect>("Background");
+                Check(s.Position == Vector2.Zero && s.Size == View169, $"game over at {s.Position} size {s.Size}, expected (0, 0) {View169}");
+                Check(bg.Position == Vector2.Zero && bg.Size == View169, $"background at {bg.Position} size {bg.Size}, expected (0, 0) {View169}");
+                var box = s.Box("gameover");
+                var expected = (Vector2)Combat.GameOverScreen.BoxRect.Position + Frame169;
+                Check(box.Position == expected, $"game over box at {box.Position}, expected {expected}");
+            });
         }
     }
 }
