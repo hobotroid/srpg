@@ -329,7 +329,7 @@ namespace Saganrpg.Tools
                 Check(flight.LandingBlocked, $"{name}: landing not blocked at {centre}");
                 if (name == "feet on a box")
                     Check(!map.Collision.Hits(flight.Model.AirshipRect).Any(), $"{name}: the airship itself hits something");
-                Check(flight.Shadow.Modulate == Colors.Red, $"{name}: shadow {flight.Shadow.Modulate}");
+                Check(flight.ShadowShowsBlocked, $"{name}: shadow not red");
                 flight.Press("accept");
                 Check(Flight == flight, $"{name}: X closed the flight screen");
                 Check(_game.AirshipSpot == null, $"{name}: spot set to {_game.AirshipSpot}");
@@ -337,7 +337,7 @@ namespace Saganrpg.Tools
                 flight.TestPlace(ClearSpot.X, ClearSpot.Y);
                 flight.SimulateTick(false, false, false, false, false, false);
                 Check(!flight.LandingBlocked, $"{name}: still blocked back on clear ground");
-                Check(flight.Shadow.Modulate == Colors.White, $"{name}: shadow {flight.Shadow.Modulate} on clear ground");
+                Check(!flight.ShadowShowsBlocked, $"{name}: shadow still red on clear ground");
             }
             // the airship sprite follows a test placement too
             Check(flight.AirshipSprite.Position.X == ClearSpot.X && flight.AirshipSprite.Position.Z == ClearSpot.Y, $"sprite at {flight.AirshipSprite.Position}");

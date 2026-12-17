@@ -72,7 +72,7 @@ namespace Saganrpg.Tools
 
                 var rock = FlightSmoke.CastleRock(_game.CurrentMap!);
                 flight.TestPlace(rock.X, rock.Y);
-                if (!flight.LandingBlocked || flight.Shadow.Modulate != Colors.Red) Fail("landing not blocked over the castle rock");
+                if (!flight.LandingBlocked || !flight.ShadowShowsBlocked) Fail("landing not blocked over the castle rock");
                 await Wait(0.3);
                 await Save("flight-blocked.png");
 

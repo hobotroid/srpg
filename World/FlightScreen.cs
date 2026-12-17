@@ -21,7 +21,7 @@ namespace Saganrpg.World
         /// <summary>Master tile 136 (the airship) and tile 153 (its shadow) in the tileset.</summary>
         public static readonly Rect2 AirshipRegion = new(0, 384, 48, 48), ShadowRegion = new(0, 432, 48, 48);
         /// <summary>Sandy's CameraMode7 default field of view, and where the camera sits relative to the airship.</summary>
-        public const float CameraFov = 45, CameraBehind = 200, CameraAbove = 120, CameraNear = 1, CameraFar = 10000;
+        public const float CameraFov = 45, CameraBehind = 200, CameraAbove = 40, CameraNear = 1, CameraFar = 10000;
         public const float ShadowHeight = 0.5f;
 
         AirshipObject _airship = null!;
@@ -34,6 +34,9 @@ namespace Saganrpg.World
         public bool LandingBlocked { get; private set; }
         public Sprite3D AirshipSprite { get; private set; } = null!;
         public Sprite3D Shadow { get; private set; } = null!;
+        Texture2D _shadowClear = null!, _shadowBlocked = null!;
+        /// <summary>True while the shadow shows its red (landing blocked) texture.</summary>
+        public bool ShadowShowsBlocked => Shadow.Texture == _shadowBlocked;
         /// <summary>The ground texture; a 1×1 placeholder until the map has been rendered (or for good, headless).</summary>
         public MeshInstance3D Ground { get; private set; } = null!;
 
@@ -117,12 +120,11 @@ namespace Saganrpg.World
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
             };
             view.AddChild(AirshipSprite);
+            (_shadowClear, _shadowBlocked) = ShadowTextures(tileset);
             Shadow = new Sprite3D
             {
                 Name = "Shadow",
-                Texture = tileset,
-                RegionEnabled = true,
-                RegionRect = ShadowRegion,
+                Texture = _shadowClear,
                 Axis = Vector3.Axis.Y,
                 Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
                 PixelSize = 1,
@@ -140,6 +142,31 @@ namespace Saganrpg.World
                 Current = true,
             };
             view.AddChild(_camera);
+        }
+
+        /// <summary>The shadow tile as it is, and a copy with every pixel's colour set to red (alpha kept): the black
+        /// tile can't be reddened by modulate. Without the tileset's pixels (headless), two blank 48x48 stand-ins.</summary>
+        static (Texture2D Clear, Texture2D Blocked) ShadowTextures(Texture2D tileset)
+        {
+            var size = new Vector2I((int)ShadowRegion.Size.X, (int)ShadowRegion.Size.Y);
+            var sheet = tileset.GetImage();
+            Image clear;
+            if (sheet == null || sheet.IsEmpty())
+            {
+                GD.Print("FlightScreen: no tileset pixels (headless renderer?); blank shadow textures");
+                clear = Image.CreateEmpty(size.X, size.Y, false, Image.Format.Rgba8);
+            }
+            else
+            {
+                if (sheet.IsCompressed()) sheet.Decompress();
+                clear = sheet.GetRegion(new Rect2I((Vector2I)ShadowRegion.Position, size));
+                clear.Convert(Image.Format.Rgba8);
+            }
+            var red = (Image)clear.Duplicate();
+            for (int y = 0; y < size.Y; y++)
+                for (int x = 0; x < size.X; x++)
+                    red.SetPixel(x, y, new Color(1, 0, 0, clear.GetPixel(x, y).A));
+            return (ImageTexture.CreateFromImage(clear), ImageTexture.CreateFromImage(red));
         }
 
         static ImageTexture Placeholder()
@@ -221,7 +248,7 @@ namespace Saganrpg.World
 
             var leader = Leader;
             LandingBlocked = !Model.CanLand(_map.Collision, leader.FeetLocal, leader.Data.Width);
-            Shadow.Modulate = LandingBlocked ? Colors.Red : Colors.White;
+            Shadow.Texture = LandingBlocked ? _shadowBlocked : _shadowClear;
         }
 
         protected override bool OnPress(StringName action)
