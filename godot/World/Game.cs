@@ -18,7 +18,9 @@ namespace Saganrpg.World
         [Signal] public delegate void MapChangedEventHandler(string mapName);
         /// <summary>A screen opened (the screen) or closed (null).</summary>
         [Signal] public delegate void ScreenChangedEventHandler(Node? screen);
-        /// <summary>A conversation ended in a fight with <paramref name="source"/>'s character (handled by Plan 3).</summary>
+        /// <summary>A conversation ended in a fight with <paramref name="source"/>'s character (handled by Plan 3).
+        /// Input is locked (<see cref="LockInput"/>) when this is emitted and the handler owns that lock: it must
+        /// open a screen or call <see cref="UnlockInput"/>, or the map stays frozen.</summary>
         [Signal] public delegate void EncounterRequestedEventHandler(NpcSpawn source);
         /// <summary>The menu key (P) was released on the map: open the character screen.</summary>
         [Signal] public delegate void MenuRequestedEventHandler();
@@ -37,6 +39,13 @@ namespace Saganrpg.World
         /// <summary>Release the input lock, but only after the current physics tick has finished, so an
         /// accept key-up that closed a dialog can't also be seen as a fresh interaction in the same tick.</summary>
         public void UnlockInput() => _unlockPending = true;
+
+        /// <summary>Lock input now and cancel any pending unlock (e.g. one asked for by a screen that just closed).</summary>
+        public void LockInput()
+        {
+            InputLocked = true;
+            _unlockPending = false;
+        }
 
         /// <summary>Called by the PlayerController at the end of every physics tick.</summary>
         public void EndTick()
@@ -65,7 +74,8 @@ namespace Saganrpg.World
             InputLocked = true;
             _unlockPending = false; // a screen closed earlier this tick must not unlock under this one
             s.OnOpened();
-            EmitSignal(SignalName.ScreenChanged, s);
+            // OnOpened may already have closed it (an empty dialog script): then only the close is announced
+            if (CurrentScreen == s) EmitSignal(SignalName.ScreenChanged, s);
         }
 
         /// <summary>Frees the open screen and releases the input lock at the end of the tick. No-op if none is open.</summary>

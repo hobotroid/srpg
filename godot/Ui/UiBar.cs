@@ -29,7 +29,14 @@ namespace Saganrpg.Ui
             set { _label = value; if (Text is { } t) t.Text = value; }
         }
 
-        public int Max { get; set; } = 1;
+        int _max = 1;
+
+        /// <summary>Setting it redraws the current value at once (no tween).</summary>
+        public int Max
+        {
+            get => _max;
+            set { _max = value; SetValue(Value, animate: false); }
+        }
         public int Value { get; private set; } = 1;
 
         /// <summary>Current fill width as a fraction of 88; settles at floor(v/max*100)/100.</summary>

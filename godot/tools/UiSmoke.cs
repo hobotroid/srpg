@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Godot;
 using Saganrpg.Core;
+using Saganrpg.Core.Dialog;
 using Saganrpg.Core.Ui;
 using Saganrpg.Data;
 using Saganrpg.Ui;
@@ -55,9 +56,12 @@ namespace Saganrpg.Tools
             Run(nameof(ReleaseEventPresses), ReleaseEventPresses);
             Run(nameof(ReplaceScreenStaysLocked), ReplaceScreenStaysLocked);
             Run(nameof(UiBarValue), UiBarValue);
+            Run(nameof(StaticTextScrollsBack), StaticTextScrollsBack);
+            Run(nameof(EmptyScriptClosesCleanly), EmptyScriptClosesCleanly);
 
             Run(nameof(TownsmanFight), TownsmanFight);
             Run(nameof(TownsmanDecline), TownsmanDecline);
+            Run(nameof(HeldKeyReleaseIgnored), HeldKeyReleaseIgnored);
             Run(nameof(BoxMoney), BoxMoney);
             Run(nameof(BoxDecline), BoxDecline);
             Run(nameof(BoxItemQuantity), BoxItemQuantity);
@@ -309,6 +313,45 @@ namespace Saganrpg.Tools
             s.AddChild(empty);
             empty.SetValue(0, animate: false);
             Check(empty.FillFraction == 0f, $"max 0 fraction {empty.FillFraction}");
+            // changing Max redraws at the current value, without a tween
+            var hp = UiBar.Create(new Color("#00ff00"), 100, "hp");
+            s.AddChild(hp);
+            hp.SetValue(50, animate: false);
+            hp.Max = 200;
+            Check(Mathf.IsEqualApprox(hp.FillFraction, 0.25f) && hp.Value == 50, $"after Max 200: fraction {hp.FillFraction}, value {hp.Value}");
+            Check(hp.RightCapX == Mathf.Ceil(0.25f * 88 - 7), $"after Max 200: right cap at {hp.RightCapX}");
+        }
+
+        /// <summary>A box with static text above many choices: coming back to the first choice shows the text again.</summary>
+        void StaticTextScrollsBack()
+        {
+            var s = Open();
+            var box = s.Add("list", new Rect2I(20, 20, 200, 100), MenuLayout.Vertical);
+            box.AddText("Pick one of these:");
+            for (int i = 0; i < 20; i++) box.AddMenuText($"Item {i}");
+            s.Switch("list");
+            Check(box.Select(19) && box.ScrollOffset.Y > 0, $"no scroll after Select(19): {box.ScrollOffset}");
+            Check(box.Select(0), "Select(0) returned false");
+            Check(box.ScrollOffset.Y == 0, $"scroll after Select(0) with static text: {box.ScrollOffset}");
+            for (int i = 0; i < 19; i++) s.Press("move_down");
+            for (int i = 0; i < 19; i++) s.Press("move_up");
+            Check(box.SelectedIndex == 0 && box.ScrollOffset.Y == 0, $"after stepping back: selected {box.SelectedIndex}, scroll {box.ScrollOffset}");
+        }
+
+        /// <summary>A dialog whose script ends before anything is shown closes inside OpenScreen without
+        /// announcing a detached screen.</summary>
+        void EmptyScriptClosesCleanly()
+        {
+            _screenChanges.Clear();
+            var outcomes = new List<DialogOutcome>();
+            var d = DialogBox.Create(new DialogScript(Array.Empty<DialogPrompt>(), Array.Empty<DialogChoice>()), o => outcomes.Add(o));
+            _game.OpenScreen(d);
+            Check(_game.CurrentScreen == null, $"screen after an empty script: {_game.CurrentScreen?.GetType().Name}");
+            Check(_screenChanges.Count > 0 && _screenChanges[^1] == null, $"ScreenChanged [{string.Join(",", _screenChanges)}]");
+            Check(!_screenChanges.Contains(d), "ScreenChanged announced the detached dialog");
+            Check(outcomes.Count == 1 && outcomes[0] is DialogOutcome.End, $"outcomes [{string.Join(",", outcomes)}]");
+            _player.SimulateTick(null);
+            Check(!_game.InputLocked, "input locked a tick after an empty script");
         }
 
         // ---- dialogs and boxes (all on mode7) ----
@@ -350,6 +393,9 @@ namespace Saganrpg.Tools
             var townsman = Actor<NpcSpawn>("Npc_townsman");
             Interact(townsman);
             ExpectDialog("I intend to murder you.", new[] { "Don't.", "Let's do this." }, "townsman");
+            Press("cancel", "townsman");        // Z does nothing
+            ExpectDialog("I intend to murder you.", new[] { "Don't.", "Let's do this." }, "after cancel");
+            Check(Dialog != null, "cancel closed the dialog");
             Press("move_down", "townsman");
             Press("accept", "townsman");
             ExpectDialog("Agreed.", Array.Empty<string>(), "after Let's do this.");
@@ -357,8 +403,33 @@ namespace Saganrpg.Tools
             Press("accept", "Agreed.");
             Check(_game.CurrentScreen == null, $"screen after Agreed.: {_game.CurrentScreen?.GetType().Name}");
             Check(_encounters.Count == 1 && _encounters[0] == townsman, $"encounters [{string.Join(",", _encounters.Select(e => e.Name))}]");
+            // the encounter handler owns the lock: nothing unlocks until it opens a screen or calls UnlockInput
             _player.SimulateTick(null);
-            Check(!_game.InputLocked, "input locked after the townsman dialog");
+            _player.SimulateTick(null);
+            Check(_game.InputLocked, "input unlocked after the encounter request with no handler unlocking");
+            _game.UnlockInput();
+            _player.SimulateTick(null);
+            Check(!_game.InputLocked, "input locked after UnlockInput");
+        }
+
+        /// <summary>A key held down before the dialog opened is ignored when it's released.</summary>
+        void HeldKeyReleaseIgnored()
+        {
+            _game.ChangeMap("mode7");
+            Interact(Actor<NpcSpawn>("Npc_townsman"));
+            var d = Dialog;
+            if (d == null) { Fail("townsman dialog not open"); return; }
+            var box = d.Box("dialog");
+            Check(box.SelectedIndex == 0, $"starts on {box.SelectedIndex}");
+            d._UnhandledInput(new InputEventAction { Action = "move_up", Pressed = false });
+            Check(box.SelectedIndex == 0, $"a release with no press moved the selection to {box.SelectedIndex}");
+            d._UnhandledInput(new InputEventAction { Action = "move_down", Pressed = true });
+            Check(box.SelectedIndex == 0, $"key-down moved the selection to {box.SelectedIndex}");
+            d._UnhandledInput(new InputEventAction { Action = "move_down", Pressed = false });
+            Check(box.SelectedIndex == 1, $"press+release of move_down: selected {box.SelectedIndex}");
+            d._UnhandledInput(new InputEventAction { Action = "move_down", Pressed = false });
+            Check(box.SelectedIndex == 1, $"a second release without a press moved to {box.SelectedIndex}");
+            ExpectDialog("I intend to murder you.", new[] { "Don't.", "Let's do this." }, "after held keys");
         }
 
         void TownsmanDecline()

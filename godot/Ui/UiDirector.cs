@@ -78,6 +78,7 @@ namespace Saganrpg.Ui
             {
                 if (outcome is not DialogOutcome.Encounter) return;
                 GD.Print($"Encounter requested: {spawn.Character.Id}");
+                _game.LockInput(); // the dialog's close asked for an unlock: the encounter handler owns the lock now
                 _game.EmitSignal(Game.SignalName.EncounterRequested, spawn);
             }));
         }

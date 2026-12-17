@@ -312,6 +312,7 @@ namespace Saganrpg.Ui
                 float view = _content.Size.Y, y = ScrollOffset.Y;
                 if (r.End.Y > y + view) y = r.End.Y - view;
                 if (r.Position.Y < y) y = r.Position.Y;
+                if (_nav.Selected == 0) y = 0; // back on the first item: show the box's static text above it too
                 ScrollOffset = new Vector2(0, Math.Max(0, y));
             }
             _scroll.Position = -ScrollOffset;

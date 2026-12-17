@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using Godot;
 using Saganrpg.Core;
@@ -67,14 +68,26 @@ namespace Saganrpg.Ui
 
         static readonly StringName[] KeyActions = { "accept", "cancel", "move_up", "move_down", "move_left", "move_right" };
 
+        /// <summary>Keys pressed while this screen was current: only their releases act, so a key held down
+        /// before the screen opened does nothing when it comes up.</summary>
+        readonly HashSet<StringName> _pressed = new();
+
         public override void _UnhandledInput(InputEvent e)
         {
             if (Game.Instance?.CurrentScreen != this || e.IsEcho()) return;
             foreach (var action in KeyActions)
             {
+                if (e.IsActionPressed(action))
+                {
+                    _pressed.Add(action);
+                    GetViewport()?.SetInputAsHandled();
+                    return;
+                }
                 if (!e.IsActionReleased(action)) continue;
                 GetViewport()?.SetInputAsHandled();
-                Press(action);
+                if (!_pressed.Remove(action)) return;
+                try { Press(action); }
+                catch (Exception ex) { GD.PushError($"{GetType().Name} ({Name}): '{action}' threw: {ex}"); }
                 return;
             }
         }
