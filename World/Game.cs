@@ -203,6 +203,18 @@ namespace Saganrpg.World
         /// commented out; the 2009 game played it, once, from beside the swf. Here it loops.</summary>
         public AudioStreamPlayer? Music { get; private set; }
 
+        /// <summary>The M switch: false pauses the music where it is. A new game leaves it as it was.</summary>
+        public bool MusicOn { get; private set; } = true;
+
+        public void ToggleMusic()
+        {
+            MusicOn = !MusicOn;
+            if (Music != null) Music.StreamPaused = !MusicOn;
+        }
+
+        /// <summary>Debug menu switch: false stops walking from starting random fights. A new game leaves it as it was.</summary>
+        public bool RandomFights { get; set; } = true;
+
         void StartMusic()
         {
             var stream = GD.Load<AudioStreamMP3>(MusicPath);

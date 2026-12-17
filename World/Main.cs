@@ -19,6 +19,7 @@ namespace Saganrpg.World
         public override void _UnhandledInput(InputEvent e)
         {
             // Master's action keys fire on key-up.
+            if (e.IsActionReleased("toggle_music")) { Game.Instance?.ToggleMusic(); return; }
             if (!e.IsActionReleased("fullscreen")) return;
             var mode = DisplayServer.WindowGetMode();
             DisplayServer.WindowSetMode(mode == DisplayServer.WindowMode.Fullscreen || mode == DisplayServer.WindowMode.ExclusiveFullscreen

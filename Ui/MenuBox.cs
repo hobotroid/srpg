@@ -195,6 +195,14 @@ namespace Saganrpg.Ui
                 item.Size.Max(item.GetCombinedMinimumSize()));
         }
 
+        /// <summary>Renames text item <paramref name="index"/> (made by <see cref="AddMenuText"/>), keeping its place.</summary>
+        public void SetItemText(int index, string text)
+        {
+            var item = _items[index];
+            item.Text = text;
+            if (item.Node is Label label) label.Text = text;
+        }
+
         /// <summary>Enables or disables item <paramref name="index"/> (disabled: half alpha, skipped by moves). If the
         /// selected item becomes disabled, the first enabled one is selected.</summary>
         public void SetEnabled(int index, bool enabled)

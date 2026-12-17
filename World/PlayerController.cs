@@ -123,7 +123,7 @@ namespace Saganrpg.World
             if (map == null || leader == null) return;
 
             bool moved = false;
-            if (held != null && !Game.InputLocked && Game.CurrentScreen == null && map.EncounterParty.Count > 0
+            if (held != null && !Game.InputLocked && Game.CurrentScreen == null && map.EncounterParty.Count > 0 && Game.RandomFights
                 && Game.Encounters.Tick())
             {
                 leader.Stop();

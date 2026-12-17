@@ -23,6 +23,7 @@ namespace Saganrpg.Ui
             s.AddBox("status", StatusRect, MenuLayout.Vertical);
             s.AddBox("log", LogRect, MenuLayout.Vertical);
 
+            maps.AddMenuText(RandomFightsLabel(Game.Instance?.RandomFights ?? true), s.ToggleRandomFights, s.Close);
             foreach (var name in MapNames())
             {
                 var n = name;
@@ -64,7 +65,21 @@ namespace Saganrpg.Ui
         public static string StatusLine(Game game)
         {
             var pos = game.Leader?.PixelPos ?? default;
-            return $"map {game.CurrentMap?.MapName}  pos {pos.X},{pos.Y}  encounter {game.Encounters.Count}/{game.Encounters.Threshold}  locked {game.InputLocked}";
+            return $"map {game.CurrentMap?.MapName}  pos {pos.X},{pos.Y}  encounter {game.Encounters.Count}/{game.Encounters.Threshold}"
+                + $"  fights {(game.RandomFights ? "on" : "off")}  locked {game.InputLocked}";
+        }
+
+        /// <summary>The first item of the maps box: the random-fights switch.</summary>
+        public static string RandomFightsLabel(bool on) => on ? "Random fights: on" : "Random fights: off";
+
+        void ToggleRandomFights()
+        {
+            var game = Game.Instance!;
+            game.RandomFights = !game.RandomFights;
+            DebugLog.Write($"Random fights {(game.RandomFights ? "on" : "off")}");
+            var maps = Box("maps");
+            maps.SetItemText(0, RandomFightsLabel(game.RandomFights));
+            Refresh();
         }
 
         void Close() => Game.Instance!.CloseScreen();

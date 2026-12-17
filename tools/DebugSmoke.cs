@@ -62,6 +62,10 @@ namespace Saganrpg.Tools
             Run(nameof(NewGameClearsDebugState), NewGameClearsDebugState);
             Run(nameof(DataSurvivesCollection), DataSurvivesCollection);
             Run(nameof(CameraFollowsAfterLanding), CameraFollowsAfterLanding);
+            Run(nameof(MTogglesMusic), MTogglesMusic);
+            Run(nameof(PortalMarkersInDebugBuilds), PortalMarkersInDebugBuilds);
+            Run(nameof(NoPortalMarkersInRelease), NoPortalMarkersInRelease);
+            Run(nameof(MenuTurnsRandomFightsOff), MenuTurnsRandomFightsOff);
         }
 
         /// <summary>Pinned data must load again after the managed wrapper's local is dropped and the GC runs
@@ -157,7 +161,7 @@ namespace Saganrpg.Tools
             string expected = string.Join("\n", Enumerable.Range(3, 12).Select(i => $"line {i}"));
             Check(screen.Box("log").BodyText == expected, $"log '{screen.Box("log").BodyText}'");
             var p = _game.Leader!.PixelPos;
-            string status = $"map mode7  pos {p.X},{p.Y}  encounter {_game.Encounters.Count}/{_game.Encounters.Threshold}  locked True";
+            string status = $"map mode7  pos {p.X},{p.Y}  encounter {_game.Encounters.Count}/{_game.Encounters.Threshold}  fights on  locked True";
             Check(screen.Box("status").BodyText == status, $"status '{screen.Box("status").BodyText}', expected '{status}'");
             Check(_game.Encounters.Threshold is >= 100 and <= 199, $"threshold {_game.Encounters.Threshold}");
             DebugLog.Clear();
@@ -174,6 +178,7 @@ namespace Saganrpg.Tools
             if (screen == null) { Fail("no overlay"); return; }
             var maps = screen.Box("maps");
             var expected = MapList.Names.OrderBy(n => n, StringComparer.Ordinal).ToList();
+            expected.Insert(0, DebugScreen.RandomFightsLabel(true)); // the switch comes first, then every map
             Check(maps.ItemLabels.SequenceEqual(expected), $"maps {string.Join(",", maps.ItemLabels)}");
             Check(screen.CurrentBox == maps, "maps box is not current");
             int castle = expected.IndexOf("castle");
@@ -187,6 +192,92 @@ namespace Saganrpg.Tools
             Check(leader.PixelPos == arrival, $"leader at {leader.PixelPos}, default arrival {arrival}");
             _player.SimulateTick(null);
             Check(!_game.InputLocked, "input locked after warp");
+        }
+
+        static InputEventKey KeyUp(Key k) => new() { Keycode = k, Pressed = false };
+
+        /// <summary>M (on key-up, like F) pauses the music and resumes it, in any build and over any screen.</summary>
+        void MTogglesMusic()
+        {
+            var music = _game.Music;
+            Check(music != null && music.Playing && !music.StreamPaused && _game.MusicOn, "music not playing at the start");
+            if (music == null) return;
+            _main._UnhandledInput(KeyUp(Key.M));
+            Check(!_game.MusicOn && music.StreamPaused, $"after M: on {_game.MusicOn} paused {music.StreamPaused}");
+            Tap("debug_overlay");
+            Check(_game.CurrentScreen is DebugScreen, "no overlay");
+            _main._UnhandledInput(KeyUp(Key.M));
+            Check(_game.MusicOn && !music.StreamPaused, "M over a screen did not turn it back on");
+            _game.NewGame();
+            Check(_game.MusicOn && !music.StreamPaused, "a new game changed the music switch");
+            _main._UnhandledInput(KeyUp(Key.M));
+            _game.NewGame();
+            Check(!_game.MusicOn && music.StreamPaused, "a new game turned the music back on");
+            _main._UnhandledInput(KeyUp(Key.M));
+        }
+
+        /// <summary>Debug builds mark every map exit faintly, with where it goes, without the collision view.</summary>
+        void PortalMarkersInDebugBuilds()
+        {
+            DebugKeys.ForceDebugBuild = true;
+            foreach (var mapName in new[] { "mode7", "plane2", "dungeon" })
+            {
+                _game.ChangeMap(mapName);
+                var portals = _game.CurrentMap!.Actors!.GetChildren().OfType<Portal>().ToList();
+                var markers = _view.PortalMarkers.ToList();
+                Check(portals.Count > 0, $"{mapName}: no portals to mark");
+                Check(markers.Count == portals.Count, $"{mapName}: {markers.Count} markers for {portals.Count} portals");
+                foreach (var p in portals)
+                    Check(markers.Any(m => m.Rect == new Rect2(p.Position, p.Size) && m.Label == p.Destination),
+                        $"{mapName}: no marker for {p.Name} to {p.Destination}");
+            }
+            Check(!_game.DebugShowCollision && _view.DrawnRects == 0, "markers turned the collision view on");
+            Check(CollisionView.PortalMarkerFill.A <= 0.25f, $"marker fill not faint: {CollisionView.PortalMarkerFill.A}");
+        }
+
+        void NoPortalMarkersInRelease()
+        {
+            DebugKeys.ForceDebugBuild = false;
+            Check(!_view.PortalMarkers.Any(), "markers in a release build");
+        }
+
+        /// <summary>The overlay's first item switches random fights off and on; off, walking never starts one.</summary>
+        void MenuTurnsRandomFightsOff()
+        {
+            DebugKeys.ForceDebugBuild = true;
+            try
+            {
+                Check(_game.RandomFights, "random fights off at the start");
+                Tap("debug_overlay");
+                var screen = (DebugScreen)_game.CurrentScreen!;
+                var maps = screen.Box("maps");
+                Check(maps.SelectedIndex == 0 && maps.ItemLabels[0] == DebugScreen.RandomFightsLabel(true), $"first item {maps.ItemLabels[0]}");
+                screen.Press("accept");
+                Check(!_game.RandomFights, "accept did not turn random fights off");
+                Check(_game.CurrentScreen == screen && maps.ItemLabels[0] == DebugScreen.RandomFightsLabel(false), $"after: {maps.ItemLabels[0]}");
+                Check(screen.Box("status").BodyText.Contains("fights off"), $"status: {screen.Box("status").BodyText}");
+                screen.Press("cancel");
+                _player.SimulateTick(null);
+
+                int fights = 0;
+                Game.RandomEncounterRequestedEventHandler counter = () => fights++;
+                _game.RandomEncounterRequested += counter;
+                try
+                {
+                    _game.EncounterRandom = new MasterRandom(() => 0); // the lowest threshold
+                    _game.NewGame();
+                    _game.ChangeMap("mode7");
+                    _player.SimulateTick(null);
+                    Check(!_game.RandomFights, "a new game turned random fights back on");
+                    for (int t = 0; t < 400; t++) _player.SimulateTick(t / 40 % 2 == 0 ? Direction.Left : Direction.Right);
+                    Check(fights == 0, $"{fights} fights with random fights off");
+                    _game.RandomFights = true;
+                    for (int t = 0; t < 400 && fights == 0; t++) _player.SimulateTick(t / 40 % 2 == 0 ? Direction.Left : Direction.Right);
+                    Check(fights == 1, $"{fights} fights after turning them back on");
+                }
+                finally { _game.RandomEncounterRequested -= counter; }
+            }
+            finally { _game.RandomFights = true; }
         }
 
         void CTogglesCollisionView()
