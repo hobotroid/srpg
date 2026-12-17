@@ -37,8 +37,10 @@ view of the sheet.
 
 ## Non-goals
 
-- Balancing. Stats are placeholders: regular enemies a step above the townsman (HP ~50–80, Level 1–3);
-  bosses about the File Ghost's attack, more HP (HP 400–800, Level 6–9). Tuning comes later.
+- Balancing. *(My call.)* Where the 2012 data has stats (TVrtle, Chickitten, Weener Weeners, Maymum
+  Bebek's HP 5000), they stay, as the names do. New entries get placeholders: the purple Chickitten copies
+  the yellow one; Flitch and Moon Pig get roughly the File Ghost's attack with HP 400–800, Level 6–9.
+  Tuning comes later.
 - New combat mechanics (status effects, area attacks). The broadcast blast and saw are visuals on a normal
   attack.
 - Overworld walking animations for the bosses. On maps they stand still (their idle can play).
@@ -54,11 +56,16 @@ view of the sheet.
 
 - New frames are drawn by a generator script (`tools/art/`, Python + PIL, like the row-1 restyle), from the
   existing art: re-posed parts, offset copies, added effects. Rerunnable, so frames can be tweaked.
-- They go into the sheet's empty (transparent) cells. If space runs out, the sheet grows taller; existing
-  cells never move (every map and frame resource addresses them by position).
+- They go into the sheet's empty cells: fully transparent and not referenced by any frame resource, map or
+  UI tile. If space runs out, the sheet grows taller (new rows at the bottom); existing cells never move
+  (every map and frame resource addresses them by position). New regions clip (filter_clip), like the rest.
+- Within one animation every frame has the same canvas size, anchored top-left like the existing frames,
+  so hops, bobs and scuttles are drawn as offsets inside that canvas and don't jitter. The character's
+  Width/Height (used for layout, the hit "pow" and the death slide) stay the size of the creature itself.
 - Painted creatures (Maymum, Flitch) are the hardest; new limbs are drawn to match as closely as practical.
-- The user sees preview sheets (each animation's frames side by side, plus an animated look if practical)
-  before the frames are wired in.
+- *(My call, on timing.)* The user sees preview sheets (each animation's frames side by side, plus an
+  animated look if practical) together with the first build that has them, not as a stop in the middle of
+  the work. Because the generator is rerunnable, any frame the user dislikes is redrawn afterwards.
 - Idle motion (hops, bobbing, scuttling) is drawn into the frames on a larger canvas where needed, so
   combat code stays frame-driven.
 
@@ -66,22 +73,30 @@ view of the sheet.
 
 - **Idle:** the `combat` animation loops (it already plays on combat views); new idles are multi-frame
   `combat` animations with their own speeds.
-- **Attack:** if an enemy's frames have an `attack` animation, its attack plays that animation once (in
-  place of the weapon swing), then returns to `combat`. Hit and damage timing as now. Enemies without one
-  are unchanged.
+- **Attack:** *(my call)* the enemy still steps forward as now. Then, if its frames have an `attack`
+  animation, that plays once at its own frame speed in place of the weapon swing, and the hit lands when it
+  ends (as the hit lands after the weapon swing now); then back to `combat` and the step back. Enemies
+  without one are unchanged. Pace's instant mode skips it like every other animation.
 - The TVrtle's light cone and Flitch's swipe may draw beyond the enemy's normal box; that is fine.
-- Fight layout handles sizes up to the largest boss (Flitch, 288×240) beside other enemies; a boss fights
-  alone.
+- A boss fights alone. Fight layout must fit the largest boss (Flitch, 288×240) on the enemy side at 4:3
+  without overlapping the party or the bottom panel; if today's placement doesn't, the builder adjusts
+  enemy placement for large enemies (checked at 4:3 and 16:9). The TVrtle's cone and Flitch's swipe may
+  overlap the gap between the sides; they must not cover the party panel.
 
 ## Where they appear
 
-- **Random fights on mode7:** the map currently has one fixed group (3 File Ghosts). It gets a list of
-  possible groups, one picked at random per fight: 1–3 of the regular enemies, mixed, plus the existing
-  ghost group. Other maps keep their single group unless the builder finds it simpler to move them to the
-  same mechanism.
+- **Random fights on mode7:** the map currently has one fixed group (3 File Ghosts). *(My call.)* It gets
+  a list of possible groups, picked with equal odds per fight: the existing ghost group, plus about five
+  groups of 1–3 regular enemies, mixed (for example 2 TVrtles; a yellow and a purple Chickitten; Weener
+  Weeners and a Chickitten). The pick draws from the fight's random source, not the step counter's, so
+  encounter timing is unchanged. Other maps keep their single group; both shapes are supported (a map
+  with no list uses its single group).
 - **Bosses in the world:** Maymum Bebek in dungeon2; Flitch and Moon Pig on the moon. Each is a visible
   character; talking to them (accept) opens a short line and starts the fight, like the townsman. Beaten,
-  they stay gone (the existing defeated-NPC record).
+  they stay gone (the existing defeated-NPC record, which is keyed by map and NPC, so beating a boss on the
+  test map doesn't remove it from its real map).
+- *(My call.)* On maps a boss is drawn with its combat art at full size, standing still (its idle may
+  play), with a collision box at its base sized so it blocks without filling the room.
 - **Test map:** the existing `test` map gets all three bosses standing in a row near the arrival point,
   same behaviour, so the user can walk from one to the next. Defeated ones stay gone until a new game.
 
@@ -91,6 +106,9 @@ view of the sheet.
   - every enemy alone (all six, plus the File Ghost and townsman);
   - every random group defined on any map (named by map and members).
   Accept starts that fight at once (the pixelate plays as usual). Cancel goes back to the menu.
+- *(My call.)* Fights from the menu have no map character behind them, so winning one never marks a boss
+  defeated. The group list is gathered by loading each map's encounter data in the debug build.
+- Two entries can share a name (the two Chickittens), so list entries show the id too.
 - Works in debug builds only, like the rest of the menu.
 
 ## Checks
