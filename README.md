@@ -1,0 +1,41 @@
+# Saganrpg
+
+A small top-down RPG, first written in Flash/AS3 in 2012 and now ported to Godot.
+
+The original ActionScript version lives on the `as3` branch, and the 2013 FlashPunk rewrite on `flashpunk`.
+
+## Running it
+
+1. Install Godot 4.8 **.NET** and the .NET SDK (10 or newer).
+2. Open this folder in Godot and import `project.godot`.
+3. Press F5.
+
+Controls: arrow keys to move, X to talk or confirm, Z to go back, P for the menu, F for fullscreen.
+
+## Layout
+
+| Folder | What's in it |
+|--------|--------------|
+| `Core/` | Plain C# game rules: combat, dialog, movement. It doesn't depend on Godot. |
+| `World/`, `Ui/`, `Combat/` | The Godot side: maps and actors, menus and screens, and the battle screen. |
+| `maps/`, `data/`, `assets/` | Map scenes, character/item/spell resources, graphics and fonts. |
+| `tools/` | Headless check scenes, each of which prints `VERIFY OK` on success. |
+| `tests/` | xUnit tests for `Core/`. |
+| `docs/` | The port's design and plans. |
+
+## Checks
+
+Run the unit tests:
+
+```
+dotnet test tests
+```
+
+Run the check scenes. `$GODOT` is the console build of Godot, such as `Godot_v4.8-stable_mono_win64_console.exe`:
+
+```
+dotnet build Saganrpg.csproj
+$GODOT --headless --path . res://tools/VerifyData.tscn
+```
+
+The other check scenes are `ImportSmoke`, `WalkSmoke`, `UiSmoke` and `CombatSmoke`. `UiShots` saves screenshots (`-- --out <dir>`) and needs a window, so run it without `--headless`.
