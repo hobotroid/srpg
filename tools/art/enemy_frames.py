@@ -4,7 +4,8 @@ write their SpriteFrames (data/frames/*.tres) and previews (docs/art/enemies/).
 Every frame is built from the creature's own pixels in the sheet: cut-out parts are moved, re-posed or redrawn
 in the creature's palette. Cut-outs turn by majority vote over a 4x upscale (rotate_majority) and get a clean
 one-pixel outline (clean_cutout), so nothing is smoothed and every colour is the source's own. (The one
-exception is the whirr of Flitch's saw, whose streaks lighten its gold and whose blur trails its teeth.)
+exceptions are Flitch's saw: the whirr, whose streaks lighten its gold, whose swooshes are the swipe's white
+and lavender and whose blur trails its teeth; and the shadow of the slot it turns in.)
 
     tvrtle             combat: a hover            attack: the screen flares, a light cone fans out and fades
     chickitten(_purple) combat: a hop (crouch, up about 10 px, land)
@@ -12,9 +13,10 @@ exception is the whirr of Flitch's saw, whose streaks lighten its gold and whose
     maymum             combat: his right arm (the visible one) slowly rises into a gesture at the party;
                                the painted forearm and hand turn about a drawn elbow, at a few held angles
     flitch             combat: an eased bob       attack: the right arm swipes; both: his gold saw turns on
-                               its own axle in his crotch, its teeth running out from under his belt, down the
-                               near edge, round and back up under it (slowly with a mild whirr in the idle;
-                               revving up, with a stronger whirr and a blur, in the attack)
+                               its own axle in a slot in his crotch, its teeth running out from under his belt,
+                               down the near edge, round and back up under it; only the saw and the air below
+                               it move (slowly, whirring, in the idle; revving up, whirring harder and with a
+                               blur, in the attack)
     moon_pig           combat: a fast scuttle back and forth on busily alternating legs
 
 Placement: frames go into 48-px cells that are fully transparent and referenced by nothing (no region in
@@ -634,9 +636,13 @@ FL_FAR_LIT = 0.2                  # ... and of the far rim, for a tooth's upper 
 FL_STREAK_EVERY = 2               # teeth from one whirr streak to the next along the rim
 FL_GOLD, FL_GOLD_DK, FL_WHITE = (237, 208, 71, 255), (211, 161, 62, 255), (255, 255, 255, 255)
 # the whirr's streaks lighten the face: (head, tail) over each of its golds
-FL_STREAK = {FL_GOLD: (lerp(FL_GOLD, FL_WHITE, 0.6), lerp(FL_GOLD, FL_WHITE, 0.3)),
-             FL_GOLD_DK: (lerp(FL_GOLD_DK, FL_WHITE, 0.45), lerp(FL_GOLD_DK, FL_WHITE, 0.22))}
+FL_STREAK = {FL_GOLD: (lerp(FL_GOLD, FL_WHITE, 0.8), lerp(FL_GOLD, FL_WHITE, 0.45)),
+             FL_GOLD_DK: (lerp(FL_GOLD_DK, FL_WHITE, 0.65), lerp(FL_GOLD_DK, FL_WHITE, 0.35))}
 FL_SMEAR_NEAR = lerp(FL_GOLD, FL_WHITE, 0.35)     # the teeth's blur trailing into the near rim's gullets
+FL_GULLET = (58, 38, 12, 255)     # a gullet seen into the slot the saw turns in: deep shadow
+FL_AIR = 9                        # px out from the tip line the air below the saw can whirr
+FL_ARC_EVERY = 2                  # teeth from one whirr arc in the air to the next
+FL_SWOOSH_EDGE = (214, 206, 246)  # a swoosh's outer edge: the swipe's lavender
 
 
 def _layers(m):
@@ -769,6 +775,29 @@ class FlitchSaw:
         # legs, never the rivets' gold and white
         self.behind = inpaint(still, self.redraw | (near4 & (white | gold | gold_dk)))
         self.front, self.envelope = front, envelope
+        # the saw turns in a slot sunk in his body: where it meets him, flesh or belt, its edge stays put (an
+        # outline along the tip line) and a gullet shows the slot's shadow, so nothing of him moves but the saw.
+        # Only below him, in the air between his legs, do its gullets open.
+        self.free = envelope & ~front & (self.behind[..., 3] == 0)
+        self.slot_line = envelope & ~front & np.all(self.behind == np.array(BLACK, np.uint8), axis=2)
+        outside = ~envelope & ~front
+        static = np.where(self.redraw[..., None], self.behind, still)
+        alpha = static[..., 3]
+        self.rim_edge = envelope & ~front & (_n4(outside & (alpha == 255)) > 0)
+        # the air round the free rim (reached through air only), with each pixel's distance out from the tip
+        # line and place along the rim
+        open_air = outside & (alpha == 0)
+        reach = envelope & ~front & (_n4(open_air) > 0)
+        for _ in range(FL_AIR):
+            reach |= (_n4(reach) > 0) & open_air
+        self.air = reach & open_air
+        ay, ax = np.nonzero(self.air)
+        d = np.hypot(ax[:, None] + 0.5 - samp[None, :, 0], ay[:, None] + 0.5 - samp[None, :, 1])
+        nearest = d.argmin(axis=1)
+        self.air_dist = np.zeros((H, W))
+        self.air_dist[ay, ax] = d[np.arange(len(ay)), nearest]
+        self.air_along = np.zeros((H, W))
+        self.air_along[ay, ax] = along[nearest]
         self.light = np.array(FL_LIGHT) / math.hypot(*FL_LIGHT)
 
     def disc(self, phase):
@@ -782,16 +811,21 @@ class FlitchSaw:
         dy, dx = np.gradient(b)
         return -(dx * self.light[0] + dy * self.light[1]) / (np.hypot(dx, dy) + 1e-9)
 
-    def draw(self, img, phase, streaks=(), streak_len=0.0, smear=0.0, speed=0.0):
+    def draw(self, img, phase, streaks=(), streak_len=0.0, smear=0.0, speed=0.0, arcs=(), arc_rate=1.0):
         """img with the saw `phase` teeth round. The whirr: streaks are the depths (px in from the tips) of light
         streaks along the face that run with the teeth, one every FL_STREAK_EVERY teeth and streak_len of that
         long; smear is how strongly the teeth's gold trails into the gullets they leave, turning `speed` teeth
-        a frame."""
+        a frame; arcs are (px out from the tips, length, width, strength) of white crescents swooshing round
+        the free rim in the air below it, one every FL_ARC_EVERY teeth, running arc_rate times as fast as the
+        teeth."""
         m = self.disc(phase)
         k = _layers(m)
         fac = self.facing(m)
         out = img.copy()
         out[self.redraw] = self.behind[self.redraw]
+        slot = self.envelope & ~self.front & ~m & ~self.free
+        out[slot] = FL_GULLET
+        out[slot & (self.rim_edge | self.slot_line)] = BLACK
         vis = m & ~self.front
         out[vis] = self.face[vis]
         near, far = vis & self.near, vis & ~self.near
@@ -814,12 +848,26 @@ class FlitchSaw:
                 out[head & under] = hi
         if smear > 0 and speed > 0:
             cover = sum(self.disc(phase - speed * t).astype(float) for t in (0.25, 0.5, 0.75, 1.0)) / 4
-            trail = (cover > 0) & ~m & self.redraw
+            trail = (cover > 0) & ~m & self.redraw & ~self.rim_edge
             blur = canvas(out.shape[1], out.shape[0])
             blur[trail & self.near] = FL_SMEAR_NEAR
             blur[trail & ~self.near] = FL_GOLD_DK
             blur[trail, 3] = np.round(255 * smear * cover[trail]).astype(np.uint8)
             over(out, blur)
+        if arcs:
+            whirr = canvas(out.shape[1], out.shape[0])
+            for j, (off, length, width, strength) in enumerate(arcs):
+                t = ((self.air_along - phase * arc_rate) / FL_ARC_EVERY - j / len(arcs)) % 1.0 / length
+                live = self.air & (t < 1)
+                w = 1 + (width - 1) * np.sin(np.pi * np.clip(t, 0, 1)) ** 0.8   # thickest midway
+                on = live & (self.air_dist >= off - 0.5) & (self.air_dist < off - 0.5 + w)
+                edge = on & (self.air_dist >= off + w - 1.5) & (w >= 2)       # its outer edge, lavender
+                a = np.round(255 * strength * np.clip(0.3 + 0.7 * t, 0, 1)).astype(np.uint8)  # the head leads
+                for mask, rgb in ((on & ~edge, (255, 255, 255)), (edge, FL_SWOOSH_EDGE)):
+                    stronger = mask & (a > whirr[..., 3])
+                    whirr[stronger, :3] = rgb
+                    whirr[stronger, 3] = a[stronger]
+            over(out, whirr)
         return out
 
 
@@ -861,12 +909,14 @@ def flitch(sheet):
         over(c, img, 0, dy)
         return c
 
-    # ---- combat: an eased bob, the saw idling round a sixth of a tooth a frame (two teeth a loop) with a
-    # mild whirr
+    # ---- combat: an eased bob, the saw idling round a sixth of a tooth a frame (two teeth a loop), whirring:
+    # light streaks on its face and swooshes in the air below it (three times as fast, so they too loop)
     bob = []
     for i in range(12):
         lift = int(round(2 - 2 * math.cos(2 * math.pi * i / 12)))
-        bob.append(Frame(on_canvas(saw.draw(still, i / 6, streaks=(10,), streak_len=0.3), W0, -lift)))
+        spun = saw.draw(still, i / 6, streaks=(8, 14), streak_len=0.45,
+                        arcs=((2, 0.6, 3, 1.0), (6, 0.45, 2, 0.75)), arc_rate=3.0)
+        bob.append(Frame(on_canvas(spun, W0, -lift)))
 
     # ---- attack
     def slash(img, start, end, fade):
@@ -912,8 +962,12 @@ def flitch(sheet):
         deg, rev, arc, fade = poses[i // 2]
         speed = 0.1 + 0.28 * rev
         phase += speed
-        body = saw.draw(armless, phase, streaks=(9, 14) if rev >= 0.8 else (10,), streak_len=0.2 + 0.25 * rev,
-                        smear=0.55 * rev, speed=speed)
+        # (the swooshes run half as fast again as the teeth: any faster and at full rev they would seem to
+        # jump back)
+        body = saw.draw(armless, phase, streaks=(7, 11, 15) if rev >= 0.8 else (8, 14), streak_len=0.3 + 0.3 * rev,
+                        smear=0.55 * rev, speed=speed,
+                        arcs=((2, 0.5 + 0.25 * rev, 2 + 2 * rev, 1.0), (6, 0.4 + 0.2 * rev, 2 + rev, 0.6 + 0.3 * rev)),
+                        arc_rate=1.5)
         over(body, rotate(forearm, elbow, deg))
         img = on_canvas(body, WIDE, LIFT)
         if arc:
