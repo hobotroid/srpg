@@ -226,13 +226,18 @@ namespace Saganrpg.Combat
             var m = _battle.Party[slot];
             if (m.IsDead) return;
             _member = m;
+            FillActions(m);
+            ShowActions();
+        }
+
+        void FillActions(Combatant m)
+        {
             var actions = Box(ActionsBox);
             actions.Clear();
             actions.AddMenuText("Attack", () => StartTargets(t => new AttackAction(m, t), Side.Enemy, ActionsBox));
             actions.AddMenuText("Science", ShowScience, enabled: m.Spells.Any(sp => CombatRules.CanCast(m, sp)));
             actions.AddMenuText("Things", ShowThings, enabled: _battle.UsableItems(m).Count > 0);
             actions.AddMenuText("Pass", () => Planned(new PassAction(m)));
-            ShowActions();
         }
 
         void ShowActions() => ShowPopup(ActionsBox);
@@ -425,7 +430,18 @@ namespace Saganrpg.Combat
         {
             Box(DebugBox).Visible = false;
             Box(DebugStatsBox).Visible = false;
-            SwitchBox(_debugReturnBox);
+            // A command may have changed who is alive and what can be afforded: rebuild the popups before going back.
+            if (_member != null && _debugReturnBox != PartyBox)
+            {
+                int actionsIndex = Box(ActionsBox).SelectedIndex;
+                FillActions(_member);
+                Box(ActionsBox).Select(actionsIndex);
+                if (_debugReturnBox == TargetsBox) ShowTargets(_targetSide);
+                else if (_debugReturnBox == ScienceBox) ShowScience();
+                else if (_debugReturnBox == ThingsBox) ShowThings();
+                else ShowActions();
+            }
+            else SwitchBox(_debugReturnBox);
             CurrentBox!.Select(_debugReturnIndex);
             SyncIndicators();
         }

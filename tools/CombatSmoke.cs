@@ -75,6 +75,7 @@ namespace Saganrpg.Tools
             Run(nameof(DebugLoseIsGameOver), DebugLoseIsGameOver);
             Run(nameof(DebugHealRevives), DebugHealRevives);
             Run(nameof(DebugKillAndHurt), DebugKillAndHurt);
+            Run(nameof(DebugCloseRefreshesPopups), DebugCloseRefreshesPopups);
         }
 
         /// <summary>Runs a case with Pace instant (unless the case changes it), and always puts Pace back to normal.</summary>
@@ -881,6 +882,29 @@ namespace Saganrpg.Tools
             DebugCommand(s, "Kill enemy"); s.Press("accept");
             Check(b.Outcome == BattleOutcome.Won && _outcome == BattleOutcome.Won, $"killing the last ghost wins: {b.Outcome} {_outcome}");
             Check(!s.DebugOpen && !s.InputEnabled, "debug box closed and input off after the win");
+        }
+
+        /// <summary>Z out of the debug menu rebuilds the popup it returns to: a killed enemy is no longer a target, and
+        /// spells the heal made affordable are enabled.</summary>
+        void DebugCloseRefreshesPopups()
+        {
+            var (s, b) = Open(new LowRandom(), new[] { GhostData, GhostData }, (party, _) => party[0].Mp = 0);
+            s.Press("accept");                       // Carl: actions
+            var actions = s.Box("actions");
+            Check(!actions.Select(1), "Science disabled with 0 MP");
+            actions.Select(0); s.Press("accept");    // Attack: targets
+            var targets = s.Box("targets");
+            targets.Select(0);
+            PressDebug(s);
+            DebugCommand(s, "Kill enemy");
+            s.Box("debug").Select(0); s.Press("accept");   // the first ghost
+            DebugCommand(s, "Heal party");
+            s.Press("cancel");
+            Check(s.CurrentBox == targets && b.Enemies[0].IsDead, $"back in targets: {s.CurrentBox?.Name}");
+            Check(!targets.Select(0) && targets.SelectedIndex == 1, $"the dead ghost is still a target (selected {targets.SelectedIndex})");
+            Check(s.PointerVisible, "pointer over the living ghost");
+            s.Press("cancel");                       // back to actions
+            Check(s.CurrentBox == actions && actions.Select(1), "Science enabled after Heal party");
         }
     }
 }
