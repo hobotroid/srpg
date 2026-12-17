@@ -52,6 +52,8 @@ namespace Saganrpg.Combat
         readonly Dictionary<Combatant, CombatantView> _views = new();
         readonly List<UiBar> _hpBars = new(), _spBars = new();
         Node2D _stage = null!;
+        /// <summary>The party's views, under the stage: moved so the party keeps its distance from the right edge.</summary>
+        Node2D _partySide = null!;
         Sprite2D _pointer = null!;
         AnimatedSprite2D _selector = null!;
 
@@ -65,6 +67,14 @@ namespace Saganrpg.Combat
         /// <summary>True while the combat debug menu is open (debug builds only).</summary>
         public bool DebugOpen => Box(DebugBox).Visible;
         public CombatantView ViewOf(Combatant c) => _views[c];
+        /// <summary>Where <paramref name="c"/>'s home is on the screen: the stage's position, plus its side's (the
+        /// party side moves to the right edge of a wide view), plus the view's 2012 home.</summary>
+        public Vector2 ScreenPosOf(Combatant c)
+        {
+            var view = _views[c];
+            var side = view.GetParent() == _partySide ? _partySide.Position : Vector2.Zero;
+            return _stage.Position + side + view.Home;
+        }
         public Vector2 PointerPosition => _pointer.Position;
         public bool PointerVisible => _pointer.Visible;
         public bool SelectorVisible => _selector.Visible && _selector.IsInsideTree();
@@ -86,8 +96,10 @@ namespace Saganrpg.Combat
             });
             s._stage = new Node2D { Name = "Stage" };
             s.AddChild(s._stage);
-            s.PlaceColumn(battle.Enemies, enemyData, EnemyX);
-            s.PlaceColumn(battle.Party, partyData, PartyX);
+            s._partySide = new Node2D { Name = "PartySide" };
+            s._stage.AddChild(s._partySide);
+            s.PlaceColumn(s._stage, battle.Enemies, enemyData, EnemyX);
+            s.PlaceColumn(s._partySide, battle.Party, partyData, PartyX);
             s._selector = new AnimatedSprite2D { Name = "Selector", Centered = false, SpriteFrames = SelectorFrames(), Visible = false };
             s._selector.FrameChanged += s.OrderSelector;
             s._stage.AddChild(s._selector); // moves under the selected member's view (see SyncIndicators)
@@ -122,15 +134,34 @@ namespace Saganrpg.Combat
             return s;
         }
 
-        /// <summary>One side's column: each fighter under the last, the column centred vertically on the screen.</summary>
-        void PlaceColumn(IReadOnlyList<Combatant> side, IReadOnlyList<CharacterData> data, float x)
+        protected override bool FullView => true;
+
+        /// <summary>The background covers the view; enemies stay at the left edge and the party moves to the right edge
+        /// (by moving their containers: the views keep their 2012 local positions, so a turn playing through a resize
+        /// isn't thrown off); the boxes keep their place in the centred 640x480 frame.</summary>
+        protected override void LayOut(Vector2 view)
+        {
+            if (_stage == null) return; // not built yet: Create builds everything before the screen enters the tree
+            var bg = GetNode<TextureRect>("Background");
+            float k = Math.Max(view.X / ScreenSize.X, view.Y / ScreenSize.Y);
+            bg.Size = ScreenSize * k;
+            bg.Position = (view - bg.Size) / 2;
+            _stage.Position = new Vector2(0, FrameOffset.Y);
+            _partySide.Position = new Vector2(Mathf.Floor(view.X) - ScreenSize.X, 0);
+            foreach (var (box, rect) in BoxRects) Box(box).Position = rect.Position + FrameOffset;
+            SyncIndicators();
+        }
+
+        /// <summary>One side's column under <paramref name="parent"/>: each fighter under the last, the column centred
+        /// vertically on the 640x480 stage.</summary>
+        void PlaceColumn(Node2D parent, IReadOnlyList<Combatant> side, IReadOnlyList<CharacterData> data, float x)
         {
             float y = ScreenSize.Y / 2 - data.Take(side.Count).Sum(d => d.Height) / 2f;
             for (int i = 0; i < side.Count; i++)
             {
                 var view = CombatantView.Create(data[i], CombatSetup.WeaponData(side[i]), side[i]);
                 view.Place(new Vector2(x, y));
-                _stage.AddChild(view);
+                parent.AddChild(view);
                 _views[side[i]] = view;
                 y += data[i].Height;
             }
@@ -371,8 +402,7 @@ namespace Saganrpg.Combat
                 var target = SideList(_targetSide)[box.SelectedIndex];
                 if (!target.IsDead)
                 {
-                    var home = _views[target].Home;
-                    _pointer.Position = new Vector2(home.X, home.Y - UiGraphics.Tile48Size - PointerGap);
+                    _pointer.Position = ScreenPosOf(target) - new Vector2(0, UiGraphics.Tile48Size + PointerGap);
                     _pointer.Visible = true;
                 }
             }
@@ -411,6 +441,14 @@ namespace Saganrpg.Combat
         const string DebugBox = "debug", DebugStatsBox = "debugstats";
         public static readonly Rect2I DebugRect = new(40, 10, 130, 140);
         public static readonly Rect2I DebugStatsRect = new(180, 10, 450, 140);
+
+        /// <summary>Every box with its 2012 rect in the 640x480 frame. Declared after DebugRect and
+        /// DebugStatsRect: static fields initialise in order.</summary>
+        static readonly (string Box, Rect2I Rect)[] BoxRects =
+        {
+            (PartyBox, PartyRect), (ActionsBox, ActionsRect), (ScienceBox, ListRect), (ThingsBox, ThingsRect),
+            (TargetsBox, ListRect), (DebugBox, DebugRect), (DebugStatsBox, DebugStatsRect),
+        };
 
         /// <summary>The box and selection the debug menu returns to.</summary>
         string _debugReturnBox = PartyBox;

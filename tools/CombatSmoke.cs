@@ -45,6 +45,8 @@ namespace Saganrpg.Tools
 
             Run(nameof(SetupFromParty), SetupFromParty);
             Run(nameof(Layout), Layout);
+            Run(nameof(WideFightLayout), WideFightLayout);
+            Run(nameof(ResizeMidTurn), ResizeMidTurn);
             Run(nameof(MenuFlow), MenuFlow);
             Run(nameof(TargetMode), TargetMode);
             Run(nameof(FullTurn), FullTurn);
@@ -145,6 +147,80 @@ namespace Saganrpg.Tools
             var (g, gb) = Open(new LowRandom(), new[] { GhostData, GhostData, GhostData });
             for (int i = 0; i < 3; i++)
                 Check(Near(g.ViewOf(gb.Enemies[i]).Position, new Vector2(50, 96 + 96 * i)), $"ghost {i} at {g.ViewOf(gb.Enemies[i]).Position}");
+        }
+
+        // ---- widescreen layout ----
+
+        static readonly Vector2I Wide169 = new(1920, 1080);
+        static readonly Vector2 View169 = new(853, 480);
+        /// <summary>floor((853 - 640) / 2): where the 640x480 frame sits in a 16:9 view.</summary>
+        static readonly Vector2 Frame169 = new(106, 0);
+
+        /// <summary>Runs <paramref name="body"/> with the root window at <paramref name="size"/>, then restores 640x480.</summary>
+        void AtWindowSize(Vector2I size, Action body)
+        {
+            try
+            {
+                GetTree().Root.Size = size;
+                body();
+            }
+            finally { GetTree().Root.Size = Game.BaseView; }
+        }
+
+        /// <summary>At 16:9 the enemies stay at the left edge, the party moves to the right edge, the panel and boxes
+        /// keep their place in the centred 640x480 frame and the background covers the whole view.</summary>
+        void WideFightLayout()
+        {
+            AtWindowSize(Wide169, () =>
+            {
+                Check(_game.ViewSize == View169, $"view {_game.ViewSize}, expected {View169}");
+                var (s, b) = Open(new LowRandom(), new[] { GhostData, GhostData, GhostData });
+                Check(s.Position == Vector2.Zero && s.Size == View169, $"screen at {s.Position} size {s.Size}");
+                for (int i = 0; i < 3; i++)
+                    Check(s.ScreenPosOf(b.Enemies[i]).X == 50, $"ghost {i} on screen at {s.ScreenPosOf(b.Enemies[i])}");
+                Check(s.ScreenPosOf(b.Party[0]).X == 853 - 640 + 542, $"carl on screen at {s.ScreenPosOf(b.Party[0])}");
+                Check(s.ViewOf(b.Party[0]).Position == new Vector2(542, 192), $"carl's view keeps its local position, at {s.ViewOf(b.Party[0]).Position}");
+                var partyBox = s.Box("party");
+                Check(partyBox.Position == new Vector2(10 + 106, 345), $"party box at {partyBox.Position}");
+
+                var bg = s.GetNode<TextureRect>("Background");
+                Check(bg.Size.X >= View169.X && bg.Size.Y >= View169.Y, $"background size {bg.Size} doesn't cover {View169}");
+                Check(Near(bg.Position, (View169 - bg.Size) / 2), $"background at {bg.Position}, size {bg.Size}: not centred");
+
+                s.Press("accept");   // Carl
+                s.Press("accept");   // Attack
+                Check(s.CurrentBox == s.Box("targets") && s.Box("targets").SelectedIndex == 0, "targets open on ghost 0");
+                Check(s.Box("targets").Position == new Vector2(122 + 106, 352), $"targets box at {s.Box("targets").Position}");
+                Check(s.PointerVisible && Near(s.PointerPosition, s.ScreenPosOf(b.Enemies[0]) - new Vector2(0, 53)),
+                    $"pointer {s.PointerVisible} at {s.PointerPosition}, ghost 0 at {s.ScreenPosOf(b.Enemies[0])}");
+                s.Press("move_right");
+                Check(Near(s.PointerPosition, s.ScreenPosOf(b.Party[0]) - new Vector2(0, 53)),
+                    $"pointer at {s.PointerPosition}, carl at {s.ScreenPosOf(b.Party[0])}");
+            });
+        }
+
+        /// <summary>The view goes 16:9 while a turn's animation is under way: the turn still ends normally, Carl ends at
+        /// home, and the panel is in the 16:9 frame.</summary>
+        void ResizeMidTurn()
+        {
+            Pace.Current = Pace.Mode.Manual;
+            AtWindowSize(Game.BaseView, () =>
+            {
+                var (s, b) = Open(new LowRandom(), new[] { Townsman });
+                s.Press("accept"); s.Press("accept"); s.Press("accept");               // Carl attacks the townsman
+                s.Press("accept"); s.Box("actions").Select(3); s.Press("accept");     // Phil passes
+                Check(s.Playing && !s.InputEnabled, $"turn started: playing {s.Playing} input {s.InputEnabled}");
+                Check(b.Party.Concat(b.Enemies).Any(c => s.ViewOf(c).Position != s.ViewOf(c).Home), "someone has stepped out when the view changes");
+                GetTree().Root.Size = Wide169;
+                int flushes = 0;
+                while (Pace.Flush()) if (++flushes > 1000) { Fail("Pace.Flush never ran dry"); break; }
+                Check(flushes > 0, "playback waited on Pace");
+                Check(!s.Playing && s.InputEnabled, $"after playback: playing {s.Playing} input {s.InputEnabled}");
+                var carl = s.ViewOf(b.Party[0]);
+                Check(carl.Position == carl.Home, $"carl at {carl.Position}, home {carl.Home}");
+                Check(s.Box("party").Position == new Vector2(116, 345), $"party box at {s.Box("party").Position}");
+                Check(s.ScreenPosOf(b.Party[0]).X == 853 - 640 + 542, $"carl on screen at {s.ScreenPosOf(b.Party[0])}");
+            });
         }
 
         void MenuFlow()
