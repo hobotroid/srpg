@@ -93,6 +93,11 @@ namespace Saganrpg.Combat
         /// a last one that clears it). A frame marked Hide hides the character while it shows.</summary>
         public void ShowAttack(Action then)
         {
+            if (HasAttackAnimation)
+            {
+                PlayAttackAnimation(then);
+                return;
+            }
             var frames = _weapon.Frames;
             void Step(int k)
             {
@@ -112,6 +117,26 @@ namespace Saganrpg.Combat
                 Pace.After(this, WeaponFrameSeconds, () => Step(k + 1));
             }
             Pace.After(this, WeaponFrameSeconds, () => Step(0));
+        }
+
+        /// <summary>True when the character's frames have an <c>attack</c> animation, which then replaces the weapon swing.</summary>
+        public bool HasAttackAnimation => Sprite.SpriteFrames?.HasAnimation("attack") == true;
+
+        /// <summary>Plays <c>attack</c> once at its own speed, then <c>combat</c> again and <paramref name="then"/>. The wait
+        /// is a <see cref="Pace"/> timer as long as the animation (not its AnimationFinished signal, which would never
+        /// come while tests step Pace by hand), so Instant pace goes straight back to <c>combat</c>.</summary>
+        void PlayAttackAnimation(Action then)
+        {
+            var frames = Sprite.SpriteFrames!;
+            double seconds = 0;
+            for (int i = 0, n = frames.GetFrameCount("attack"); i < n; i++) seconds += frames.GetFrameDuration("attack", i);
+            double speed = frames.GetAnimationSpeed("attack") * Math.Abs(Sprite.SpeedScale);
+            Sprite.Play("attack");
+            Pace.After(this, speed > 0 ? seconds / speed : 0, () =>
+            {
+                PlayFrame("combat");
+                then();
+            });
         }
 
         /// <summary>The "pow" tile centred on the character for 300 ms while it shakes by up to 4 px.</summary>

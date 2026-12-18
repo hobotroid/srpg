@@ -81,6 +81,9 @@ namespace Saganrpg.Tools
             Run(nameof(DebugCloseRefreshesPopups), DebugCloseRefreshesPopups);
             Run(nameof(TransitionsOffWhenHeadless), TransitionsOffWhenHeadless);
             Run(nameof(PixelateIntoFight), PixelateIntoFight);
+            Run(nameof(AttackAnimationPlaysOnAttack), AttackAnimationPlaysOnAttack);
+            Run(nameof(NoAttackAnimationStillSwings), NoAttackAnimationStillSwings);
+            Run(nameof(IdleLoops), IdleLoops);
         }
 
         /// <summary>Runs a case with Pace instant (unless the case changes it), and always puts Pace back to normal.</summary>
@@ -919,6 +922,66 @@ namespace Saganrpg.Tools
             int flushes = 0;
             while (Pace.Flush()) if (++flushes > 1000) break;
             Check(!s.Playing && !s.DebugOpen, "debug box closed after the turn");
+        }
+
+        static Sprite2D WeaponOf(CombatantView v) => v.GetNode<Sprite2D>("Body/Weapon");
+
+        /// <summary>A TVrtle attacks: its sprite plays <c>attack</c> (the weapon never shows) until the timer ends, then
+        /// <c>combat</c> again; a whole turn ends on <c>combat</c>.</summary>
+        void AttackAnimationPlaysOnAttack()
+        {
+            Pace.Current = Pace.Mode.Manual;
+            var (s, b) = Open(new LowRandom(), new[] { DataCache.Character("tvrtle") });
+            var view = s.ViewOf(b.Enemies[0]);
+            Check(view.HasAttackAnimation, "tvrtle has an attack animation");
+            bool done = false;
+            view.ShowAttack(() => done = true);
+            Check(view.Sprite.Animation == "attack" && view.Sprite.IsPlaying() && !done, $"during the swing: {view.Sprite.Animation}, done {done}");
+            Check(!WeaponOf(view).Visible, "weapon visible during the attack animation");
+            Pace.Flush();
+            Check(done && view.Sprite.Animation == "combat", $"after the swing: {view.Sprite.Animation}, done {done}");
+            Check(!WeaponOf(view).Visible, "weapon visible after the attack animation");
+
+            bool sawAttack = false, sawWeapon = false;
+            Pass(s); Pass(s);
+            int flushes = 0;
+            while (Pace.Flush()) { sawAttack |= view.Sprite.Animation == "attack"; sawWeapon |= WeaponOf(view).Visible; if (++flushes > 1000) break; }
+            Check(!s.Playing && view.Sprite.Animation == "combat" && !sawWeapon, $"after the turn: {view.Sprite.Animation}, weapon seen {sawWeapon}");
+            Check(b.Party.Any(c => c.Hp < c.MaxHp), "the tvrtle's attack played");
+
+            Pace.Current = Pace.Mode.Instant;
+            done = false;
+            view.ShowAttack(() => done = true);
+            Check(done && view.Sprite.Animation == "combat", $"instant pace: done {done}, {view.Sprite.Animation}");
+        }
+
+        /// <summary>The File Ghost has no attack animation, so a weapon with frames still swings as before (the ghost's own
+        /// Fists have none, so the view is built with Nunchucks).</summary>
+        void NoAttackAnimationStillSwings()
+        {
+            Pace.Current = Pace.Mode.Manual;
+            var (s, b) = Open(new LowRandom(), new[] { GhostData });
+            var nunchucks = ItemCatalog.ByName("Nunchucks")!;
+            Check(nunchucks.Frames.Count > 0, "Nunchucks have swing frames");
+            var view = CombatantView.Create(GhostData, nunchucks, b.Enemies[0]);
+            s.AddChild(view);
+            Check(!view.HasAttackAnimation, "ghost has no attack animation");
+            bool done = false;
+            view.ShowAttack(() => done = true);
+            Check(!done && view.Sprite.Animation != "attack", "the swing waits on Pace");
+            Pace.Flush();
+            var weapon = WeaponOf(view);
+            Check(done && weapon.Texture != null, $"the weapon sprite showed a frame: done {done}");
+            Check(view.Sprite.Visible && !weapon.Visible, "weapon swing leaves the ghost visible and the weapon hidden");
+        }
+
+        void IdleLoops()
+        {
+            var (s, b) = Open(new LowRandom(), new[] { DataCache.Character("chickitten") });
+            var sprite = s.ViewOf(b.Enemies[0]).Sprite;
+            Check(sprite.Animation == "combat" && sprite.IsPlaying(), $"chickitten idle: {sprite.Animation} playing {sprite.IsPlaying()}");
+            Check(sprite.SpriteFrames!.GetFrameCount("combat") > 1, "chickitten combat has one frame");
+            Check(sprite.SpriteFrames.GetAnimationLoopMode("combat") != SpriteFrames.LoopMode.None, "chickitten combat does not loop");
         }
 
         void DebugIgnoredInRelease()
