@@ -22,6 +22,8 @@ namespace Saganrpg.World
 
         public AnimatedSprite2D Sprite => GetNode<AnimatedSprite2D>("Sprite");
 
+        const int BaseBand = 48;
+
         public static MapCharacter Create(CharacterData data)
         {
             var c = GD.Load<PackedScene>(ScenePath).Instantiate<MapCharacter>();
@@ -29,6 +31,12 @@ namespace Saganrpg.World
             c.Name = DataPaths.Slug(data.Id);
             c.Sprite.SpriteFrames = data.Frames;
             c.Sprite.Visible = data.Frames != null;
+            // Characters are drawn by their base: the top of their bottom 48 px (where a boss's blocker starts), so the
+            // party passes in front of or behind a tall boss by its feet, not its head. The art itself stays put.
+            int lift = Mathf.Max(0, data.Height - BaseBand);
+            c.YSortEnabled = true;
+            c.Sprite.Position = new Vector2(0, lift);
+            c.Sprite.Offset = new Vector2(0, -lift);
             c.Stop();
             return c;
         }

@@ -64,6 +64,7 @@ namespace Saganrpg.Tools
             Reachability();
             DefeatedNpcNotSpawned();
             RemoveNpcOnLiveMap();
+            BossSortsByItsBase();
             NewGameResets();
             DebugKeyRequestsEncounter();
             DebugKeyNotWhileLocked();
@@ -241,6 +242,27 @@ namespace Saganrpg.Tools
             Check(!NpcBlockerAt(rect), "RemoveNpc: blocker remains");
             Check(Freed(spawned), "RemoveNpc: character not freed");
             Check(Freed(spawn), "RemoveNpc: spawn not freed");
+        }
+
+        /// <summary>A boss is drawn by its base (the top of its bottom 48 px, where its blocker starts), not its top: the
+        /// leader just above Flitch's blocker is behind his art, just below it is in front.</summary>
+        void BossSortsByItsBase()
+        {
+            _game.ChangeMap("test");
+            var spawn = Objects<NpcSpawn>(Map).First(n => n.Character?.Id == "flitch");
+            var flitch = spawn.Spawned!;
+            var rect = spawn.BlockerRect;
+            var f = Leader.FeetLocal;
+            int x = rect.X + rect.W / 2 - (f.X + f.W / 2);
+            _game.PlaceParty(new Vector2I(x, rect.Y - (f.Y + f.H) - 2), Direction.Down);
+            float boss = flitch.Sprite.GlobalPosition.Y, above = Leader.Sprite.GlobalPosition.Y;
+            Check(boss > above, $"BossSort: leader above Flitch's base sorts at {above}, Flitch at {boss}: he should draw in front");
+            Check(Mathf.IsEqualApprox(boss, rect.Y), $"BossSort: Flitch sorts at {boss}, expected his blocker's top {rect.Y}");
+            _game.PlaceParty(new Vector2I(x, rect.Y + rect.H - f.Y + 2), Direction.Up);
+            float below = Leader.Sprite.GlobalPosition.Y;
+            Check(boss < below, $"BossSort: leader below Flitch's base sorts at {below}, Flitch at {boss}: the leader should draw in front");
+            Check(flitch.Sprite.Position.Y + flitch.Sprite.Offset.Y == 0, "BossSort: Flitch's art moved");
+            Check(flitch.GlobalPosition.Y == spawn.Position.Y, "BossSort: Flitch moved");
         }
 
         void NewGameResets()
