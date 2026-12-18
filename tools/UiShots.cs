@@ -58,6 +58,50 @@ namespace Saganrpg.Tools
             await DebugOverlay();
             await Widescreen();
             await Bosses();
+            await Enemies();
+        }
+
+        static readonly string[] EnemyIds = { "tvrtle", "chickitten", "chickitten_purple", "dogs", "maymum", "flitch", "moon_pig" };
+
+        /// <summary>Each new enemy fighting alone, at 16:9 (an 853x480 view): <c>enemy-&lt;id&gt;-idle.png</c>; the two with an
+        /// own attack animation (tvrtle, flitch) also halfway through it: <c>enemy-&lt;id&gt;-attack.png</c>.</summary>
+        async Task Enemies()
+        {
+            var player = _main.GetNode<PlayerController>("PlayerController");
+            try
+            {
+                await AtWindowSize(new Vector2I(1706, 960));
+                foreach (var id in EnemyIds)
+                {
+                    _game.NewGame();
+                    var data = DataCache.Character(id);
+                    var (screen, battle) = OpenFight(new[] { data });
+                    await Wait(0.3);
+                    await Save($"enemy-{id}-idle.png");
+                    var view = screen.ViewOf(battle.Enemies[0]);
+                    if (view.HasAttackAnimation != (id == "tvrtle" || id == "flitch")) Fail($"{id}: attack animation is {view.HasAttackAnimation}");
+                    if (view.HasAttackAnimation)
+                    {
+                        var frames = view.Sprite.SpriteFrames!;
+                        double seconds = 0;
+                        for (int i = 0, n = frames.GetFrameCount("attack"); i < n; i++) seconds += frames.GetFrameDuration("attack", i);
+                        seconds /= frames.GetAnimationSpeed("attack");
+                        view.ShowAttack(() => { });
+                        await Wait(seconds / 2);
+                        if (view.Sprite.Animation != "attack") Fail($"{id}: not mid-attack ({view.Sprite.Animation})");
+                        await Save($"enemy-{id}-attack.png");
+                        await Wait(seconds);
+                    }
+                    _game.CloseScreen();
+                }
+            }
+            finally
+            {
+                if (_game.CurrentScreen != null) _game.CloseScreen();
+                _game.NewGame();
+                await AtWindowSize(Game.BaseView);
+                player.SimulateTick(null);
+            }
         }
 
         /// <summary>The test map's three bosses in a row, in a 21:9 window (a 1120x480 view) so all of them fit.</summary>
@@ -234,15 +278,21 @@ namespace Saganrpg.Tools
         /// <summary>Opens a fight against 3 File Ghosts and picks Carl: his actions box should be open.</summary>
         (CombatScreen Screen, Battle Battle) OpenGhostFight()
         {
+            var ghost = DataCache.Character("file ghost");
+            var (screen, battle) = OpenFight(new[] { ghost, ghost, ghost });
+            screen.Press("accept");   // Carl
+            return (screen, battle);
+        }
+
+        /// <summary>Opens a fight of the party against <paramref name="enemies"/> (the screen is on the first party member's turn).</summary>
+        (CombatScreen Screen, Battle Battle) OpenFight(CharacterData[] enemies)
+        {
             var party = _game.Party;
             var members = party.Members.ToList();
-            var ghost = DataCache.Character("file ghost");
-            var enemies = new[] { ghost, ghost, ghost };
             var battle = new Battle(members.Select((m, i) => CombatSetup.FromMember(m, party, i)).ToList(),
                 enemies.Select((e, i) => CombatSetup.FromEnemy(e, i)).ToList(), party.Inventory, CombatSetup.Items(), new LowRandom());
             var screen = CombatScreen.Create(battle, members, enemies, _ => { });
             _game.OpenScreen(screen);
-            screen.Press("accept");   // Carl
             return (screen, battle);
         }
 
