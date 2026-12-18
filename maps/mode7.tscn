@@ -177,12 +177,13 @@ tile_map_data = PackedByteArray("AAASAAEAAQAGABcAAAATAAEAAQAHABcAAAAUAAEAAQAIABc
 tile_set = ExtResource("2_ret6l")
 
 [node name="Ship" type="Node2D" parent="Actors"]
-position = Vector2(960, 480)
+position = Vector2(960, 838)
 script = ExtResource("90_ship")
 Place = 1
 Size = Vector2i(336, 432)
 
 [node name="Sprite" type="Sprite2D" parent="Actors/Ship"]
+position = Vector2(0, -358)
 texture = ExtResource("91_shiptex")
 centered = false
 

@@ -74,12 +74,13 @@ DropsDisc = true
 Size = Vector2i(192, 96)
 
 [node name="Ship" type="Node2D" parent="Actors"]
-position = Vector2(912, 768)
+position = Vector2(912, 1126)
 script = ExtResource("90_ship")
 Place = 0
 Size = Vector2i(336, 432)
 
 [node name="Sprite" type="Sprite2D" parent="Actors/Ship"]
+position = Vector2(0, -358)
 texture = ExtResource("91_shiptex")
 centered = false
 

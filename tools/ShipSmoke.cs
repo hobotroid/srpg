@@ -45,6 +45,7 @@ namespace Saganrpg.Tools
             Run(nameof(NewGameClearsShipState), NewGameClearsShipState);
             Run(nameof(ShipStandsWhereItIs), ShipStandsWhereItIs);
             Run(nameof(DoorsLeadBothWays), DoorsLeadBothWays);
+            Run(nameof(ShipSortsByItsBase), ShipSortsByItsBase);
             Run(nameof(DoorArrivalsCanWalkAway), DoorArrivalsCanWalkAway);
             Run(nameof(FightsAboardUntilPowered), FightsAboardUntilPowered);
             Run(nameof(BridgeLightingFollowsPower), BridgeLightingFollowsPower);
@@ -143,6 +144,27 @@ namespace Saganrpg.Tools
             _game.NewGame();
             _game.ChangeMap("ship");
             Check(FindShip(_game.CurrentMap!) == null, "ship on the bridge");
+        }
+
+        /// <summary>The ship y-sorts by its base (the bottom of its body), so Carl behind the stalk is drawn under it and Carl by the door over it.</summary>
+        void ShipSortsByItsBase()
+        {
+            foreach (var at in new[] { ShipPlace.Moon, ShipPlace.Overworld })
+            {
+                _game.NewGame();
+                _game.ShipAt = at;
+                _game.ChangeMap(ShipRules.MapOf(at));
+                var ship = FindShip(_game.CurrentMap!);
+                if (ship == null) { Fail($"no ship for {at}"); continue; }
+                var sprite = ship.GetNode<Sprite2D>("Sprite");
+                var body = ship.BlockerRect;
+                Check(Mathf.RoundToInt(ship.Position.Y) == body.Y + body.H, $"{at}: sort y {ship.Position.Y} is not the body's base {body.Y + body.H}");
+                var top = ship.Position + sprite.Position;
+                Check(Mathf.RoundToInt(top.Y) == ship.TopLeft.Y && Mathf.RoundToInt(top.X) == ship.TopLeft.X, $"{at}: picture at {top}, expected {ship.TopLeft}");
+                Check(sprite.Texture.GetHeight() == 432 && Mathf.RoundToInt(top.Y) + 432 > body.Y + body.H, $"{at}: picture does not reach below the base");
+                var door = FindDoor(_game.CurrentMap!)!;
+                Check(door.BlockerRect.Y >= body.Y + body.H - 8, $"{at}: door is not at the base");
+            }
         }
 
         void DoorsLeadBothWays()
