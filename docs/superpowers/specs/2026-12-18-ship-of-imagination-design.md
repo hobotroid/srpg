@@ -153,3 +153,58 @@ moon and the overworld.
   - the disc on the ground;
   - the disc message.
 - The full build, tests and check scenes, then a debug build.
+
+---
+
+## Revision 1: the *Cosmos* bridge (2026-12-18)
+
+### Intent
+The user wants the bridge to look like the bridge of the Ship of the Imagination in *Cosmos*. In their words: "try to
+replicate it exactly. or as close as you can. and remember to use our existing art style". They sent four photos of
+the set. They also want the ship big: "extend the ship so it is longer and scrolls back ... we want this ship to be
+big". This replaces the bridge's look and layout. What the bridge does (fights, discs, console, travel, door) stays
+as it is.
+
+### What the player sees (approved as a mock-up; drawn by `tools/art/bridge_art.py`)
+- **A long, tall hall**, 15 tiles wide. From the door you see the galaxy pentagon and the hall running north. The
+  console and the screen are about a screen further on, and the camera scrolls to them.
+- **The far wall (north).** A deep, pale, bevelled surround holds a big viewscreen. The screen is a wide, irregular
+  hexagon. Above it are an arch, a crossbeam, and ribs that converge on the apex.
+- **The side walls.** They are splayed so their inner faces show. Bowed ribs, one every 2 tiles, lean toward the
+  screen, cables hang in the panels between them, and a low bench runs along the foot.
+- **The floor.** Pale and faceted, with seams converging on the console and a pool of light around it.
+- **The console.** One angular desk with a dark hexagonal top, coloured lamps and a teal display. The white
+  high-backed chair stands just south of it on a round base, facing the screen. Desk and chair are one object and
+  both block. Bumping either one is "using the console", with the same texts and behaviour as before.
+- **The pentagon.** A black pentagon floor display with a low pale rim, near the door, holding a spiral galaxy.
+  Carl can walk over it; it is drawn under the actors.
+- **The door.** In the south wall, under the pentagon's point.
+- **Lighting.** Unpowered, the bridge is the dim **blue** set: the console and pentagon are dark, and the screen
+  shows faint drifting stars. Powered, it is the **warm** set (peach and salmon): the console's lamps blink, the
+  pentagon's galaxy twinkles, and the screen shows the spiral galaxy. The cool lit set from the mock-up is not used.
+
+### Approaches
+- **Tiles cut from the room drawn whole (chosen).** This is how the old bridge was made, and every other map is
+  tiles. The user can edit the map in Godot, and the lighting swap stays a tile-index swap.
+- **One painted picture per lighting, with collision tiles on top.** This is simpler to cut. But the bridge would be
+  the only map that isn't tiles, and it couldn't be edited in Godot.
+- **Repaint the old layout.** Rejected: it can't get close to the show's hall.
+
+### Decisions
+- **Decided with the user:** replicate the show as closely as the top-down view allows; the existing art style; the
+  long hall; blue when powered down; the warm set when powered.
+- **My calls, stated with the mock-up and not objected to:**
+  - the spiral galaxy on the lit screen;
+  - the pentagon is walkable;
+  - the door in the south wall.
+- **Builder's calls:**
+  - the exact tile count and tileset rows;
+  - how the map's tile data is generated;
+  - how the screen picture is layered behind the transparent glass;
+  - whether the galaxy fades in during the power-up.
+
+### What it replaces
+- The old bridge tiles in tileset rows 49–52, and the old curved console art.
+- `tools/art/ship_art.py` stops drawing the bridge and the console. `tools/art/bridge_art.py` draws them now, so
+  rerunning either script never undoes the other.
+- Tileset rows 0–2351 stay byte-identical.
