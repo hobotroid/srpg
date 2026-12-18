@@ -61,6 +61,8 @@ namespace Saganrpg.World
         public bool ShadowShowsBlocked => Shadow.Texture == _shadowBlocked;
         /// <summary>The ground texture; a 1×1 placeholder until the map has been rendered (or for good, headless).</summary>
         public MeshInstance3D Ground { get; private set; } = null!;
+        /// <summary>The map's tall tiles standing up in the 3D world.</summary>
+        public StandingThings Standing { get; private set; } = null!;
 
         public static FlightScreen Create(AirshipObject airship) =>
             new() { Name = "FlightScreen", _airship = airship };
@@ -178,6 +180,9 @@ namespace Saganrpg.World
                 },
             });
 
+            Standing = StandingThings.Create(_map, FlightLook.FaceYou);
+            view.AddChild(Standing);
+
             var tileset = GD.Load<Texture2D>(TilesetPath);
             AirshipSprite = new Sprite3D
             {
@@ -274,6 +279,7 @@ namespace Saganrpg.World
             };
             var copy = GD.Load<PackedScene>(path).Instantiate<GameMap>();
             if (copy.Actors is { } actors) actors.Visible = false;
+            TallTileScan.LiftFromGround(copy);   // tall tiles stand up as sprites instead
             capture.AddChild(copy);
             AddChild(capture);
 
@@ -331,6 +337,7 @@ namespace Saganrpg.World
             Camera.Position = new Vector3(x - back * Mathf.Sin(h), Model.Altitude + CameraAbove, y + back * Mathf.Cos(h));
             var look = new Vector3(Mathf.Sin(h) * Mathf.Cos(pitch), -Mathf.Sin(pitch), -Mathf.Cos(h) * Mathf.Cos(pitch));
             Camera.LookAt(Camera.Position + look, Vector3.Up);
+            Standing.Sync(Camera.Position, x, y, Model.Altitude);
 
             var leader = Leader;
             LandingBlocked = !Model.CanLand(_map.Collision, leader.FeetLocal, leader.Data.Width, _map.NoLanding);

@@ -68,7 +68,7 @@ tile_map_data = PackedByteArray("AAAAAAAAAQABAAAAAAABAAAAAQABAAAAAAACAAAAAQABAAA
 tile_set = ExtResource("2_ret6l")
 
 [node name="above ground" type="TileMapLayer" parent="." unique_id=1668005748]
-tile_map_data = PackedByteArray("AAAFAAMAAQAEAAMAAAAPAAMAAQAEAAMAAAATAAYAAQAHABwAAAAVAAYAAQAJABwAAAA=")
+tile_map_data = PackedByteArray("AAAFAAMAAQAEAAMAAAAPAAMAAQAEAAMAAAATAAYAAQAHABwAAAAVAAYAAQAJABwAAAAUAAYAAQAIABwAAAA=")
 tile_set = ExtResource("2_ret6l")
 
 [node name="collidable layer" type="TileMapLayer" parent="." unique_id=500460862]

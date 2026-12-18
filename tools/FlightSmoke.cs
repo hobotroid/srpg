@@ -60,6 +60,11 @@ namespace Saganrpg.Tools
             Run(nameof(FlightFillsWideView), FlightFillsWideView);
             Run(nameof(ResizeWhileFlying), ResizeWhileFlying);
             Run(nameof(AirshipCannotLandOnShipSpot), AirshipCannotLandOnShipSpot);
+            Run(nameof(TallTilesAreMarked), TallTilesAreMarked);
+            Run(nameof(TrunkTileIsPlaced), TrunkTileIsPlaced);
+            Run(nameof(TallTilesStandUp), TallTilesStandUp);
+            Run(nameof(GroundHasNoTallTiles), GroundHasNoTallTiles);
+            Run(nameof(ThingsFaceTheCamera), ThingsFaceTheCamera);
         }
 
         static readonly Vector2I Wide169 = new(1920, 1080);
@@ -569,6 +574,94 @@ namespace Saganrpg.Tools
                 Check(Airship.Visible && Airship.Position == new Vector2(rect.X, rect.Y), $"airship at {Airship.Position}, landed at {rect}");
                 Check(_game.MapHost is Node2D { Visible: true }, "MapHost hidden after landing at 16:9");
             });
+        }
+
+        // ---------------------------------------------------------------- tall tiles standing up
+
+        static GameMap FreshMode7() => GD.Load<PackedScene>("res://maps/mode7.tscn").Instantiate<GameMap>();
+
+        /// <summary>The tileset's <c>tall</c> mark is on exactly the tiles it should be on.</summary>
+        void TallTilesAreMarked()
+        {
+            var map = FreshMode7();
+            try
+            {
+                var source = (TileSetAtlasSource)map.GetNode<TileMapLayer>("Floor").TileSet.GetSource(1);
+                var marked = new System.Collections.Generic.List<Vector2I> { new(2, 0), new(16, 0), new(16, 1) };
+                for (int x = 6; x <= 10; x++)
+                    for (int y = 23; y <= 28; y++) marked.Add(new Vector2I(x, y));
+                foreach (var atlas in marked)
+                    Check(source.GetTileData(atlas, 0).GetCustomData("tall").AsBool(), $"tile {atlas} not marked tall");
+                foreach (var atlas in new[] { new Vector2I(1, 0), new Vector2I(14, 0) })
+                    Check(!source.GetTileData(atlas, 0).GetCustomData("tall").AsBool(), $"tile {atlas} marked tall");
+            }
+            finally { map.Free(); }
+        }
+
+        /// <summary>The big tree's trunk is on mode7's "above ground" layer.</summary>
+        void TrunkTileIsPlaced()
+        {
+            var map = FreshMode7();
+            try
+            {
+                var layer = map.GetNode<TileMapLayer>("above ground");
+                Check(layer.GetCellAtlasCoords(new Vector2I(20, 6)) == new Vector2I(8, 28),
+                    $"trunk cell is {layer.GetCellAtlasCoords(new Vector2I(20, 6))}");
+            }
+            finally { map.Free(); }
+        }
+
+        void TallTilesStandUp()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            var tiles = flight.Standing.Things.Where(t => t.Source == null).ToList();
+            Check(tiles.Count == 16, $"{tiles.Count} tile things, want 16");
+            StandingThing? Find(Vector2 at) => tiles.FirstOrDefault(t => t.Base == at);
+            var castle = Find(new Vector2(984, 336));
+            Check(castle != null && castle.Width == 240 && castle.Height == 288, "castle thing wrong or missing");
+            var tree = Find(new Vector2(456, 192));
+            Check(tree != null && tree.Height == 96, "tree thing wrong or missing");
+            var small = Find(new Vector2(264, 96));
+            Check(small != null && small.Height == 48, "single-tile thing wrong or missing");
+            foreach (var t in tiles)
+            {
+                Check(t.Pivots.Count == 1, $"{t.Label}: {t.Pivots.Count} pivots");
+                Check(t.Shadow != null, $"{t.Label}: no shadow");
+            }
+        }
+
+        void GroundHasNoTallTiles()
+        {
+            var map = FreshMode7();
+            try
+            {
+                Check(TallTileScan.Entries(map).Count > 0, "no tall tiles to lift");
+                TallTileScan.LiftFromGround(map);
+                Check(TallTileScan.Entries(map).Count == 0, "tall tiles left on the ground");
+                var floor = map.GetNode<TileMapLayer>("Floor");
+                foreach (var cell in new[] { new Vector2I(9, 2), new Vector2I(9, 3), new Vector2I(5, 1), new Vector2I(20, 3) })
+                    Check(floor.GetCellAtlasCoords(cell) == new Vector2I(1, 0) && floor.GetCellSourceId(cell) == 1,
+                        $"floor at {cell} is {floor.GetCellAtlasCoords(cell)}, want grass");
+                var water = new Vector2I(3, 3);
+                Check(map.GetNode<TileMapLayer>("collidable layer").GetCellAtlasCoords(water) == new Vector2I(14, 0), "water at (3,3) lost");
+                Check(floor.GetCellSourceId(water) < 0, "floor filled under water at (3,3)");
+            }
+            finally { map.Free(); }
+        }
+
+        void ThingsFaceTheCamera()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            flight.SimulateTick(false, false, true, false, false, false);
+            var cam = flight.Camera.Position;
+            foreach (var t in flight.Standing.Things.Where(t => t.Source == null))
+            {
+                float want = Mathf.Atan2(cam.X - t.Base.X, cam.Z - t.Base.Y);
+                foreach (var p in t.Pivots)
+                    Check(Mathf.Abs(Mathf.AngleDifference(p.Rotation.Y, want)) < 1e-3f, $"{t.Label} faces {p.Rotation.Y}, want {want}");
+            }
         }
     }
 }
