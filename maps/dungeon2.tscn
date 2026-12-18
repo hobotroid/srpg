@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://World/Objects/Portal.cs" id="4_qypqn"]
 [ext_resource type="Script" path="res://DataTypes/CharacterData.cs" id="98_chdata"]
 [ext_resource type="Resource" path="res://data/characters/file_ghost.tres" id="99_ghost"]
+[ext_resource type="Script" path="res://World/Objects/NpcSpawn.cs" id="97_npc"]
+[ext_resource type="Resource" path="res://data/characters/maymum.tres" id="90_maymum"]
 
 [node name="dungeon2" type="Node2D" unique_id=804533911]
 script = ExtResource("1_ysajf")
@@ -40,3 +42,9 @@ Id = "to_dungeon"
 Destination = "dungeon"
 ArrivalId = "to_dungeon2"
 Size = Vector2i(48, 48)
+
+[node name="Npc_maymum" type="Node2D" parent="Actors"]
+position = Vector2(240, 288)
+script = ExtResource("97_npc")
+Character = ExtResource("90_maymum")
+Size = Vector2i(240, 192)

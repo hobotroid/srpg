@@ -88,6 +88,10 @@ namespace Saganrpg.Tools
             Run(nameof(NoAttackAnimationStillSwings), NoAttackAnimationStillSwings);
             Run(nameof(IdleLoops), IdleLoops);
             Run(nameof(BigBossFits), BigBossFits);
+            Run(nameof(BossesStandOnTheirMaps), BossesStandOnTheirMaps);
+            Run(nameof(BossTalkStartsFight), BossTalkStartsFight);
+            Run(nameof(DefeatIsPerMap), DefeatIsPerMap);
+            Run(nameof(FacingDoesNotThrow), FacingDoesNotThrow);
         }
 
         /// <summary>Runs a case with Pace instant (unless the case changes it), and always puts Pace back to normal.</summary>
@@ -1082,6 +1086,109 @@ namespace Saganrpg.Tools
                     Check(rect.End.Y <= CombatScreen.PartyRect.Position.Y, $"{id} view bottom {rect.End.Y} is below the panel top {CombatScreen.PartyRect.Position.Y} (step {step})");
                     v.Position = v.Home + new Vector2(CombatantView.ActionStep, 0);
                 }
+            }
+        }
+
+        static readonly (string Map, string[] Bosses)[] BossMaps =
+        {
+            ("dungeon2", new[] { "maymum" }),
+            ("moon", new[] { "flitch", "moon_pig" }),
+            ("test", new[] { "maymum", "flitch", "moon_pig" }),
+        };
+
+        /// <summary>Each boss stands on its maps, visible and looping its combat idle (the frames have no walk or still).</summary>
+        void BossesStandOnTheirMaps()
+        {
+            try
+            {
+                _game.NewGame();
+                foreach (var (map, bosses) in BossMaps)
+                {
+                    _game.ChangeMap(map);
+                    foreach (var id in bosses)
+                    {
+                        var spawn = _game.CurrentMap!.Actors!.GetNodeOrNull<NpcSpawn>("Npc_" + id);
+                        Check(spawn != null, $"{map} has no Npc_{id}");
+                        var sprite = spawn?.Spawned?.Sprite;
+                        Check(sprite != null && sprite.Visible && sprite.IsPlaying() && sprite.Animation == "combat",
+                            $"{map}/{id}: visible {sprite?.Visible}, animation {sprite?.Animation}, playing {sprite?.IsPlaying()}");
+                        Check(spawn != null && spawn.Size == new Vector2I(spawn.Character!.Width, spawn.Character.Height) && spawn.Movement == "",
+                            $"{map}/{id}: size {spawn?.Size}, movement '{spawn?.Movement}'");
+                    }
+                }
+            }
+            finally { ResetGame(); }
+        }
+
+        /// <summary>Walk up to Flitch on the test map, accept, take the fight option: one enemy, Flitch.</summary>
+        void BossTalkStartsFight()
+        {
+            try
+            {
+                _game.NewGame();
+                _game.ChangeMap("test");
+                var flitch = _game.CurrentMap!.Actors!.GetNode<NpcSpawn>("Npc_flitch");
+                var rect = flitch.BlockerRect;
+                var f = _game.Leader!.FeetLocal;
+                _game.PlaceParty(new Vector2I(rect.X + rect.W / 2 - (f.X + f.W / 2), rect.Y + rect.H - f.Y + 24), Direction.Up);
+                for (int t = 0; t < 20; t++) _player.SimulateTick(Direction.Up);
+                _player.SimulateTick(null);
+                _player.AcceptPressed();
+                _player.AcceptReleased();
+                Check(Dialog != null, $"Flitch's dialog did not open: {_game.CurrentScreen?.GetType().Name}");
+                Dialog?.Press("move_down"); Dialog?.Press("accept");   // Bring it.
+                Dialog?.Press("accept");                               // Bzzzt.
+                var s = Combat;
+                Check(s != null, $"no fight after the encounter option: {_game.CurrentScreen?.GetType().Name}");
+                if (s != null) Check(EnemyNames(s).SequenceEqual(new[] { "Flitch" }), $"enemies [{string.Join(",", EnemyNames(s))}]");
+            }
+            finally { ResetGame(); }
+        }
+
+        /// <summary>Beating Flitch on the test map removes only that map's Flitch; the moon's stays.</summary>
+        void DefeatIsPerMap()
+        {
+            try
+            {
+                _game.NewGame();
+                _game.ChangeMap("test");
+                var flitch = _game.CurrentMap!.Actors!.GetNode<NpcSpawn>("Npc_flitch");
+                _director.Begin(new[] { flitch.Character! }, flitch);
+                var s = Combat;
+                Check(s != null, "no fight");
+                if (s == null) return;
+                PressDebug(s);
+                DebugCommand(s, "Win now");
+                Check(_game.DefeatedNpcs.Contains("test:Npc_flitch") && !_game.DefeatedNpcs.Contains("moon:Npc_flitch"),
+                    $"DefeatedNpcs [{string.Join(",", _game.DefeatedNpcs)}]");
+                Check(_game.CurrentMap!.Actors!.GetNodeOrNull("Npc_flitch") == null, "Flitch still on the test map");
+                Check(_game.CurrentMap.Actors.GetNodeOrNull("Npc_maymum") != null, "Maymum left the test map");
+                _game.CloseScreen();
+                _game.ChangeMap("test");
+                Check(_game.CurrentMap!.Actors!.GetNodeOrNull("Npc_flitch") == null, "Flitch came back after a map change");
+                _game.ChangeMap("moon");
+                Check(_game.CurrentMap!.Actors!.GetNodeOrNull("Npc_flitch") != null, "the moon lost its Flitch");
+            }
+            finally { ResetGame(); }
+        }
+
+        /// <summary>A boss turning to face the player (Play with a direction its frames lack) keeps its combat idle.</summary>
+        void FacingDoesNotThrow()
+        {
+            foreach (var id in new[] { "maymum", "flitch", "moon_pig" })
+            {
+                var c = MapCharacter.Create(DataCache.Character(id));
+                AddChild(c);
+                try
+                {
+                    foreach (var dir in new[] { Direction.Left, Direction.Up, Direction.Right, Direction.Down })
+                        foreach (var walking in new[] { true, false })
+                        {
+                            c.Play(dir, walking);
+                            Check(c.Sprite.Animation == "combat" && c.Sprite.IsPlaying(), $"{id} {dir} walking={walking}: {c.Sprite.Animation} playing {c.Sprite.IsPlaying()}");
+                        }
+                }
+                finally { c.QueueFree(); }
             }
         }
 

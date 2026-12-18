@@ -57,6 +57,29 @@ namespace Saganrpg.Tools
             await Flight();
             await DebugOverlay();
             await Widescreen();
+            await Bosses();
+        }
+
+        /// <summary>The test map's three bosses in a row, in a 21:9 window (a 1120x480 view) so all of them fit.</summary>
+        async Task Bosses()
+        {
+            var player = _main.GetNode<PlayerController>("PlayerController");
+            try
+            {
+                await AtWindowSize(new Vector2I(2240, 960));
+                _game.NewGame();
+                _game.ChangeMap("test");
+                _game.PlaceParty(new Vector2I(200, 480), Saganrpg.Core.Direction.Right);
+                player.SimulateTick(null);
+                await Wait(0.3);
+                await Save("bosses-test-map.png");
+            }
+            finally
+            {
+                _game.NewGame();
+                await AtWindowSize(Game.BaseView);
+                player.SimulateTick(null);
+            }
         }
 
         /// <summary>16:9 at 2x (1706x960, an 853x480 view): mode7, the townsman's dialog, the ghost fight and flight;

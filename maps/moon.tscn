@@ -5,6 +5,9 @@
 [ext_resource type="Script" path="res://World/Objects/PlayerStart.cs" id="3_bx3qa"]
 [ext_resource type="Script" path="res://World/Objects/Solid.cs" id="4_gq1co"]
 [ext_resource type="Script" path="res://World/Objects/Portal.cs" id="5_r1xdb"]
+[ext_resource type="Script" path="res://World/Objects/NpcSpawn.cs" id="97_npc"]
+[ext_resource type="Resource" path="res://data/characters/flitch.tres" id="90_flitch"]
+[ext_resource type="Resource" path="res://data/characters/moon_pig.tres" id="91_moon_pig"]
 
 [node name="moon" type="Node2D" unique_id=859860482]
 script = ExtResource("1_ok0kh")
@@ -53,3 +56,15 @@ Id = "to_mode7"
 Destination = "mode7"
 ArrivalId = "to_moon"
 Size = Vector2i(48, 48)
+
+[node name="Npc_flitch" type="Node2D" parent="Actors"]
+position = Vector2(288, 528)
+script = ExtResource("97_npc")
+Character = ExtResource("90_flitch")
+Size = Vector2i(240, 288)
+
+[node name="Npc_moon_pig" type="Node2D" parent="Actors"]
+position = Vector2(768, 528)
+script = ExtResource("97_npc")
+Character = ExtResource("91_moon_pig")
+Size = Vector2i(192, 96)

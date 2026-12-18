@@ -71,15 +71,22 @@ namespace Saganrpg.World
             if (CollisionHandle != 0 && World != null) World.Move(CollisionHandle, FeetRect);
         }
 
-        /// <summary>Show the walk or still animation for <paramref name="dir"/>, as the data names them.</summary>
+        /// <summary>Show the walk or still animation for <paramref name="dir"/>, as the data names them. Frames without
+        /// it (the bosses) loop their <c>combat</c> idle instead.</summary>
         public void Play(Direction dir, bool walking)
         {
             var sprite = Sprite;
             if (sprite.SpriteFrames == null) return;
             var anim = AnimationName(dir, walking);
-            if (!sprite.SpriteFrames.HasAnimation(anim)) return;
+            if (!sprite.SpriteFrames.HasAnimation(anim))
+            {
+                if (!sprite.SpriteFrames.HasAnimation(Fallback)) return;
+                anim = Fallback;
+            }
             if (sprite.Animation != anim || !sprite.IsPlaying()) sprite.Play(anim);
         }
+
+        const string Fallback = "combat";
 
         public static string AnimationName(Direction dir, bool walking) =>
             dir.ToString().ToLowerInvariant() + (walking ? "walk" : "still");

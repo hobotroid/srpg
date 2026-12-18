@@ -3,6 +3,10 @@
 [ext_resource type="Script" path="res://World/GameMap.cs" id="1_3akd8"]
 [ext_resource type="TileSet" path="res://maps/tileset_48grid.tres" id="2_b6wm1"]
 [ext_resource type="Script" path="res://World/Objects/Portal.cs" id="3_brsxd"]
+[ext_resource type="Script" path="res://World/Objects/NpcSpawn.cs" id="97_npc"]
+[ext_resource type="Resource" path="res://data/characters/flitch.tres" id="90_flitch"]
+[ext_resource type="Resource" path="res://data/characters/maymum.tres" id="91_maymum"]
+[ext_resource type="Resource" path="res://data/characters/moon_pig.tres" id="92_moon_pig"]
 
 [node name="test" type="Node2D" unique_id=439428844]
 script = ExtResource("1_3akd8")
@@ -22,3 +26,21 @@ Id = "to_castle"
 Destination = "castle"
 ArrivalId = "to_test"
 Size = Vector2i(48, 48)
+
+[node name="Npc_maymum" type="Node2D" parent="Actors"]
+position = Vector2(288, 432)
+script = ExtResource("97_npc")
+Character = ExtResource("91_maymum")
+Size = Vector2i(240, 192)
+
+[node name="Npc_flitch" type="Node2D" parent="Actors"]
+position = Vector2(576, 336)
+script = ExtResource("97_npc")
+Character = ExtResource("90_flitch")
+Size = Vector2i(240, 288)
+
+[node name="Npc_moon_pig" type="Node2D" parent="Actors"]
+position = Vector2(864, 528)
+script = ExtResource("97_npc")
+Character = ExtResource("92_moon_pig")
+Size = Vector2i(192, 96)
