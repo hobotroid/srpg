@@ -77,6 +77,7 @@ namespace Saganrpg.Tools
             Run(nameof(BigTreeBlocksLowNotHigh), BigTreeBlocksLowNotHigh);
             Run(nameof(TakeoffInsideCanLeave), TakeoffInsideCanLeave);
             Run(nameof(ThingInTheWayTurnsSeeThrough), ThingInTheWayTurnsSeeThrough);
+            Run(nameof(CutOutsStandInFlight), CutOutsStandInFlight);
         }
 
         static readonly Vector2I Wide169 = new(1920, 1080);
@@ -855,6 +856,33 @@ namespace Saganrpg.Tools
             Check(!tree.SeeThrough, "the big tree is still see-through far away");
             Check(Sprites(tree).All(s => s.Modulate.A == 1 && s.AlphaCut == SpriteBase3D.AlphaCutMode.Discard),
                 "the big tree's sprites didn't go back to solid");
+        }
+
+        /// <summary>Tiles painted on grass stand up as their cut-out pictures; other tall tiles keep the tileset region; the
+        /// live map is untouched.</summary>
+        void CutOutsStandInFlight()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            static List<Sprite3D> Sprites(StandingThing? t) =>
+                t == null ? new() : t.Pivots.SelectMany(p => p.GetChildren().OfType<Sprite3D>()).ToList();
+            StandingThing? At(float x, float y) => flight.Standing.Things.FirstOrDefault(t => t.Source == null && t.Base == new Vector2(x, y));
+            string Path(Sprite3D s) => s.Texture?.ResourcePath ?? "";
+
+            var small = Sprites(At(264, 96));
+            Check(small.Count > 0 && small.All(s => Path(s) == "res://assets/standing/tile_2_0.png" && !s.RegionEnabled),
+                "the small tree doesn't use its cut-out");
+            var castle = Sprites(At(456, 192));
+            Check(castle.Count == 2 && castle.Select(Path).OrderBy(p => p).SequenceEqual(
+                new[] { "res://assets/standing/tile_16_0.png", "res://assets/standing/tile_16_1.png" }) && castle.All(s => !s.RegionEnabled),
+                "the castle doesn't use its cut-outs");
+            var big = Sprites(At(984, 336));
+            Check(big.Count > 0 && big.All(s => s.RegionEnabled && Path(s) == "res://assets/tileset.png"),
+                "the big tree doesn't keep the tileset region");
+
+            var live = _game.CurrentMap!;
+            Check(live.GetChildren().OfType<TileMapLayer>().Any(l => l.GetCellAtlasCoords(new Vector2I(5, 1)) == new Vector2I(2, 0)),
+                "the live map lost its small tree at (5,1)");
         }
     }
 }

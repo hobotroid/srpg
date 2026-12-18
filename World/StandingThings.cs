@@ -48,6 +48,10 @@ namespace Saganrpg.World
             return node;
         }
 
+        /// <summary>The flight-only picture of a tall tile that was painted to lie on grass. A tile with a file here stands up
+        /// as that whole picture instead of its region of the tileset.</summary>
+        public static string StandingPicturePath(int atlasX, int atlasY) => $"res://assets/standing/tile_{atlasX}_{atlasY}.png";
+
         void AddTallTiles(GameMap map)
         {
             var first = map.GetChildren().OfType<TileMapLayer>().FirstOrDefault();
@@ -65,18 +69,26 @@ namespace Saganrpg.World
                 };
                 var pivot = new Node3D { Name = thing.Label, Position = new Vector3(thing.Base.X, 0, thing.Base.Y) };
                 foreach (var t in group.Tiles)
-                    pivot.AddChild(new Sprite3D
+                {
+                    var cutOut = StandingPicturePath(t.AtlasX, t.AtlasY);
+                    var sprite = new Sprite3D
                     {
-                        Texture = texture,
-                        RegionEnabled = true,
-                        RegionRect = new Rect2(t.AtlasX * Tile, t.AtlasY * Tile, Tile, Tile),
                         PixelSize = 1,
                         TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
                         AlphaCut = SpriteBase3D.AlphaCutMode.Discard,
                         Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
                         Position = new Vector3(t.CellX * Tile + Tile / 2f - thing.Base.X,
                             (group.MaxCellY - t.CellY) * Tile + Tile / 2f, t.Layer * LayerStep),
-                    });
+                    };
+                    if (ResourceLoader.Exists(cutOut)) sprite.Texture = GD.Load<Texture2D>(cutOut);
+                    else
+                    {
+                        sprite.Texture = texture;
+                        sprite.RegionEnabled = true;
+                        sprite.RegionRect = new Rect2(t.AtlasX * Tile, t.AtlasY * Tile, Tile, Tile);
+                    }
+                    pivot.AddChild(sprite);
+                }
                 AddChild(pivot);
                 thing.Pivots.Add(pivot);
                 thing.Shadow = AddShadow(thing);
