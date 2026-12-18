@@ -88,6 +88,7 @@ namespace Saganrpg.Tools
             Run(nameof(NoAttackAnimationStillSwings), NoAttackAnimationStillSwings);
             Run(nameof(IdleLoops), IdleLoops);
             Run(nameof(BigBossFits), BigBossFits);
+            Run(nameof(Mode7NewGroupsFitAbovePanel), Mode7NewGroupsFitAbovePanel);
             Run(nameof(BossesStandOnTheirMaps), BossesStandOnTheirMaps);
             Run(nameof(BossTalkStartsFight), BossTalkStartsFight);
             Run(nameof(DefeatIsPerMap), DefeatIsPerMap);
@@ -1085,6 +1086,27 @@ namespace Saganrpg.Tools
                     Check(rect.End.X < CombatScreen.PartyX, $"{id} view right edge {rect.End.X} reaches PartyX (step {step})");
                     Check(rect.End.Y <= CombatScreen.PartyRect.Position.Y, $"{id} view bottom {rect.End.Y} is below the panel top {CombatScreen.PartyRect.Position.Y} (step {step})");
                     v.Position = v.Home + new Vector2(CombatantView.ActionStep, 0);
+                }
+            }
+        }
+
+        /// <summary>Every mode7 group but the 2012 ghost trio (group 0, kept as it was) has every member's slot, in the
+        /// centred column, end at or above the party panel's top.</summary>
+        void Mode7NewGroupsFitAbovePanel()
+        {
+            var map = GD.Load<PackedScene>("res://maps/mode7.tscn").Instantiate<GameMap>();
+            List<IReadOnlyList<CharacterData>> groups;
+            try { groups = map.EncounterGroupsOrSingle().ToList(); }
+            finally { map.Free(); }
+            Check(groups.Count == 6, $"mode7 has {groups.Count} groups");
+            for (int g = 1; g < groups.Count; g++)
+            {
+                var (s, b) = Open(new LowRandom(), groups[g].ToArray());
+                for (int i = 0; i < groups[g].Count; i++)
+                {
+                    float end = s.ViewOf(b.Enemies[i]).Home.Y + groups[g][i].Height;
+                    Check(end <= CombatScreen.PartyRect.Position.Y,
+                        $"mode7 group {g} member {i} ({groups[g][i].Id}) ends at {end}, below the panel top {CombatScreen.PartyRect.Position.Y}");
                 }
             }
         }

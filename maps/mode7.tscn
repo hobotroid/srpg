@@ -36,11 +36,11 @@ Members = Array[ExtResource("98_chdata")]([ExtResource("99_dogs"), ExtResource("
 
 [sub_resource type="Resource" id="EncounterGroup_5"]
 script = ExtResource("97_group")
-Members = Array[ExtResource("98_chdata")]([ExtResource("99_tvrtle"), ExtResource("99_dogs"), ExtResource("99_chickp")])
+Members = Array[ExtResource("98_chdata")]([ExtResource("99_tvrtle"), ExtResource("99_dogs")])
 
 [sub_resource type="Resource" id="EncounterGroup_6"]
 script = ExtResource("97_group")
-Members = Array[ExtResource("98_chdata")]([ExtResource("99_chick"), ExtResource("99_chick"), ExtResource("99_chick")])
+Members = Array[ExtResource("98_chdata")]([ExtResource("99_chick"), ExtResource("99_chick")])
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_577ty"]
 atlas = ExtResource("4_uv0xa")
