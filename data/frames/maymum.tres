@@ -19,22 +19,22 @@ filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_1"]
 atlas = ExtResource("1_8h521")
-region = Rect2(240, 5232, 240, 192)
+region = Rect2(480, 4944, 240, 192)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_2"]
 atlas = ExtResource("1_8h521")
-region = Rect2(480, 5232, 240, 192)
+region = Rect2(480, 5136, 240, 192)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_3"]
 atlas = ExtResource("1_8h521")
-region = Rect2(240, 5424, 240, 192)
+region = Rect2(0, 5232, 240, 192)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_4"]
 atlas = ExtResource("1_8h521")
-region = Rect2(480, 5424, 240, 192)
+region = Rect2(240, 5232, 240, 192)
 filter_clip = true
 
 [resource]

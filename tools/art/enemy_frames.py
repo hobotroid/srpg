@@ -12,10 +12,10 @@ teeth, and its swooshes and his claw slashes are white edged with lavender, fadi
     dogs               combat: both weeners flaccid, then both erect
     maymum             combat: his right arm (the visible one) slowly rises into a gesture at the party;
                                the painted forearm and hand turn about a drawn elbow, at a few held angles
-    flitch             combat: an eased bob       attack: he raises his claw, reaches straight out at the
-                               party and rakes down through the space in front of him: the whole arm moves, the
-                               upper arm turning at the shoulder and the forearm and hand at the elbow, and the
-                               claws leave three slashes; both: his
+    flitch             combat: an eased bob       attack: he raises his claw up beside him, then slashes
+                               down across the front of his body (he faces us, turned a little to our left):
+                               the whole arm moves, the upper arm turning at the shoulder and the forearm and
+                               hand at the elbow, and the claws leave three slashes over his chest; both: his
                                gold saw turns on
                                its own axle in his crotch, its teeth running out from under his belt, down the
                                near edge in front of his thigh (which shows between them), round the bottom and
@@ -608,33 +608,34 @@ FL_STRAP_RIGHT = 612              # the shoulder strap's bronze lies left of thi
 FL_SHOULDER = (604.5, 557.5)
 FL_SHOULDER_R = 12.5
 FL_ELBOW = (651.5, 563.5)
-FL_FORE_AT = 214.0                # the forearm's direction at rest, degrees counter-clockwise from the right
+FL_FORE_AT = 214.0                # the forearm's direction at rest, degrees counter-clockwise from the right,
+FL_UPPER_AT = math.degrees(math.atan2(FL_SHOULDER[1] - FL_ELBOW[1], FL_ELBOW[0] - FL_SHOULDER[0]))  # and the upper's
 FL_FLESH = [(230, 226, 241), (195, 190, 206), (138, 130, 154)]
 FL_BRONZE = [(217, 175, 89), (169, 152, 62), (139, 90, 18)]
 FL_BAND = [(246, 96, 55), (217, 47, 0), (163, 43, 10), (149, 197, 97), (237, 208, 71), (211, 161, 62)]
-# The swipe, one entry per frame at 24 fps: the upper arm's turn about the shoulder (degrees counter-
-# clockwise), the forearm's direction (degrees counter-clockwise from the right), whether the forearm is
-# mirrored (reaching out, so the hand leads with its claws), the claw slashes (from and to angle round
-# FL_CLAW_CENTRE, in degrees clockwise from the right; widest px; strength) and how hard the saw runs. He
-# raises his claw beside his head and holds it, then reaches straight out at the party and rakes down through
-# the space in front of him, follows through, still reaching, while the slashes fade, and folds his arm back.
+# The swipe, one entry per frame at 24 fps: the arm (None: as drawn; else the upper arm's and the forearm's
+# directions, in degrees counter-clockwise from the right, and whether the forearm is mirrored, so the hand leads
+# with its claws), the claw slashes (from and to angle round FL_CLAW_CENTRE, in degrees clockwise from the right;
+# widest px; strength) and how hard the saw runs. He faces us, turned a little to our left, and this is his near
+# arm: he raises his claw up and out to our right and holds it, then slashes down across the front of his body to
+# his hip on our left, the slashes trailing over his chest; he holds there while they shrink away (solid, so they
+# leave no blended colours on him), and brings his hand back to his chest.
 FL_SWIPE = [
-    (0, 214, False, None, 0.4), (0, 214, False, None, 0.45),
-    (9, 178, False, None, 0.5), (12, 145, False, None, 0.6),
-    (14, 112, False, None, 0.7), (14, 112, False, None, 0.75), (14, 112, False, None, 0.8),
-    (16, 106, False, None, 0.85), (16, 106, False, None, 0.9),
-    (18, 40, True, (-36, -14, 4, 1.0), 1.0),
-    (2, -2, True, (-34, 8, 7, 1.0), 1.0),
-    (-6, -14, True, (-26, 16, 7, 0.95), 1.0),
-    (-14, -24, True, (-14, 22, 6, 0.75), 1.0),
-    (-18, -30, True, (-2, 25, 5, 0.5), 0.95),
-    (-18, -30, True, (10, 27, 3, 0.28), 0.9),
-    (-18, -30, True, None, 0.8),
-    (-14, 282, True, None, 0.7), (-7, 238, False, None, 0.6), (-3, 222, False, None, 0.5),
-    (0, 214, False, None, 0.45), (0, 214, False, None, 0.4),
+    (None, None, 0.4), (None, None, 0.45),
+    ((358.7, 168, False), None, 0.5), ((358.7, 118, False), None, 0.6),
+    ((353.2, 64.8, False), None, 0.7), ((353.2, 64.8, False), None, 0.75),
+    ((347.5, 58.2, False), None, 0.8), ((347.5, 58.2, False), None, 0.85),
+    ((249.8, 225.5, True), (21.2, 65.6, 8, 1.0), 1.0),
+    ((235.4, 235.8, True), (27.9, 65.6, 7, 1.0), 1.0),
+    ((249.8, 225.5, True), (39.0, 65.6, 6, 1.0), 1.0),
+    ((249.8, 225.5, True), (48.7, 65.6, 4, 1.0), 0.95),
+    ((249.8, 225.5, True), (56.7, 65.6, 3, 1.0), 0.9),
+    ((249.8, 225.5, True), None, 0.85),
+    ((288.7, 199.0, True), None, 0.75), ((319.6, 198.2, False), None, 0.65), ((338.2, 204.9, False), None, 0.55),
+    (None, None, 0.45), (None, None, 0.4),
 ]
-FL_CLAW_CENTRE = FL_SHOULDER      # the slashes' arc: round his shoulder (sheet coordinates) ...
-FL_CLAW_R = 114.0                 # ... through his claw tips when the arm reaches straight out
+FL_CLAW_CENTRE = (428.8, 402.6)   # the slashes' arc (sheet coordinates), from his raised claw bowing out over his
+FL_CLAW_R = 269.4                 # ... chest to his claw at his hip
 FL_CLAW_GAPS = (-7, 0, 7)         # the three slashes' offsets from that arc, px
 FL_CLAW_STAGGER = 0.06            # ... and along it, as a share of its length
 FL_CLAW_HEAD = 0.8                # where along a slash it is widest
@@ -1040,10 +1041,11 @@ def flitch(sheet):
     claw_centre = (FL_CLAW_CENTRE[0] - ox, FL_CLAW_CENTRE[1] - oy)
     attack = []
     phase = 0.0
-    for up, fore_dir, mirror, claws, rev in FL_SWIPE:
+    upper_len = math.hypot(elbow[0] - shoulder[0], elbow[1] - shoulder[1])
+    for arm, claws, rev in FL_SWIPE:
         speed = 0.1 + 0.28 * rev
         phase += speed
-        at_rest = (up, fore_dir, mirror) == (0, FL_FORE_AT, False)
+        at_rest = arm is None
         # (the swooshes run half as fast again as the teeth: any faster and at full rev they would seem to
         # jump back)
         body = saw.draw(still if at_rest else armless, phase, streaks=(7, 11, 15) if rev >= 0.8 else (8, 14),
@@ -1051,13 +1053,18 @@ def flitch(sheet):
                         arcs=((2, 0.5 + 0.25 * rev, 2 + 2 * rev, 1.0), (6, 0.4 + 0.2 * rev, 2 + rev, 0.6 + 0.3 * rev)),
                         arc_rate=1.5)
         img = on_canvas(body, WIDE, 0)
+        hand = None
         if not at_rest:
-            over(img, _fl_place(upper_piece, shoulder, up, shoulder))
+            upper_dir, fore_dir, mirror = arm
+            over(img, _fl_place(upper_piece, shoulder, upper_dir - FL_UPPER_AT, shoulder))
             over(img, strap_piece)
-            turn = fore_dir - (180 - FL_FORE_AT if mirror else FL_FORE_AT) - up
-            over(img, _fl_place(fore_piece, elbow, turn, _turn_point(elbow, shoulder, up), mirror))
-        if claws:
+            th = math.radians(upper_dir)
+            at = (shoulder[0] + upper_len * math.cos(th), shoulder[1] - upper_len * math.sin(th))
+            hand = _fl_place(fore_piece, elbow, fore_dir - (180 - FL_FORE_AT if mirror else FL_FORE_AT), at, mirror)
+        if claws:                   # the slashes, behind the forearm and hand that made them
             _fl_claws(img, claw_centre, *claws)
+        if hand is not None:
+            over(img, hand)
         attack.append(Frame(img))
     return [Anim('flitch', 'combat', 12.0, True, bob),
             Anim('flitch', 'attack', 24.0, False, attack)]

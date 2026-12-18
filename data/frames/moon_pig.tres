@@ -14,22 +14,22 @@ filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_moon_pig_combat_0"]
 atlas = ExtResource("1_tiles")
-region = Rect2(240, 5904, 192, 102)
+region = Rect2(0, 5712, 192, 102)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_moon_pig_combat_1"]
 atlas = ExtResource("1_tiles")
-region = Rect2(432, 5904, 192, 102)
+region = Rect2(192, 5712, 192, 102)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_moon_pig_combat_2"]
 atlas = ExtResource("1_tiles")
-region = Rect2(624, 5904, 192, 102)
+region = Rect2(384, 5760, 192, 102)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_moon_pig_combat_3"]
 atlas = ExtResource("1_tiles")
-region = Rect2(0, 5952, 192, 102)
+region = Rect2(576, 5760, 192, 102)
 filter_clip = true
 
 [resource]

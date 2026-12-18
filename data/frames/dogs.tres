@@ -14,12 +14,12 @@ filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_dogs_combat_0"]
 atlas = ExtResource("1_fcst3")
-region = Rect2(720, 5808, 96, 96)
+region = Rect2(720, 5664, 96, 96)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_dogs_combat_1"]
 atlas = ExtResource("1_fcst3")
-region = Rect2(576, 6192, 96, 96)
+region = Rect2(288, 6048, 96, 96)
 filter_clip = true
 
 [resource]
