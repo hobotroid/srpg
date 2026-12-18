@@ -47,6 +47,7 @@ namespace Saganrpg.Tools
             Run(nameof(DoorsLeadBothWays), DoorsLeadBothWays);
             Run(nameof(ShipSortsByItsBase), ShipSortsByItsBase);
             Run(nameof(DoorArrivalsCanWalkAway), DoorArrivalsCanWalkAway);
+            Run(nameof(StarfieldScrollsSeamlessly), StarfieldScrollsSeamlessly);
             Run(nameof(FightsAboardUntilPowered), FightsAboardUntilPowered);
             Run(nameof(BridgeLightingFollowsPower), BridgeLightingFollowsPower);
             Run(nameof(HiddenDiscTakenOnce), HiddenDiscTakenOnce);
@@ -181,6 +182,7 @@ namespace Saganrpg.Tools
             foreach (var at in new[] { ShipPlace.Moon, ShipPlace.Overworld })
             {
                 _game.NewGame();
+                _game.RandomFights = false; // NewGame turns them back on; the walks must not be cut short by one
                 _game.ShipAt = at;
                 var outside = ShipRules.MapOf(at);
                 _game.ChangeMap(outside);
@@ -214,8 +216,35 @@ namespace Saganrpg.Tools
             return false;
         }
 
+        /// <summary>The starfield texture is 480 px and repeats, so each step may move its region by the drift only (modulo 480).</summary>
+        void StarfieldScrollsSeamlessly()
+        {
+            _game.NewGame();
+            _game.ChangeMap("ship");
+            var bridge = _game.CurrentMap!;
+            var stars = bridge.GetNodeOrNull<Sprite2D>("Stars");
+            Check(stars != null, "bridge has no Stars sprite");
+            if (stars == null) return;
+            float Wrap(float d) { d %= 480f; if (d < 0) d += 480f; return d; }
+            var prev = stars.RegionRect.Position;
+            for (int i = 0; i < 400; i++)
+            {
+                bridge._Process(1.0);
+                var now = stars.RegionRect.Position;
+                float dx = Wrap(now.X - prev.X), dy = Wrap(now.Y - prev.Y);
+                if (Math.Abs(dx - GameMap.StarDrift) > 0.01f || Math.Abs(dy - GameMap.StarDrift / 2) > 0.01f)
+                {
+                    Fail($"starfield jumped at step {i}: moved ({dx}, {dy}) mod 480, expected ({GameMap.StarDrift}, {GameMap.StarDrift / 2})");
+                    return;
+                }
+                prev = now;
+            }
+        }
+
         void DoorArrivalsCanWalkAway()
         {
+            try
+            {
             foreach (var at in new[] { ShipPlace.Moon, ShipPlace.Overworld })
             {
                 _game.NewGame();
@@ -229,6 +258,8 @@ namespace Saganrpg.Tools
                 Check(_game.CurrentMap!.MapName == outside, $"arrived on {_game.CurrentMap.MapName}");
                 Check(CanWalkAway(), $"boxed in on {outside} after leaving the ship");
             }
+            }
+            finally { _game.RandomFights = true; }
         }
 
         void FightsAboardUntilPowered()

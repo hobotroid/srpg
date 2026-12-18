@@ -157,13 +157,15 @@ namespace Saganrpg.World
         public const float StarDrift = 6f;
         const int StarsSize = 480;
         Sprite2D? _stars;
-        float _starOffset;
+        float _starX, _starY;
 
         public override void _Process(double delta)
         {
             if (_stars == null) return;
-            _starOffset = (_starOffset + StarDrift * (float)delta) % StarsSize;
-            _stars.RegionRect = new Rect2(_starOffset, _starOffset / 2, PixelSize.X, PixelSize.Y);
+            // Each axis wraps by the texture's own size (it repeats), so nothing pops when one wraps.
+            _starX = (_starX + StarDrift * (float)delta) % StarsSize;
+            _starY = (_starY + StarDrift / 2 * (float)delta) % StarsSize;
+            _stars.RegionRect = new Rect2(_starX, _starY, PixelSize.X, PixelSize.Y);
         }
 
         /// <summary>The ship's outside, or its door, when the ship stands somewhere else.</summary>
@@ -185,6 +187,7 @@ namespace Saganrpg.World
         /// tiles (lit index = dim index + 34). Call it when the ship powers up while you are aboard.</summary>
         public void ApplyShipLighting()
         {
+            if (!IsShipBridge) return;
             bool powered = Game.Instance?.ShipPowered == true;
             foreach (var layer in GetChildren().OfType<TileMapLayer>())
                 foreach (var c in layer.GetUsedCells())
