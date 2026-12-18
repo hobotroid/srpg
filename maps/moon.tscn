@@ -10,6 +10,7 @@
 [ext_resource type="Resource" path="res://data/characters/moon_pig.tres" id="91_moon_pig"]
 [ext_resource type="Script" path="res://World/Objects/ShipObject.cs" id="90_ship"]
 [ext_resource type="Texture2D" path="res://assets/objects/ship_outside.png" id="91_shiptex"]
+[ext_resource type="Script" path="res://World/Objects/PickupObject.cs" id="92_pickup"]
 
 [node name="moon" type="Node2D" unique_id=859860482]
 script = ExtResource("1_ok0kh")
@@ -92,3 +93,8 @@ Destination = "ship"
 ArrivalId = "door"
 ShipDoor = true
 Size = Vector2i(84, 44)
+
+[node name="Disc_hidden" type="Node2D" parent="Actors"]
+position = Vector2(2640, 2160)
+script = ExtResource("92_pickup")
+Size = Vector2i(48, 48)

@@ -92,6 +92,11 @@ namespace Saganrpg.World
                     Detach(obj);
                     continue;
                 }
+                if (obj is PickupObject taken && Game.Instance?.TakenPickups.Contains(Game.PickupKey(MapName, taken)) == true)
+                {
+                    Detach(taken);
+                    continue;
+                }
                 if (obj is NpcSpawn gone && Game.Instance?.DefeatedNpcs.Contains(Game.NpcKey(MapName, gone)) == true)
                 {
                     Detach(gone);
@@ -200,6 +205,14 @@ namespace Saganrpg.World
             if (s.Spawned != null) Detach(s.Spawned);
             s.Spawned = null;
             Detach(s);
+        }
+
+        /// <summary>Removes a taken pickup from the live map: its blocker and the picture.</summary>
+        public void RemovePickup(PickupObject p)
+        {
+            if (p.CollisionHandle != 0) Collision.Remove(p.CollisionHandle);
+            p.CollisionHandle = 0;
+            Detach(p);
         }
 
         static void Detach(Node n)

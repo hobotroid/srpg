@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using Saganrpg.Core.Dialog;
 using Saganrpg.Core.Ui;
+using Saganrpg.Core.World;
 using Saganrpg.Data;
 using Saganrpg.World;
 using Saganrpg.World.Objects;
@@ -55,6 +56,12 @@ namespace Saganrpg.Ui
                 case AirshipObject airship:
                     OpenAirship(airship);
                     break;
+                case PickupObject pickup:
+                    TakePickup(pickup);
+                    break;
+                case ConsoleObject console:
+                    UseConsole(console);
+                    break;
                 // an opened box (master's DEAD_BOX) and anything else: nothing
             }
         }
@@ -106,6 +113,78 @@ namespace Saganrpg.Ui
                 if (action.Name == "rest") _game.Party.RestoreAll();
                 else if (action.Name == "fly") _game.EmitSignal(Game.SignalName.FlightRequested, airship);
             }));
+        }
+
+        /// <summary>The hidden ATOMIC ENERGY DISC: one more disc, remembered as taken, gone from the map.</summary>
+        void TakePickup(PickupObject pickup)
+        {
+            var game = _game!;
+            var map = game.CurrentMap;
+            if (map == null) return;
+            var key = Game.PickupKey(map.MapName, pickup);
+            if (!game.TakenPickups.Add(key)) return;
+            game.Party.AddItem(ShipRules.DiscItemId);
+            map.RemovePickup(pickup);
+            game.OpenScreen(DialogBox.Create(DialogScript.Message(ShipRules.PickupText), _ => { }));
+        }
+
+        /// <summary>The star streak while the ship is flying, if it is.</summary>
+        public StarStreakTransition? Streak { get; private set; }
+
+        void UseConsole(ConsoleObject console)
+        {
+            var game = _game!;
+            if (!game.ShipPowered)
+            {
+                if (ShipRules.CanPowerUp(false, game.DiscsHeld)) PowerUp(console);
+                else game.OpenScreen(DialogBox.Create(DialogScript.Message(ShipRules.DarkConsoleText(game.DiscsHeld)), _ => { }));
+                return;
+            }
+            game.OpenScreen(ConsoleMenu.Create(game.ShipAt, choice =>
+            {
+                switch (choice)
+                {
+                    case ConsoleMenu.Choice.Rest:
+                        game.Party.RestoreAll();
+                        game.OpenScreen(DialogBox.Create(DialogScript.Message(ShipRules.RestText), _ => { }));
+                        break;
+                    case ConsoleMenu.Choice.Travel:
+                        Travel();
+                        break;
+                }
+            }));
+        }
+
+        /// <summary>The power-up scene with input locked: the discs slot in, the bridge lights, then the message.</summary>
+        void PowerUp(ConsoleObject console)
+        {
+            var game = _game!;
+            game.LockInput();
+            console.PlayPowerUp(
+                atLight: () =>
+                {
+                    game.Party.RemoveItem(ShipRules.DiscItemId, ShipRules.DiscsNeeded);
+                    game.ShipPowered = true;
+                    game.CurrentMap?.ApplyShipLighting();
+                    console.Refresh();
+                },
+                done: () => game.OpenScreen(DialogBox.Create(DialogScript.Message(ShipRules.PowerUpText), _ => { })));
+        }
+
+        /// <summary>Flies the ship to the other place under the star streak (input locked), then says where it touched down.
+        /// The party stays on the bridge. Without transitions (headless runs) it is at once.</summary>
+        void Travel()
+        {
+            var game = _game!;
+            var to = ShipRules.Other(game.ShipAt);
+            game.LockInput();
+            void Land() => game.ShipAt = to;
+            void Landed() => game.OpenScreen(DialogBox.Create(DialogScript.Message(ShipRules.LandedText(game.ShipAt)), _ => { }));
+            if (!game.Transitions) { Land(); Landed(); return; }
+            var streak = new StarStreakTransition { Midpoint = Land };
+            streak.Finished = () => { Streak = null; Landed(); };
+            Streak = streak;
+            AddChild(streak);
         }
 
         void Loot(BoxObject box)

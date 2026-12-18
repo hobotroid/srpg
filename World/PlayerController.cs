@@ -146,7 +146,7 @@ namespace Saganrpg.World
                         case BlockerKind.Movable when hit.Tag is Movable movable:
                             map.TryPush(movable, dir);
                             break;
-                        case BlockerKind.Npc or BlockerKind.Box or BlockerKind.Airship:
+                        case BlockerKind.Npc or BlockerKind.Box or BlockerKind.Airship or BlockerKind.Console or BlockerKind.Pickup:
                             _lastBlocked = hit.Tag as MapObject;
                             break;
                     }

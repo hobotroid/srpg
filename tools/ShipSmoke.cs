@@ -49,6 +49,14 @@ namespace Saganrpg.Tools
             Run(nameof(DoorArrivalsCanWalkAway), DoorArrivalsCanWalkAway);
             Run(nameof(FightsAboardUntilPowered), FightsAboardUntilPowered);
             Run(nameof(BridgeLightingFollowsPower), BridgeLightingFollowsPower);
+            Run(nameof(HiddenDiscTakenOnce), HiddenDiscTakenOnce);
+            Run(nameof(ConsoleTextByDiscCount), ConsoleTextByDiscCount);
+            Run(nameof(ConsoleSortsByItsBase), ConsoleSortsByItsBase);
+            Run(nameof(PowerUpTakesExactlyThree), PowerUpTakesExactlyThree);
+            Run(nameof(TravelMovesTheShip), TravelMovesTheShip);
+            Run(nameof(RestRestores), RestRestores);
+            Run(nameof(NoFightDuringConsoleOrStreak), NoFightDuringConsoleOrStreak);
+            Run(nameof(NewGameResetsTheShip), NewGameResetsTheShip);
         }
 
         void Run(string name, Action check)
@@ -60,6 +68,7 @@ namespace Saganrpg.Tools
             finally
             {
                 DebugKeys.ForceDebugBuild = null;
+                _game.Transitions = false;
                 Pace.Reset();
                 _game.CloseScreen();
                 _game.CombatRandom = new MasterRandom();
@@ -265,6 +274,283 @@ namespace Saganrpg.Tools
             _game.CurrentMap!.ApplyShipLighting();
             var l = _game.CurrentMap.GetChildren().OfType<TileMapLayer>().SelectMany(x => x.GetUsedCells().Select(c => x.GetCellAtlasCoords(c).Y));
             Check(l.All(r => r < 49 || r >= 51), "dim tiles left after ApplyShipLighting");
+        }
+
+        // ---- the hidden disc and the console ----
+
+        ConsoleObject? FindConsole(GameMap map) => map.Actors?.GetChildren().OfType<ConsoleObject>().FirstOrDefault();
+        ConsoleMenu? Menu => _game.CurrentScreen as ConsoleMenu;
+        UiDirector Ui => _director.GetParent().GetNode<UiDirector>("UiDirector");
+
+        void Use(MapObject o) => _game.EmitSignal(Game.SignalName.InteractRequested, o);
+
+        /// <summary>Accepts open dialogs until none is left.</summary>
+        void CloseDialogs()
+        {
+            for (int i = 0; i < 10 && Dialog != null; i++) Dialog.Press("accept");
+        }
+
+        bool Choose(string label)
+        {
+            var box = _game.CurrentScreen is Screen s ? s.CurrentBox : null;
+            int i = box?.ItemLabels.ToList().IndexOf(label) ?? -1;
+            Check(i >= 0, $"no choice '{label}' in [{string.Join(" | ", box?.ItemLabels ?? new string[0])}]");
+            if (i < 0 || !box!.Select(i)) return false;
+            ((Screen)_game.CurrentScreen!).Press("accept");
+            return true;
+        }
+
+        /// <summary>The leader stands to the left of <paramref name="o"/>'s blocker, walks right into it and presses accept.</summary>
+        void WalkInto(MapObject o)
+        {
+            var r = o.BlockerRect;
+            _game.PlaceParty(new Vector2I(r.X - 35, r.Y + r.H - 48), Direction.Right);
+            for (int i = 0; i < 6; i++) _player.SimulateTick(Direction.Right);
+            _player.AcceptPressed();
+            _player.AcceptReleased();
+        }
+
+        ConsoleObject PoweredBridge(bool powered)
+        {
+            _game.NewGame();
+            _game.ChangeMap("ship");
+            if (powered)
+            {
+                _game.ShipPowered = true;
+                _game.CurrentMap!.ApplyShipLighting();
+                FindConsole(_game.CurrentMap!)?.Refresh();
+            }
+            return FindConsole(_game.CurrentMap!) ?? throw new InvalidOperationException("no console on the bridge");
+        }
+
+        void HiddenDiscTakenOnce()
+        {
+            _game.NewGame();
+            _game.ChangeMap("moon");
+            var map = _game.CurrentMap!;
+            var disc = map.Actors!.GetNodeOrNull<PickupObject>("Disc_hidden");
+            Check(disc != null, "no Disc_hidden on the moon");
+            if (disc == null) return;
+            var rect = disc.BlockerRect;
+            Check(disc.Blocker == BlockerKind.Pickup && map.Collision.All().Any(b => b.Tag == disc && b.Kind == BlockerKind.Pickup), "disc has no Pickup blocker");
+            var ring = new RectI(rect.X - 48, rect.Y - 48, rect.W + 96, rect.H + 96);
+            Check(!map.Collision.Hits(ring).Any(h => h.Tag != disc && h.Tag is not MapCharacter), "something blocks the ground round the disc");
+            foreach (var (name, x, y) in new[] { ("Flitch", 288, 528), ("Moon Pig", 768, 528), ("ship", 1080, 984) })
+                Check(Math.Abs(rect.X - x) + Math.Abs(rect.Y - y) > 1000, $"disc is too near {name}");
+            var key = Game.PickupKey("moon", disc);
+
+            WalkInto(disc);
+            Check(Dialog?.Text == ShipRules.PickupText, $"pickup text '{Dialog?.Text}'");
+            Check(_game.DiscsHeld == 1, $"discs {_game.DiscsHeld}");
+            Check(_game.TakenPickups.Contains(key), "pickup key not recorded");
+            CloseDialogs();
+            Check(_game.CurrentScreen == null, "screen left open");
+            Check(map.Actors.GetNodeOrNull("Disc_hidden") == null, "disc still on the map");
+            Check(!map.Collision.All().Any(b => b.Kind == BlockerKind.Pickup), "pickup blocker left");
+            // taking it again does nothing, here or after a map change
+            _player.AcceptPressed(); _player.AcceptReleased();
+            Check(_game.DiscsHeld == 1 && _game.CurrentScreen == null, "a second use gave another disc");
+            _game.ChangeMap("mode7");
+            _game.ChangeMap("moon");
+            Check(_game.CurrentMap!.Actors!.GetNodeOrNull("Disc_hidden") == null, "disc came back after a map change");
+            Check(_game.DiscsHeld == 1, $"discs after map change {_game.DiscsHeld}");
+        }
+
+        void ConsoleTextByDiscCount()
+        {
+            var expected = new[]
+            {
+                "The console is dark. It needs 3 ATOMIC ENERGY DISCS.",
+                "The console is dark. It needs 2 more ATOMIC ENERGY DISCS.",
+                "The console is dark. It needs 1 more ATOMIC ENERGY DISC.",
+            };
+            for (int n = 0; n < 3; n++)
+            {
+                var console = PoweredBridge(false);
+                if (n > 0) _game.Party.AddItem(ShipRules.DiscItemId, n);
+                Check(!console.Lit, "console lit while unpowered");
+                WalkInto(console);
+                Check(Dialog?.Text == expected[n], $"{n} discs: '{Dialog?.Text}'");
+                CloseDialogs();
+                Check(_game.DiscsHeld == n && !_game.ShipPowered, $"{n} discs: state changed (discs {_game.DiscsHeld}, powered {_game.ShipPowered})");
+            }
+        }
+
+        /// <summary>The console sorts by the top of its blocker (as the bosses do): the party is drawn over it in front and under it behind.</summary>
+        void ConsoleSortsByItsBase()
+        {
+            var console = PoweredBridge(false);
+            var body = console.BlockerRect;
+            var sprite = console.GetNode<AnimatedSprite2D>("Sprite");
+            var top = console.Position + sprite.Position;
+            Check(Mathf.RoundToInt(top.X) == 192 && Mathf.RoundToInt(top.Y) == 148, $"console picture at {top}, expected the ConsoleSpot (192,148)");
+            Check(Mathf.RoundToInt(console.Position.Y) == body.Y, $"sort y {console.Position.Y} is not the blocker's top {body.Y}");
+            Check(body.Y + body.H == 148 + 96, $"blocker does not end at the picture's foot ({body.Y + body.H})");
+            var leader = _game.Leader!;
+            int feetTop = leader.FeetLocal.Y;
+            Check(body.Y + body.H - feetTop > console.Position.Y, "a leader standing in front would be drawn under the console");
+            Check(body.Y - leader.FeetLocal.Y - leader.FeetLocal.H < console.Position.Y, "a leader standing behind would be drawn over the console");
+        }
+
+        void PowerUpTakesExactlyThree()
+        {
+            var console = PoweredBridge(false);
+            _game.Party.AddItem(ShipRules.DiscItemId, 4);
+            WalkInto(console);
+            Check(Dialog?.Text == ShipRules.PowerUpText, $"power-up text '{Dialog?.Text}'");
+            Check(_game.ShipPowered, "not powered");
+            Check(_game.DiscsHeld == 1, $"discs {_game.DiscsHeld}, expected 1");
+            Check(console.Lit, "console not lit");
+            CloseDialogs();
+            Check(_game.CurrentScreen == null, "screen left open");
+            var rows = _game.CurrentMap!.GetChildren().OfType<TileMapLayer>().SelectMany(x => x.GetUsedCells().Select(c => x.GetCellAtlasCoords(c).Y)).ToList();
+            Check(rows.All(r => r < 49 || r >= 51) && rows.Any(r => r is 51 or 52), "bridge not lit");
+            WalkInto(console);
+            Check(Menu != null, $"no menu: {_game.CurrentScreen?.GetType().Name}");
+            Check(Menu?.Prompt == ShipRules.ConsolePrompt, $"menu prompt '{Menu?.Prompt}'");
+            Check(Menu != null && Menu.Choices.SequenceEqual(new[] { "Where to?", "Rest", "Leave" }), $"menu choices [{string.Join("|", Menu?.Choices ?? new string[0])}]");
+            Check(_game.DiscsHeld == 1, "the powered console took a disc");
+            // exactly three discs also power it (and leave none)
+            var console2 = PoweredBridge(false);
+            _game.Party.AddItem(ShipRules.DiscItemId, 3);
+            WalkInto(console2);
+            CloseDialogs();
+            Check(_game.ShipPowered && _game.DiscsHeld == 0, $"3 discs: powered {_game.ShipPowered}, discs {_game.DiscsHeld}");
+        }
+
+        void TravelMovesTheShip()
+        {
+            var console = PoweredBridge(true);
+            var door = FindDoor(_game.CurrentMap!)!;
+            Check(_game.ShipAt == ShipPlace.Moon, "ship does not start on the moon");
+            foreach (var (expectLabel, to, doorMap) in new[]
+                     { ("The overworld", ShipPlace.Overworld, "mode7"), ("The moon", ShipPlace.Moon, "moon") })
+            {
+                WalkInto(console);
+                Check(Menu != null, "no menu");
+                if (Menu == null) return;
+                // Back returns to the first menu and moves nothing
+                Check(Choose("Where to?"), "Where to?");
+                Check(Menu?.Prompt == "Where to?" && Menu.Choices.SequenceEqual(new[] { expectLabel, "Back" }), $"submenu '{Menu?.Prompt}' [{string.Join("|", Menu?.Choices ?? new string[0])}]");
+                Check(Choose("Back"), "Back");
+                Check(Menu?.Prompt == ShipRules.ConsolePrompt, $"after Back '{Menu?.Prompt}'");
+                Check(_game.ShipAt != to, "Back moved the ship");
+                Check(Choose("Where to?") && Choose(expectLabel), "choose the place");
+                Check(_game.ShipAt == to, $"ship at {_game.ShipAt}, expected {to}");
+                Check(Dialog?.Text == ShipRules.LandedText(to), $"landed text '{Dialog?.Text}'");
+                CloseDialogs();
+                Check(_game.CurrentMap!.MapName == "ship", $"party left the bridge for {_game.CurrentMap.MapName}");
+                Check(door.Target() == (doorMap, "ship_door"), $"door leads to {door.Target()}");
+            }
+            // Leave just closes
+            WalkInto(console);
+            Check(Choose("Leave"), "Leave");
+            Check(_game.CurrentScreen == null, "Leave left a screen open");
+        }
+
+        void RestRestores()
+        {
+            var console = PoweredBridge(true);
+            foreach (var m in _game.Party.Members) { _game.Party.Hp[m.Id] = 1; _game.Party.Mp[m.Id] = 0; }
+            WalkInto(console);
+            Check(Choose("Rest"), "Rest");
+            Check(Dialog?.Text == ShipRules.RestText, $"rest text '{Dialog?.Text}'");
+            Check(_game.Party.Members.All(m => _game.Party.Hp[m.Id] == m.Hp && _game.Party.Mp[m.Id] == m.Mp), "party not restored");
+            CloseDialogs();
+            Check(_game.CurrentScreen == null, "screen left open");
+        }
+
+        void NoFightDuringConsoleOrStreak()
+        {
+            int fights = 0;
+            Game.RandomEncounterRequestedEventHandler count = () => fights++;
+            _game.RandomEncounterRequested += count;
+            try
+            {
+                int Walk(int ticks)
+                {
+                    int before = fights;
+                    for (int i = 0; i < ticks; i++) _player.SimulateTick(i % 2 == 0 ? Direction.Left : Direction.Right);
+                    return fights - before;
+                }
+                var console = PoweredBridge(false);
+                _game.Party.AddItem(ShipRules.DiscItemId, 3);
+                _game.PlaceParty(new Vector2I(288, 336), Direction.Down);
+                // control: free walking on the unpowered bridge does start a fight
+                Check(Walk(250) >= 1, "no fight on the unpowered bridge: this check proves nothing");
+                _game.CloseScreen(); // the fight it opened
+                _game.Encounters.Reset();
+
+                // the power-up scene (paced by hand)
+                Pace.Current = Pace.Mode.Manual;
+                _game.PlaceParty(new Vector2I(288, 336), Direction.Down);
+                WalkInto(console);
+                Check(_game.InputLocked && !_game.ShipPowered, $"scene not running (locked {_game.InputLocked}, powered {_game.ShipPowered})");
+                Check(Walk(250) == 0, "a fight started during the power-up scene");
+                Check(Pace.Flush(), "the power-up scene queued nothing");
+                Check(_game.ShipPowered && Dialog?.Text == ShipRules.PowerUpText, $"scene did not finish: '{Dialog?.Text}'");
+                Pace.Current = Pace.Mode.Instant;
+                Check(Walk(250) == 0, "a fight started under the power-up message");
+                CloseDialogs();
+
+                // the menu
+                _game.PlaceParty(new Vector2I(288, 336), Direction.Down);
+                WalkInto(console);
+                Check(Menu != null, "no menu");
+                Check(Walk(250) == 0, "a fight started under the console menu");
+
+                // the streak
+                _game.Transitions = true;
+                Check(Choose("Where to?") && Choose("The overworld"), "choose the overworld");
+                var streak = Ui.Streak;
+                Check(streak != null && _game.InputLocked && _game.CurrentScreen == null, $"no streak (locked {_game.InputLocked})");
+                Check(Walk(250) == 0, "a fight started during the star streak");
+                Check(_game.ShipAt == ShipPlace.Moon || streak!.Phase != StarStreakTransition.Stage.In, "ship moved before the screen was covered");
+                streak?.Advance(100);
+                Check(Ui.Streak == null && _game.ShipAt == ShipPlace.Overworld, $"streak not finished (ship {_game.ShipAt})");
+                Check(Dialog?.Text == ShipRules.LandedText(ShipPlace.Overworld), $"landed text '{Dialog?.Text}'");
+                Check(Walk(250) == 0, "a fight started under the landing message");
+            }
+            finally { _game.RandomEncounterRequested -= count; }
+        }
+
+        void NewGameResetsTheShip()
+        {
+            _game.NewGame();
+            _game.ChangeMap("moon");
+            foreach (var (node, name) in new[] { ("Npc_flitch", "Flitch"), ("Npc_moon_pig", "Moon Pig") })
+            {
+                var npc = _game.CurrentMap!.Actors!.GetNode<NpcSpawn>(node);
+                if (!WinFight(() => _director.Begin(new[] { npc.Character! }, npc))) return;
+                CloseDialogs();
+                Check(_game.CurrentMap.Actors.GetNodeOrNull(node) == null, $"{name} still on the map");
+            }
+            WalkInto(_game.CurrentMap!.Actors!.GetNode<PickupObject>("Disc_hidden"));
+            CloseDialogs();
+            Check(_game.DiscsHeld == 3, $"discs before power-up {_game.DiscsHeld}");
+            _game.ChangeMap("ship");
+            var console = FindConsole(_game.CurrentMap!)!;
+            WalkInto(console);
+            CloseDialogs();
+            Check(_game.ShipPowered && _game.DiscsHeld == 0, "not powered");
+            WalkInto(console);
+            Check(Choose("Where to?") && Choose("The overworld"), "travel");
+            CloseDialogs();
+            Check(_game.ShipAt == ShipPlace.Overworld, "ship did not travel");
+
+            _game.NewGame();
+            Check(!_game.ShipPowered && _game.ShipAt == ShipPlace.Moon && _game.DiscsHeld == 0 && _game.TakenPickups.Count == 0, "NewGame left ship state");
+            Check(_game.DefeatedNpcs.Count == 0, "defeated NPCs kept");
+            _game.ChangeMap("moon");
+            var moon = _game.CurrentMap!;
+            Check(moon.Actors!.GetNodeOrNull("Disc_hidden") != null, "hidden disc did not come back");
+            Check(moon.Actors.GetNodeOrNull("Npc_flitch") != null && moon.Actors.GetNodeOrNull("Npc_moon_pig") != null, "a boss did not come back");
+            Check(FindShip(moon) != null, "ship is not on the moon");
+            _game.ChangeMap("ship");
+            Check(_game.CurrentMap!.RandomFightsActive(), "bridge fights are off after NewGame");
+            Check(FindConsole(_game.CurrentMap)?.Lit == false, "console still lit after NewGame");
+            var rows = _game.CurrentMap.GetChildren().OfType<TileMapLayer>().SelectMany(x => x.GetUsedCells().Select(c => x.GetCellAtlasCoords(c).Y));
+            Check(rows.All(r => r < 51 || r > 52), "bridge still lit after NewGame");
         }
 
         void NewGameClearsShipState()

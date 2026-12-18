@@ -4,6 +4,7 @@
 [ext_resource type="TileSet" path="res://maps/tileset_48grid.tres" id="2_tiles"]
 [ext_resource type="Script" path="res://World/Objects/PlayerStart.cs" id="3_start"]
 [ext_resource type="Script" path="res://World/Objects/Portal.cs" id="4_portal"]
+[ext_resource type="Script" path="res://World/Objects/ConsoleObject.cs" id="5_console"]
 [ext_resource type="Script" path="res://DataTypes/CharacterData.cs" id="98_chdata"]
 [ext_resource type="Script" path="res://DataTypes/EncounterGroup.cs" id="97_group"]
 [ext_resource type="Resource" path="res://data/characters/file_ghost.tres" id="99_ghost"]
@@ -68,5 +69,7 @@ ArrivalId = "ship_door"
 ShipDoor = true
 Size = Vector2i(48, 48)
 
-[node name="ConsoleSpot" type="Node2D" parent="Actors"]
-position = Vector2(192, 148)
+[node name="Console" type="Node2D" parent="Actors"]
+position = Vector2(192, 196)
+script = ExtResource("5_console")
+Size = Vector2i(240, 96)

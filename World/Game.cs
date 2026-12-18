@@ -60,6 +60,8 @@ namespace Saganrpg.World
         public ShipPlace ShipAt { get; set; } = ShipPlace.Moon;
         /// <summary>The one-off pickups already taken.</summary>
         public HashSet<string> TakenPickups { get; } = new();
+
+        public static string PickupKey(string map, PickupObject pickup) => $"{map}:{pickup.Name}";
         /// <summary>The party's ATOMIC ENERGY DISCS.</summary>
         public int DiscsHeld => Party.Inventory.GetValueOrDefault(ShipRules.DiscItemId);
 

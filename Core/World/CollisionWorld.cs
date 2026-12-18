@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Saganrpg.Core.World
 {
-    public enum BlockerKind { Solid, Portal, Movable, Npc, Airship, Box }
+    public enum BlockerKind { Solid, Portal, Movable, Npc, Airship, Box, Console, Pickup }
 
     public sealed class CollisionWorld
     {
