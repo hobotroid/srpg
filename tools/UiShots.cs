@@ -97,6 +97,7 @@ namespace Saganrpg.Tools
                 player.SimulateTick(null);
                 await Wait(0.3);
                 await Save("bridge-dark.png");
+                await FloorIsDrawn("dark bridge");
                 _game.PlaceParty(new Vector2I(336, 960), Saganrpg.Core.Direction.Up);
                 player.SimulateTick(null);
                 _game.ShipPowered = true;
@@ -107,7 +108,14 @@ namespace Saganrpg.Tools
                 player.SimulateTick(null);
                 await Wait(0.6);
                 await Save("bridge-lit.png");
+                await FloorIsDrawn("bridge lit by power-up");
                 await Save("bridge-console-lit.png");
+                // a bridge that loads already powered (a saved ship, or after travel) must draw its floor too
+                _game.ChangeMap("ship");
+                _game.PlaceParty(new Vector2I(336, 400), Saganrpg.Core.Direction.Up);
+                player.SimulateTick(null);
+                await Wait(0.4);
+                await FloorIsDrawn("bridge loaded powered");
 
                 // the powered console's menu and its Where to? submenu
                 var console = _game.CurrentMap!.Actors!.GetChildren().OfType<ConsoleObject>().First();
@@ -663,6 +671,15 @@ namespace Saganrpg.Tools
         }
 
         async Task Wait(double seconds) => await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+
+        /// <summary>The bridge's floor is on screen, not the starfield behind it: with the leader at (336, 400) the pixel at (150, 300) is floor,
+        /// which is mid-tone or light in both the dim and the lit set (the starfield there would be nearly black).</summary>
+        async Task FloorIsDrawn(string when)
+        {
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            var c = GetViewport().GetTexture().GetImage().GetPixel(150, 300);
+            if (c.G < 0.25f) Fail($"{when}: the floor is not drawn at (150, 300): pixel {c}");
+        }
 
         async Task Save(string file)
         {

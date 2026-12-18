@@ -131,8 +131,11 @@ namespace Saganrpg.World
                     Texture = GD.Load<Texture2D>(StarsPath),
                     Centered = false,
                     ZIndex = -100,
-                    // Created dimmed, then lit by ApplyShipLighting: a starfield that starts at the default white draws over the
-                    // floor tiles when the bridge loads already powered (seen in Godot 4.8), one that is changed to white does not.
+                    // Created dimmed, then lit by ApplyShipLighting. Once, in windowed captures of a bridge that loaded already powered,
+                    // a default-white starfield showed over the floor tiles (hiding it, or changing its modulate, brought the floor back).
+                    // The cause was never found: it has not come back since, not with the default white (14 windowed runs, loaded powered,
+                    // with and without a dark load before, sampled by frame and by timer), so this is kept as a harmless guard. Stacking is
+                    // right by construction (z -100 / -99 against the tiles' 0). UiShots samples a floor pixel to catch a recurrence.
                     Modulate = new Color(DimStars, DimStars, DimStars),
                     TextureRepeat = CanvasItem.TextureRepeatEnum.Enabled,
                     RegionEnabled = true,
