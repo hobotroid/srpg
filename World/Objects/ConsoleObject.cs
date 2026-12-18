@@ -7,24 +7,28 @@ using Saganrpg.Combat;
 
 namespace Saganrpg.World.Objects
 {
-    /// <summary>The ship's console on the bridge. Its picture is <c>assets/objects/ship_console.png</c> (5 frames of 240x96: frame 0
-    /// dark, frames 1-4 the lit loop). It sorts by the top of its blocker, as the bosses do: the node's Position is the picture's x and
-    /// the y where the lower 48 px (the blocker) start, and the sprite is lifted by 48. <see cref="GameMap"/> leaves it where the scene puts it
-    /// (the bridge's console spot); <c>UiDirector</c> handles using it.</summary>
-    public partial class ConsoleObject : MapObject
+    /// <summary>The ship's console on the bridge: the desk and its chair. Its picture is <c>assets/objects/ship_console.png</c> (5 frames of
+    /// 144x96: frame 0 dark, frames 1-4 the lit loop). It sorts by the foot of the desk, so the party is drawn under it when north of
+    /// the desk and over it when beside or south of the chair: the node's Position is the picture's x and the y that far
+    /// (<see cref="Lift"/>) below the picture's top, and the sprite is lifted by it. Both the desk's foot (<see cref="Body"/>) and the chair's
+    /// (<see cref="Chair"/>) are Console blockers, so bumping either uses the console; <see cref="GameMap"/> registers the chair's.
+    /// <c>UiDirector</c> handles using it.</summary>
+    public partial class ConsoleObject : MapObject, IShipLit
     {
         public const string TexturePath = "res://assets/objects/ship_console.png";
-        public const int FrameWidth = 240, FrameHeight = 96, FrameCount = 5;
-        /// <summary>How far the picture reaches above the node (its sort line).</summary>
-        public const int Lift = 48;
-        /// <summary>The console's front: the lower half of the picture, relative to the node.</summary>
-        public static readonly Rect2I Body = new(0, 0, FrameWidth, FrameHeight - Lift);
-
-        /// <summary>How long the power-up scene takes, in seconds (in Normal pace).</summary>
-        public const double PowerUpSeconds = 2.3;
+        public const int FrameWidth = 144, FrameHeight = 96, FrameCount = 5;
+        /// <summary>How far the picture reaches above the node (its sort line): 16, so the line is 1 px above where a standing
+        /// character's feet meet the desk's foot (the characters sort by their top, 45 px above their feet).</summary>
+        public const int Lift = 16;
+        /// <summary>The desk's foot, relative to the node (x 310-410, y 333-350 in the hall).</summary>
+        public static readonly Rect2I Body = new(22, 45 - Lift, 100, 17);
+        /// <summary>The chair's foot, relative to the node (x 348-372, y 357-374 in the hall).</summary>
+        public static readonly Rect2I Chair = new(60, 69 - Lift, 24, 17);
 
         public override BlockerKind? Blocker => BlockerKind.Console;
         public override RectI BlockerRect => Rect(Body);
+        /// <summary>The chair's blocker in map pixels.</summary>
+        public RectI ChairRect => Rect(Chair);
 
         /// <summary>Showing the lit loop (the ship is powered) rather than the dark frame.</summary>
         public bool Lit { get; private set; }
@@ -53,26 +57,29 @@ namespace Saganrpg.World.Objects
             Refresh();
         }
 
-        /// <summary>Shows the dark frame or the lit loop to match <see cref="Game.ShipPowered"/>.</summary>
+        /// <summary>Shows the dark frame or the lit loop to match <see cref="Game.ShipPowered"/>. <see cref="GameMap.ApplyShipLighting"/> calls it.</summary>
         public void Refresh()
         {
             Lit = Game.Instance?.ShipPowered == true;
             _sprite?.Play(Lit ? "lit" : "dark");
         }
 
+        /// <summary>How long the power-up scene takes, in seconds (in Normal pace).</summary>
+        public const double PowerUpSeconds = 2.3;
+
         /// <summary>The power-up scene (about <see cref="PowerUpSeconds"/> s): three discs fly up to the console and slot in one after
-        /// another, then a flash. <paramref name="atLight"/> runs at the flash (the caller powers the ship, lights the bridge and
-        /// calls <see cref="Refresh"/>); <paramref name="done"/> runs when the scene ends. Paced through <see cref="Pace"/>.</summary>
+        /// another, then a flash. <paramref name="atLight"/> runs at the flash (the caller powers the ship and lights the bridge, which
+        /// refreshes the console); <paramref name="done"/> runs when the scene ends. Paced through <see cref="Pace"/>.</summary>
         public void PlayPowerUp(Action atLight, Action done)
         {
             const double Gap = 0.5, Flight = 0.4, Fade = 0.15;
             void Slot(int i)
             {
                 if (i == ShipRules.DiscsNeeded) { Light(); return; }
-                int slotX = 60 + 60 * i;
-                var disc = new Sprite2D { Name = $"Disc{i}", Texture = PickupObject.Frame(0), Centered = false, Position = new Vector2(slotX - 24 + (i - 1) * 40, 90), ZIndex = 1 };
+                int slotX = 36 + 36 * i; // three slots across the desk top, centred at picture x 36, 72 and 108 and y 18 (the disc is 48 px)
+                var disc = new Sprite2D { Name = $"Disc{i}", Texture = PickupObject.Frame(0), Centered = false, Position = new Vector2(slotX - 24 + (i - 1) * 20, 90), ZIndex = 1 };
                 AddChild(disc);
-                Pace.Tween(this, disc, "position", new Vector2(slotX - 24, -34), Flight, Tween.TransitionType.Quad, Tween.EaseType.Out);
+                Pace.Tween(this, disc, "position", new Vector2(slotX - 24, -22), Flight, Tween.TransitionType.Quad, Tween.EaseType.Out);
                 Pace.After(this, Flight, () =>
                 {
                     Pace.Tween(this, disc, "modulate:a", 0f, Fade);

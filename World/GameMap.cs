@@ -106,6 +106,9 @@ namespace Saganrpg.World
                     obj.Position = spot.TopLeft;
                 if (obj.Blocker is { } kind)
                     obj.CollisionHandle = Collision.Add(obj.BlockerRect, kind, obj);
+                // the console's chair is a second Console blocker: bumping it uses the console too
+                if (obj is ConsoleObject console)
+                    Collision.Add(console.ChairRect, BlockerKind.Console, console);
                 if (obj is Movable m) _movables.Add(m);
                 if (obj is BoxObject box && Game.Instance?.OpenedBoxes.Contains(Game.BoxKey(MapName, box)) == true)
                     box.SetOpened();
@@ -128,6 +131,9 @@ namespace Saganrpg.World
                     Texture = GD.Load<Texture2D>(StarsPath),
                     Centered = false,
                     ZIndex = -100,
+                    // Created dimmed, then lit by ApplyShipLighting: a starfield that starts at the default white draws over the
+                    // floor tiles when the bridge loads already powered (seen in Godot 4.8), one that is changed to white does not.
+                    Modulate = new Color(DimStars, DimStars, DimStars),
                     TextureRepeat = CanvasItem.TextureRepeatEnum.Enabled,
                     RegionEnabled = true,
                     RegionRect = new Rect2(0, 0, PixelSize.X, PixelSize.Y),
@@ -135,6 +141,19 @@ namespace Saganrpg.World
                 AddChild(stars);
                 MoveChild(stars, 0);
                 _stars = stars;
+                // The window shows the galaxy once powered; the tiles are clear only inside the glass, so a picture a little bigger
+                // than the glass sits behind them, in front of the stars. The ScreenPicture marker is its top-left.
+                var galaxy = new Sprite2D
+                {
+                    Name = "Galaxy",
+                    Texture = GD.Load<Texture2D>(GalaxyPath),
+                    Centered = false,
+                    ZIndex = -99,
+                    Position = GetNodeOrNull<Node2D>("ScreenPicture")?.Position ?? Vector2.Zero,
+                };
+                AddChild(galaxy);
+                MoveChild(galaxy, 1);
+                _galaxy = galaxy;
                 ApplyShipLighting();
             }
 
@@ -153,10 +172,14 @@ namespace Saganrpg.World
         }
 
         const string StarsPath = "res://assets/backgrounds/ship_stars.png";
+        const string GalaxyPath = "res://assets/backgrounds/ship_galaxy.png";
+        /// <summary>How bright the starfield is behind the window while the ship is unpowered.</summary>
+        public const float DimStars = 0.55f;
         /// <summary>The window's starfield drifts this many pixels a second.</summary>
         public const float StarDrift = 6f;
         const int StarsSize = 480;
         Sprite2D? _stars;
+        Sprite2D? _galaxy;
         float _starX, _starY;
 
         public override void _Process(double delta)
@@ -180,11 +203,14 @@ namespace Saganrpg.World
             };
         }
 
-        /// <summary>First atlas row of the bridge's dim tiles (assets/tileset.png), how many rows the set has, and how far the lit twins are: two rows (34 tiles) down.</summary>
-        const int DimRow = 49, DimRows = 2, LitRowOffset = 2;
+        /// <summary>First atlas row of the bridge's dim tiles (assets/tileset.png), how many rows the set has, and how far the lit twins are:
+        /// 12 rows (204 tiles) down. The dim set is rows 49-60, the lit set rows 61-72.</summary>
+        public const int DimRow = 49, DimRows = 12, LitRowOffset = 12;
 
-        /// <summary>Swaps every bridge tile to its dim or lit twin to match <see cref="Game.ShipPowered"/>. The light is baked into the
-        /// tiles (lit index = dim index + 34). Call it when the ship powers up while you are aboard.</summary>
+        /// <summary>Lights or darkens the whole bridge to match <see cref="Game.ShipPowered"/>: every tile is swapped to its dim or lit twin
+        /// (the light is baked into the tiles: lit index = dim index + 204), every <see cref="IShipLit"/> object is refreshed (console, floor
+        /// display), the galaxy shows in the window only when powered and the starfield behind it is dimmed when not. Call it when the ship
+        /// powers up while you are aboard.</summary>
         public void ApplyShipLighting()
         {
             if (!IsShipBridge) return;
@@ -198,6 +224,10 @@ namespace Saganrpg.World
                     if (a.Y < from || a.Y >= from + DimRows) continue;
                     layer.SetCell(c, 1, new Vector2I(a.X, a.Y + (powered ? LitRowOffset : -LitRowOffset)));
                 }
+            if (Actors != null)
+                foreach (var lit in Actors.GetChildren().OfType<IShipLit>()) lit.Refresh();
+            if (_galaxy != null) _galaxy.Visible = powered;
+            if (_stars != null) _stars.Modulate = powered ? Colors.White : new Color(DimStars, DimStars, DimStars);
         }
 
         /// <summary>Removes a beaten NPC from the live map: its blocker, its character and the spawn itself.</summary>

@@ -166,7 +166,6 @@ namespace Saganrpg.Ui
                     game.Party.RemoveItem(ShipRules.DiscItemId, ShipRules.DiscsNeeded);
                     game.ShipPowered = true;
                     game.CurrentMap?.ApplyShipLighting();
-                    console.Refresh();
                 },
                 done: () => game.OpenScreen(DialogBox.Create(DialogScript.Message(ShipRules.PowerUpText), _ => { })));
         }

@@ -50,6 +50,10 @@ namespace Saganrpg.Tools
             Run(nameof(StarfieldScrollsSeamlessly), StarfieldScrollsSeamlessly);
             Run(nameof(FightsAboardUntilPowered), FightsAboardUntilPowered);
             Run(nameof(BridgeLightingFollowsPower), BridgeLightingFollowsPower);
+            Run(nameof(ScreenAndFloorFollowPower), ScreenAndFloorFollowPower);
+            Run(nameof(LongHallWalk), LongHallWalk);
+            Run(nameof(CameraAtTheDoor), CameraAtTheDoor);
+            Run(nameof(PentagonIsWalkedOver), PentagonIsWalkedOver);
             Run(nameof(HiddenDiscTakenOnce), HiddenDiscTakenOnce);
             Run(nameof(ConsoleTextByDiscCount), ConsoleTextByDiscCount);
             Run(nameof(ConsoleSortsByItsBase), ConsoleSortsByItsBase);
@@ -195,13 +199,14 @@ namespace Saganrpg.Tools
             }
         }
 
-        /// <summary>True when the leader can walk 3 tiles from where it stands in at least one direction.</summary>
-        bool CanWalkAway()
+        /// <summary>True when the leader can walk 3 tiles from where it stands in at least one direction (<paramref name="dirs"/>: all four, Down first).</summary>
+        bool CanWalkAway(params Direction[] dirs)
         {
             var leader = _game.Leader!;
             var start = leader.PixelPos;
             var map = _game.CurrentMap;
-            foreach (var dir in new[] { Direction.Down, Direction.Up, Direction.Left, Direction.Right })
+            if (dirs.Length == 0) dirs = new[] { Direction.Down, Direction.Up, Direction.Left, Direction.Right };
+            foreach (var dir in dirs)
             {
                 _game.PlaceParty(start, dir);
                 for (int t = 0; t < 400 && _game.CurrentMap == map; t++)
@@ -252,7 +257,10 @@ namespace Saganrpg.Tools
                 var outside = ShipRules.MapOf(at);
                 _game.ChangeMap(outside);
                 _game.ChangeMap("ship", "door");
-                Check(CanWalkAway(), $"boxed in on the bridge after coming from {outside}");
+                // the door is in the south wall: the party arrives north of it, and walking Down would only go back out
+                var door = FindDoor(_game.CurrentMap!)!;
+                Check(_game.Leader!.PixelPos.Y < door.BlockerRect.Y, $"arrived at {_game.Leader.PixelPos}, not north of the door {door.BlockerRect}");
+                Check(CanWalkAway(Direction.Up, Direction.Left, Direction.Right), $"boxed in on the bridge after coming from {outside}");
                 var (map, arrival) = FindDoor(_game.CurrentMap!)!.Target();
                 _game.ChangeMap(map, arrival);
                 Check(_game.CurrentMap!.MapName == outside, $"arrived on {_game.CurrentMap.MapName}");
@@ -279,6 +287,21 @@ namespace Saganrpg.Tools
             Check(_game.CurrentMap!.RandomFightsActive(), "mode7 lost its random fights");
         }
 
+        /// <summary>How many of the bridge's tiles (source 1, in the bridge's atlas rows) are dim and how many are lit.</summary>
+        static (int Dim, int Lit) BridgeTiles(GameMap map)
+        {
+            int dim = 0, lit = 0;
+            foreach (var layer in map.GetChildren().OfType<TileMapLayer>())
+                foreach (var c in layer.GetUsedCells())
+                {
+                    if (layer.GetCellSourceId(c) != 1) continue;
+                    int row = layer.GetCellAtlasCoords(c).Y;
+                    if (row >= GameMap.DimRow && row < GameMap.DimRow + GameMap.DimRows) dim++;
+                    else if (row >= GameMap.DimRow + GameMap.LitRowOffset && row < GameMap.DimRow + GameMap.LitRowOffset + GameMap.DimRows) lit++;
+                }
+            return (dim, lit);
+        }
+
         void BridgeLightingFollowsPower()
         {
             foreach (var powered in new[] { false, true })
@@ -286,16 +309,8 @@ namespace Saganrpg.Tools
                 _game.NewGame();
                 _game.ShipPowered = powered;
                 _game.ChangeMap("ship");
-                int dim = 0, lit = 0;
-                foreach (var layer in _game.CurrentMap!.GetChildren().OfType<TileMapLayer>())
-                    foreach (var c in layer.GetUsedCells())
-                    {
-                        if (layer.GetCellSourceId(c) != 1) continue;
-                        int row = layer.GetCellAtlasCoords(c).Y;
-                        if (row is 49 or 50) dim++;
-                        if (row is 51 or 52) lit++;
-                    }
-                Check(dim + lit > 40, $"too few bridge tiles ({dim + lit})");
+                var (dim, lit) = BridgeTiles(_game.CurrentMap!);
+                Check(dim + lit >= 300, $"too few bridge tiles ({dim + lit})");
                 Check(powered ? dim == 0 && lit > 0 : lit == 0 && dim > 0, $"powered={powered}: dim {dim}, lit {lit}");
             }
             // powering up while aboard lights the room
@@ -303,8 +318,130 @@ namespace Saganrpg.Tools
             _game.ChangeMap("ship");
             _game.ShipPowered = true;
             _game.CurrentMap!.ApplyShipLighting();
-            var l = _game.CurrentMap.GetChildren().OfType<TileMapLayer>().SelectMany(x => x.GetUsedCells().Select(c => x.GetCellAtlasCoords(c).Y));
-            Check(l.All(r => r < 49 || r >= 51), "dim tiles left after ApplyShipLighting");
+            var (d2, l2) = BridgeTiles(_game.CurrentMap);
+            Check(d2 == 0 && l2 >= 300, $"after ApplyShipLighting: dim {d2}, lit {l2}");
+        }
+
+        AnimatedSprite2D? FloorDisplayOf(GameMap map) => map.Actors?.GetChildren().OfType<FloorDisplay>().FirstOrDefault()?.GetNodeOrNull<AnimatedSprite2D>("Sprite");
+
+        /// <summary>The galaxy on the screen, the floor display and the starfield's brightness follow the power, up and down.</summary>
+        void ScreenAndFloorFollowPower()
+        {
+            void CheckState(GameMap map, bool powered, string when)
+            {
+                var galaxy = map.GetNodeOrNull<Sprite2D>("Galaxy");
+                Check(galaxy != null && galaxy.Visible == powered, $"{when}: galaxy visible {galaxy?.Visible}, expected {powered}");
+                var fd = FloorDisplayOf(map);
+                Check(fd != null, $"{when}: no floor display");
+                if (fd != null) Check(fd.Animation == (powered ? "lit" : "dark") && fd.SpriteFrames.GetFrameCount(fd.Animation) == (powered ? 4 : 1), $"{when}: floor display plays '{fd.Animation}'");
+                var stars = map.GetNodeOrNull<Sprite2D>("Stars");
+                Check(stars != null && (powered ? stars.Modulate.R >= 0.99f : stars.Modulate.R < 0.7f), $"{when}: starfield modulate {stars?.Modulate}");
+                var con = FindConsole(map);
+                Check(con != null && con.Lit == powered, $"{when}: console lit {con?.Lit}");
+                var pic = map.GetNodeOrNull<Node2D>("ScreenPicture");
+                if (pic != null && galaxy != null) Check(galaxy.Position == pic.Position, $"{when}: galaxy at {galaxy.Position}, screen picture at {pic.Position}");
+                else Fail($"{when}: no ScreenPicture marker or Galaxy");
+            }
+            foreach (var powered in new[] { false, true })
+            {
+                _game.NewGame();
+                _game.ShipPowered = powered;
+                _game.ChangeMap("ship");
+                CheckState(_game.CurrentMap!, powered, $"loaded powered={powered}");
+            }
+            _game.NewGame();
+            _game.ChangeMap("ship");
+            CheckState(_game.CurrentMap!, false, "before power-up");
+            _game.ShipPowered = true;
+            _game.CurrentMap!.ApplyShipLighting();
+            CheckState(_game.CurrentMap, true, "after ApplyShipLighting");
+            _game.NewGame();
+            _game.ChangeMap("ship");
+            CheckState(_game.CurrentMap!, false, "after NewGame from powered");
+        }
+
+        /// <summary>Carl walks from the door straight up the hall, bumps the console's chair (using it is the console's dark message),
+        /// then walks straight back down and out of the door.</summary>
+        void LongHallWalk()
+        {
+            _game.NewGame();
+            _game.RandomFights = false;
+            try
+            {
+                _game.ChangeMap("ship", "door");
+                var map = _game.CurrentMap!;
+                var console = FindConsole(map)!;
+                var leader = _game.Leader!;
+                int startY = leader.PixelPos.Y, still = 0, ticks = 0;
+                for (int t = 0; t < 400 && still < 3; t++, ticks++)
+                {
+                    int y = leader.PixelPos.Y;
+                    _player.SimulateTick(Direction.Up);
+                    still = leader.PixelPos.Y == y ? still + 1 : 0;
+                }
+                Check(still >= 3 && ticks < 400, $"holding Up from the door never stopped within 400 ticks (at {leader.PixelPos})");
+                Check(startY - leader.PixelPos.Y > 480, $"the console is not a screen or more from the door ({startY - leader.PixelPos.Y} px)");
+                var feet = leader.FeetRect;
+                int chairFoot = console.ChairRect.Y + console.ChairRect.H;
+                Check(feet.Y >= chairFoot && feet.Y - chairFoot <= 4, $"Carl stopped at feet y {feet.Y}, not at the chair's foot {chairFoot}");
+                _player.AcceptPressed();
+                _player.AcceptReleased();
+                Check(Dialog?.Text == ShipRules.DarkConsoleText(0), $"bumping the chair did not use the console: '{Dialog?.Text}'");
+                CloseDialogs();
+                for (int t = 0; t < 600 && _game.CurrentMap == map; t++) _player.SimulateTick(Direction.Down);
+                Check(_game.CurrentMap != map && _game.CurrentMap!.MapName == "moon", $"holding Down did not take Carl out of the door ({_game.CurrentMap?.MapName})");
+            }
+            finally { _game.RandomFights = true; }
+        }
+
+        /// <summary>The camera (CameraMath) at the door cannot see the console; at the console it sees the whole screen picture; at a 640 width it stays in the map.</summary>
+        void CameraAtTheDoor()
+        {
+            _game.NewGame();
+            _game.ChangeMap("ship", "door");
+            var map = _game.CurrentMap!;
+            var leader = _game.Leader!;
+            var console = FindConsole(map)!;
+            var pic = map.GetNode<Node2D>("ScreenPicture");
+            var consoleRect = new Rect2(console.Position.X, console.Position.Y - ConsoleObject.Lift, ConsoleObject.FrameWidth, ConsoleObject.FrameHeight);
+            Rect2 View(Vector2I at, int w = 640, int h = 480)
+            {
+                var (sx, sy) = CameraMath.Scroll(at.X + leader.Data.Width / 2, at.Y + leader.Data.Height / 2, map.PixelSize.X, map.PixelSize.Y, w, h);
+                return new Rect2(sx, sy, w, h);
+            }
+            Check(!View(leader.PixelPos).Intersects(consoleRect), $"the console {consoleRect} is in view at the door {View(leader.PixelPos)}");
+            // beside the desk: the whole screen picture is in view
+            var picRect = new Rect2(pic.Position, new Vector2(260, 140));
+            var atConsole = new Vector2I((int)console.Position.X - 24, (int)console.Position.Y - 16);
+            Check(View(atConsole).Encloses(picRect), $"the screen picture {picRect} is not in view at the console {View(atConsole)}");
+            // a 640-wide window on a 720-wide map scrolls sideways and never leaves the map
+            var mapRect = new Rect2(0, 0, map.PixelSize.X, map.PixelSize.Y);
+            foreach (var x in new[] { 144, 336, 528 })
+                foreach (var y in new[] { 300, 700, 960 })
+                    Check(mapRect.Encloses(View(new Vector2I(x, y))), $"the view at ({x},{y}) leaves the map: {View(new Vector2I(x, y))}");
+            Check(View(new Vector2I(144, 700)).Position.X < View(new Vector2I(528, 700)).Position.X, "the view does not scroll sideways");
+        }
+
+        /// <summary>Carl stands on the floor display's centre: it is free, and he is sorted over it.</summary>
+        void PentagonIsWalkedOver()
+        {
+            _game.NewGame();
+            _game.ChangeMap("ship");
+            var map = _game.CurrentMap!;
+            var fd = map.Actors!.GetChildren().OfType<FloorDisplay>().FirstOrDefault();
+            Check(fd != null, "no FloorDisplay on the bridge");
+            if (fd == null) return;
+            Check(fd.Blocker == null && !map.Collision.All().Any(b => b.Tag == fd), "the floor display blocks");
+            var picTop = fd.Position + fd.GetNode<AnimatedSprite2D>("Sprite").Position;
+            var centre = new Vector2I((int)picTop.X + FloorDisplay.FrameWidth / 2, (int)picTop.Y + FloorDisplay.FrameHeight / 2);
+            var leader = _game.Leader!;
+            var at = new Vector2I(centre.X - leader.FeetLocal.X - leader.FeetLocal.W / 2, centre.Y - leader.FeetLocal.Y - leader.FeetLocal.H / 2);
+            _game.PlaceParty(at, Direction.Up);
+            Check(map.Collision.Hits(leader.FeetRect.Offset(0, 0)).All(h => h.Tag is MapCharacter), "something blocks Carl on the floor display");
+            for (int i = 0; i < 20; i++) _player.SimulateTick(Direction.Up);
+            for (int i = 0; i < 20; i++) _player.SimulateTick(Direction.Down);
+            Check(leader.PixelPos.Y > fd.Position.Y, $"Carl's sort y {leader.PixelPos.Y} is not over the display's {fd.Position.Y}");
+            Check(leader.PixelPos == at, $"Carl could not walk across the floor display ({leader.PixelPos}, expected {at})");
         }
 
         // ---- the hidden disc and the console ----
@@ -349,7 +486,6 @@ namespace Saganrpg.Tools
             {
                 _game.ShipPowered = true;
                 _game.CurrentMap!.ApplyShipLighting();
-                FindConsole(_game.CurrentMap!)?.Refresh();
             }
             return FindConsole(_game.CurrentMap!) ?? throw new InvalidOperationException("no console on the bridge");
         }
@@ -407,20 +543,29 @@ namespace Saganrpg.Tools
             }
         }
 
-        /// <summary>The console sorts by the top of its blocker (as the bosses do): the party is drawn over it in front and under it behind.</summary>
+        /// <summary>The console sorts by the foot of the desk: Carl north of it is drawn under, Carl south of the chair (or beside it) over.</summary>
         void ConsoleSortsByItsBase()
         {
             var console = PoweredBridge(false);
-            var body = console.BlockerRect;
+            var desk = console.BlockerRect;
+            var chair = console.ChairRect;
             var sprite = console.GetNode<AnimatedSprite2D>("Sprite");
             var top = console.Position + sprite.Position;
-            Check(Mathf.RoundToInt(top.X) == 192 && Mathf.RoundToInt(top.Y) == 148, $"console picture at {top}, expected the ConsoleSpot (192,148)");
-            Check(Mathf.RoundToInt(console.Position.Y) == body.Y, $"sort y {console.Position.Y} is not the blocker's top {body.Y}");
-            Check(body.Y + body.H == 148 + 96, $"blocker does not end at the picture's foot ({body.Y + body.H})");
+            Check(Mathf.RoundToInt(top.X) == 288 && Mathf.RoundToInt(top.Y) == 288, $"console picture at {top}, expected (288,288)");
+            Check(desk == new RectI(310, 333, 100, 17) && chair == new RectI(348, 357, 24, 17), $"blockers desk {desk}, chair {chair}");
+            Check(Mathf.RoundToInt(console.Position.Y) < desk.Y + desk.H, $"sort y {console.Position.Y} is not above the desk's foot {desk.Y + desk.H}");
+            Check(chair.Y + chair.H <= 288 + ConsoleObject.FrameHeight, "chair blocker is below the picture");
             var leader = _game.Leader!;
-            int feetTop = leader.FeetLocal.Y;
-            Check(body.Y + body.H - feetTop > console.Position.Y, "a leader standing in front would be drawn under the console");
-            Check(body.Y - leader.FeetLocal.Y - leader.FeetLocal.H < console.Position.Y, "a leader standing behind would be drawn over the console");
+            int feetTop = leader.FeetLocal.Y, feetBottom = leader.FeetLocal.Y + leader.FeetLocal.H;
+            // a leader's sort y is its Position.Y; its feet start FeetLocal.Y below that
+            Check(chair.Y + chair.H - feetTop > console.Position.Y, "a leader standing south of the chair would be drawn under the console");
+            Check(desk.Y + desk.H - feetTop > console.Position.Y, "a leader standing in front of the desk would be drawn under the console");
+            Check(desk.Y - feetBottom < console.Position.Y, "a leader standing north of the desk would be drawn over the console");
+            // bumping either part is using the console
+            foreach (var (what, r) in new[] { ("desk", desk), ("chair", chair) })
+            {
+                Check(_game.CurrentMap!.Collision.Hits(r).Any(h => h.Tag == console && h.Kind == BlockerKind.Console), $"the {what} is not a Console blocker of the console");
+            }
         }
 
         void PowerUpTakesExactlyThree()
@@ -434,8 +579,8 @@ namespace Saganrpg.Tools
             Check(console.Lit, "console not lit");
             CloseDialogs();
             Check(_game.CurrentScreen == null, "screen left open");
-            var rows = _game.CurrentMap!.GetChildren().OfType<TileMapLayer>().SelectMany(x => x.GetUsedCells().Select(c => x.GetCellAtlasCoords(c).Y)).ToList();
-            Check(rows.All(r => r < 49 || r >= 51) && rows.Any(r => r is 51 or 52), "bridge not lit");
+            var (dimNow, litNow) = BridgeTiles(_game.CurrentMap!);
+            Check(dimNow == 0 && litNow >= 300, $"bridge not lit (dim {dimNow}, lit {litNow})");
             WalkInto(console);
             Check(Menu != null, $"no menu: {_game.CurrentScreen?.GetType().Name}");
             Check(Menu?.Prompt == ShipRules.ConsolePrompt, $"menu prompt '{Menu?.Prompt}'");
@@ -602,8 +747,8 @@ namespace Saganrpg.Tools
             _game.ChangeMap("ship");
             Check(_game.CurrentMap!.RandomFightsActive(), "bridge fights are off after NewGame");
             Check(FindConsole(_game.CurrentMap)?.Lit == false, "console still lit after NewGame");
-            var rows = _game.CurrentMap.GetChildren().OfType<TileMapLayer>().SelectMany(x => x.GetUsedCells().Select(c => x.GetCellAtlasCoords(c).Y));
-            Check(rows.All(r => r < 51 || r > 52), "bridge still lit after NewGame");
+            var (dimNew, litNew) = BridgeTiles(_game.CurrentMap);
+            Check(litNew == 0 && dimNew >= 300, $"bridge not dim after NewGame (dim {dimNew}, lit {litNew})");
         }
 
         void NewGameClearsShipState()

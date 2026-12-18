@@ -181,8 +181,6 @@ namespace Saganrpg.Ui
             if (game.ShipPowered) return;
             game.ShipPowered = true;
             game.CurrentMap?.ApplyShipLighting();
-            if (game.CurrentMap?.Actors != null)
-                foreach (var c in game.CurrentMap.Actors.GetChildren().OfType<Saganrpg.World.Objects.ConsoleObject>()) c.Refresh();
             DebugLog.Write("Ship powered");
             var maps = Box("maps");
             maps.SetItemText(maps.ItemLabels.Count - 1, PowerShipLabel(true));

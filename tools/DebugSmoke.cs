@@ -458,7 +458,8 @@ namespace Saganrpg.Tools
             Check(maps.ItemLabels[i] == "Ship powered", $"label after: {maps.ItemLabels[i]}");
             Check(DebugLog.Lines.Any(l => l.Contains("Ship powered")), "nothing logged");
             var rows = _game.CurrentMap!.GetChildren().OfType<TileMapLayer>().SelectMany(x => x.GetUsedCells().Select(c => x.GetCellAtlasCoords(c).Y)).ToList();
-            Check(rows.All(r => r < 49 || r >= 51) && rows.Any(r => r is 51 or 52), "bridge not lit");
+            Check(rows.All(r => r < GameMap.DimRow || r >= GameMap.DimRow + GameMap.LitRowOffset) && rows.Any(r => r >= GameMap.DimRow + GameMap.LitRowOffset), "bridge not lit");
+            Check(_game.CurrentMap!.Actors!.GetChildren().OfType<Saganrpg.World.Objects.IShipLit>().All(o => o is Saganrpg.World.Objects.ConsoleObject { Lit: true } or Saganrpg.World.Objects.FloorDisplay { Lit: true }), "the bridge objects are not lit");
             screen.Press("accept");
             Check(_game.ShipPowered && maps.ItemLabels[i] == "Ship powered", "a second accept changed it");
             screen.Press("cancel");
