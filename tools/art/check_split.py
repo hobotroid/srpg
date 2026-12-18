@@ -6,9 +6,11 @@ For every animation frame of data/frames/*.tres, and both character portraits, r
 AtlasTexture region of its atlas PNG; filter_clip means nothing outside the region shows) at BASE, read with
 `git show`, and in the working tree, and compares them. Animation names, frame order, durations, speeds and loop flags
 must match too. Two fully transparent pixels count as equal: Godot's import rewrites their colour.
-Also checks the tileset itself: it is 816x2352; every "used" cell (a map tile, an AtlasTexture over tileset.png outside
-data/frames, a tile index in code or data) is byte-identical to BASE; every other cell that changed is now fully
-transparent, was covered by a character frame or portrait at BASE, and is not used.
+Also checks the tileset itself: it is 816 wide and at least 2352 high, in whole 48-px rows (rows from y=2352 down are
+new tiles, such as the ship's bridge, and are not checked here); within its first 2352 rows every "used" cell (a map
+tile, an AtlasTexture over tileset.png outside data/frames, a tile index in code or data) is byte-identical to BASE;
+every other cell that changed is now fully transparent, was covered by a character frame or portrait at BASE, and is
+not used.
 Exits non-zero on any difference.
 """
 import base64
@@ -110,7 +112,7 @@ def same_image(a, b):
 T = 48
 COLS = 17
 TILESET = 'assets/tileset.png'
-TILESET_H = 2352
+TILESET_H = 2352                # the tileset's own rows; anything below is new tiles
 
 
 def files(src, exts):
@@ -211,11 +213,17 @@ def cell(img, c):
 
 def check_tileset(old, new, bad):
     a, b = old.image(TILESET), new.image(TILESET)
-    if b.shape[:2] != (TILESET_H, COLS * T):
-        bad.append(f'tileset is {b.shape[1]}x{b.shape[0]}, not {COLS * T}x{TILESET_H}')
+    if b.shape[1] != COLS * T or b.shape[0] < TILESET_H or b.shape[0] % T:
+        bad.append(f'tileset is {b.shape[1]}x{b.shape[0]}, not {COLS * T} wide and at least {TILESET_H} high in '
+                   f'{T}-px rows')
         return
-    used = used_cells(new)
-    used_old = used_cells(old)
+    own = TILESET_H // T
+
+    def within(cells):
+        return {c: why for c, why in cells.items() if c[1] < own}
+
+    used = within(used_cells(new))
+    used_old = within(used_cells(old))
     if set(used) != set(used_old):
         bad.append(f'used cells differ between BASE and now: {sorted(set(used) ^ set(used_old))}')
     covered = character_cells(old)
@@ -234,7 +242,7 @@ def check_tileset(old, new, bad):
                     bad.append(f'cell {(cx, cy)} changed but is not fully transparent (0,0,0,0)')
                 else:
                     cleared += 1
-    print(f'tileset: {b.shape[1]}x{b.shape[0]}; used cells {len(used)} (identical to BASE); '
+    print(f'tileset: {b.shape[1]}x{b.shape[0]}; in rows 0-{TILESET_H - 1}: used cells {len(used)} (identical to BASE); '
           f'character cells {len(covered)}; changed {changed}, cleared to transparent {cleared}')
 
 

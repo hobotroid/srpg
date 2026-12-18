@@ -111,7 +111,8 @@ namespace Saganrpg.Tools
         }
 
         /// <summary>Each character's frames are cut from its own sheet, assets/characters/&lt;stem&gt;.png; nothing under
-        /// data/frames or data/characters points at the tileset any more, and the tileset is 816x2352.</summary>
+        /// data/frames or data/characters points at the tileset any more, and the tileset is 816 wide and at least 2352
+        /// high in whole 48-px rows (new tiles, such as the ship's bridge, are appended below y=2352).</summary>
         void CharactersOwnTheirSheets()
         {
             int atlases = 0;
@@ -137,7 +138,9 @@ namespace Saganrpg.Tools
                     if (file.EndsWith(".tres"))
                         Check(!FileAccess.GetFileAsString($"{dir}/{file}").Contains("tileset.png"), $"{dir}/{file} references tileset.png");
             var tileset = ResourceLoader.Load<Texture2D>("res://assets/tileset.png");
-            Check(tileset != null && tileset.GetSize() == new Vector2(816, 2352), $"tileset.png size {tileset?.GetSize()} != (816,2352)");
+            var size = tileset?.GetSize() ?? Vector2.Zero;
+            Check(tileset != null && size.X == 816 && size.Y >= 2352 && (int)size.Y % 48 == 0,
+                $"tileset.png size {size} is not 816 wide and at least 2352 high in 48-px rows");
         }
 
         T? Load<T>(string path) where T : Resource
