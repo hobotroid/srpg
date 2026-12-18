@@ -312,9 +312,12 @@ namespace Saganrpg.World
 
         /// <summary>Test hook: put the airship's centre at (<paramref name="x"/>, <paramref name="y"/>) (clamped like a
         /// tick), heading north at the lowest altitude, and update the view.</summary>
-        internal void TestPlace(float x, float y)
+        internal void TestPlace(float x, float y) => TestPlace(x, y, 0, FlightModel.MinAltitude);
+
+        /// <summary>Test hook: as above, at this heading (radians) and altitude.</summary>
+        internal void TestPlace(float x, float y, float heading, float altitude)
         {
-            Model = new FlightModel(x, y, _map.PixelSize.X, _map.PixelSize.Y);
+            Model = new FlightModel(x, y, _map.PixelSize.X, _map.PixelSize.Y, heading, altitude);
             Model.Tick(false, false, false, false, false, false);
             Refresh();
         }
@@ -322,7 +325,7 @@ namespace Saganrpg.World
         void Step(bool forward, bool back, bool left, bool right, bool up, bool down)
         {
             if (Game.Instance?.CurrentScreen != this || !InputEnabled || Model == null) return;
-            Model.Tick(forward, back, left, right, up, down);
+            Model.Tick(forward, back, left, right, up, down, Standing.Obstacles());
             Refresh();
         }
 

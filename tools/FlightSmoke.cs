@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Saganrpg.Combat;
@@ -72,6 +73,10 @@ namespace Saganrpg.Tools
             Run(nameof(MovedThingFollows), MovedThingFollows);
             Run(nameof(HiddenThingHides), HiddenThingHides);
             Run(nameof(FlatObjectsStayFlat), FlatObjectsStayFlat);
+            Run(nameof(ShipBlocksTheAirship), ShipBlocksTheAirship);
+            Run(nameof(BigTreeBlocksLowNotHigh), BigTreeBlocksLowNotHigh);
+            Run(nameof(TakeoffInsideCanLeave), TakeoffInsideCanLeave);
+            Run(nameof(ThingInTheWayTurnsSeeThrough), ThingInTheWayTurnsSeeThrough);
         }
 
         static readonly Vector2I Wide169 = new(1920, 1080);
@@ -778,6 +783,66 @@ namespace Saganrpg.Tools
                 Check(standing.Things.Any(t => t.Source is ConsoleObject), "the console doesn't stand");
             }
             finally { standing.Free(); }
+        }
+
+        static void Forward(FlightScreen flight, int ticks)
+        {
+            for (int i = 0; i < ticks; i++) flight.SimulateTick(true, false, false, false, false, false);
+        }
+
+        void ShipBlocksTheAirship()
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            flight.TestPlace(1128, 1200);
+            Forward(flight, 60);
+            var m = flight.Model;
+            Check(m.Y < 1200, $"the airship never moved: {m.X},{m.Y}");
+            float d = new Vector2(m.X, m.Y).DistanceTo(new Vector2(1128, 912));
+            Check(d >= 182, $"the airship got {d} from the ship");
+        }
+
+        void BigTreeBlocksLowNotHigh()
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            flight.TestPlace(984, 700);
+            Forward(flight, 60);
+            float d = new Vector2(flight.Model.X, flight.Model.Y).DistanceTo(new Vector2(984, 336));
+            Check(d >= 134, $"low, the airship got {d} from the big tree");
+            flight.TestPlace(984, 700, 0, 400);
+            Forward(flight, 60);
+            Check(flight.Model.Y < 336, $"high, the airship stopped at {flight.Model.Y}");
+        }
+
+        void TakeoffInsideCanLeave()
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            flight.TestPlace(1128, 950);
+            flight.SimulateTick(false, true, false, false, false, false);
+            float y = flight.Model.Y;
+            Check(y > 950, $"backing out didn't move: {y}");
+            flight.SimulateTick(true, false, false, false, false, false);
+            Check(flight.Model.Y == y, $"going deeper moved to {flight.Model.Y}");
+        }
+
+        void ThingInTheWayTurnsSeeThrough()
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            var tree = flight.Standing.Things.FirstOrDefault(t => t.Source == null && t.Base == new Vector2(984, 336));
+            Check(tree != null, "no big tree");
+            if (tree == null) return;
+            static IEnumerable<Sprite3D> Sprites(StandingThing t) => t.Pivots.SelectMany(p => p.GetChildren().OfType<Sprite3D>());
+            flight.TestPlace(984, 150);
+            Check(tree.SeeThrough, "the big tree isn't see-through with the airship behind it");
+            Check(Sprites(tree).All(s => Mathf.IsEqualApprox(s.Modulate.A, StandingThings.SeeThroughAlpha)
+                && s.AlphaCut == SpriteBase3D.AlphaCutMode.Disabled), "the big tree's sprites aren't blended at 0.35");
+            flight.TestPlace(1800, 1800);
+            Check(!tree.SeeThrough, "the big tree is still see-through far away");
+            Check(Sprites(tree).All(s => s.Modulate.A == 1 && s.AlphaCut == SpriteBase3D.AlphaCutMode.Discard),
+                "the big tree's sprites didn't go back to solid");
         }
     }
 }

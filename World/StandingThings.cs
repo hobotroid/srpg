@@ -31,6 +31,7 @@ namespace Saganrpg.World
         /// <summary>Later layers sit this far in front of earlier ones within a thing.</summary>
         public const float LayerStep = 0.05f;
         public const float ShadowHeight = 0.3f;
+        public const float SeeThroughAlpha = 0.35f;
 
         static ImageTexture? _shadowTexture;
 
@@ -217,7 +218,34 @@ namespace Saganrpg.World
             return _shadowTexture = ImageTexture.CreateFromImage(img);
         }
 
-        /// <summary>Turns every pivot to face the camera (look A: things never tilt).</summary>
+        /// <summary>Whether a thing is on show: a tile group always is; an actor's thing is while the actor lives and shows.</summary>
+        static bool IsShown(StandingThing thing) =>
+            thing.Source == null || (GodotObject.IsInstanceValid(thing.Source) && thing.Source.Visible && thing.Pivots[0].Visible);
+
+        /// <summary>The visible things as obstacles for the flight model.</summary>
+        public List<FlightObstacle> Obstacles()
+        {
+            var list = new List<FlightObstacle>(_things.Count);
+            foreach (var thing in _things)
+                if (IsShown(thing)) list.Add(new FlightObstacle(thing.Base.X, thing.Base.Y, thing.Width / 2, thing.Height));
+            return list;
+        }
+
+        /// <summary>Blends a thing's sprites at <see cref="SeeThroughAlpha"/>, or makes them solid again. Alpha below 1 only
+        /// shows with AlphaCut disabled (Discard ignores blending), so solid things keep Discard for crisp edges.</summary>
+        static void SetSeeThrough(StandingThing thing, bool seeThrough)
+        {
+            if (thing.SeeThrough == seeThrough) return;
+            thing.SeeThrough = seeThrough;
+            var modulate = new Color(1, 1, 1, seeThrough ? SeeThroughAlpha : 1);
+            var cut = seeThrough ? SpriteBase3D.AlphaCutMode.Disabled : SpriteBase3D.AlphaCutMode.Discard;
+            foreach (var pivot in thing.Pivots)
+                foreach (var child in pivot.GetChildren())
+                    if (child is Sprite3D sprite) { sprite.Modulate = modulate; sprite.AlphaCut = cut; }
+        }
+
+        /// <summary>Turns every pivot to face the camera (look A: things never tilt), and makes things between the camera and
+        /// the airship see-through.</summary>
         public void Sync(Vector3 camera, float shipX, float shipY, float altitude)
         {
             foreach (var thing in _things)
@@ -227,11 +255,13 @@ namespace Saganrpg.World
                     var pic = GodotObject.IsInstanceValid(thing.Source) && thing.Source.Visible ? Picture(thing.Source) : null;
                     foreach (var pivot in thing.Pivots) pivot.Visible = pic != null;
                     if (thing.Shadow != null) thing.Shadow.Visible = pic != null;
-                    if (pic == null) continue;
+                    if (pic == null) { SetSeeThrough(thing, false); continue; }
                     Show(thing, pic.Value);
                 }
                 foreach (var pivot in thing.Pivots)
                     pivot.Rotation = new Vector3(0, Mathf.Atan2(camera.X - thing.Base.X, camera.Z - thing.Base.Y), 0);
+                SetSeeThrough(thing, FlightSight.InTheWay(camera.X, camera.Z, shipX, shipY, altitude,
+                    new FlightObstacle(thing.Base.X, thing.Base.Y, thing.Width / 2, thing.Height)));
             }
         }
     }
