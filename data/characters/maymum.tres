@@ -5,6 +5,52 @@
 [ext_resource type="Script" path="res://DataTypes/SpellData.cs" id="3_6jtfj"]
 [ext_resource type="Script" path="res://DataTypes/CharacterData.cs" id="4_8m32t"]
 
+[ext_resource type="Script" path="res://DataTypes/DialogChoiceData.cs" id="d_choice"]
+[ext_resource type="Script" path="res://DataTypes/DialogPromptData.cs" id="d_prompt"]
+[ext_resource type="Script" path="res://DataTypes/DialogData.cs" id="d_dialog"]
+
+[sub_resource type="Resource" id="mm_c1"]
+script = ExtResource("d_choice")
+Id = 1
+Type = "initial"
+Text = "Leave him be."
+Action = "prompt"
+PromptId = 2
+
+[sub_resource type="Resource" id="mm_c2"]
+script = ExtResource("d_choice")
+Id = 2
+Type = "initial"
+Text = "Fine."
+Action = "prompt"
+PromptId = 3
+
+[sub_resource type="Resource" id="mm_p1"]
+script = ExtResource("d_prompt")
+Id = 1
+Type = "initial"
+Text = "Mm. Come closer."
+ChoiceIds = PackedInt32Array(1, 2)
+
+[sub_resource type="Resource" id="mm_p2"]
+script = ExtResource("d_prompt")
+Id = 2
+Type = "normal"
+Text = "Mm."
+Action = "end"
+
+[sub_resource type="Resource" id="mm_p3"]
+script = ExtResource("d_prompt")
+Id = 3
+Type = "normal"
+Text = "Mm. Good."
+Action = "encounter"
+
+[sub_resource type="Resource" id="mm_d"]
+script = ExtResource("d_dialog")
+Prompts = Array[ExtResource("d_prompt")]([SubResource("mm_p1"), SubResource("mm_p2"), SubResource("mm_p3")])
+Choices = Array[ExtResource("d_choice")]([SubResource("mm_c1"), SubResource("mm_c2")])
+
 [resource]
 script = ExtResource("4_8m32t")
 Id = "maymum"
@@ -17,4 +63,7 @@ Dex = 10
 Str = 11
 Speed = 5
 Level = 10
+Collision = Rect2i(60, 144, 120, 48)
+HasCollision = true
 Frames = ExtResource("2_1ir7d")
+Dialog = SubResource("mm_d")

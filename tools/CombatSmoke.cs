@@ -84,6 +84,7 @@ namespace Saganrpg.Tools
             Run(nameof(AttackAnimationPlaysOnAttack), AttackAnimationPlaysOnAttack);
             Run(nameof(NoAttackAnimationStillSwings), NoAttackAnimationStillSwings);
             Run(nameof(IdleLoops), IdleLoops);
+            Run(nameof(BigBossFits), BigBossFits);
         }
 
         /// <summary>Runs a case with Pace instant (unless the case changes it), and always puts Pace back to normal.</summary>
@@ -982,6 +983,26 @@ namespace Saganrpg.Tools
             Check(sprite.Animation == "combat" && sprite.IsPlaying(), $"chickitten idle: {sprite.Animation} playing {sprite.IsPlaying()}");
             Check(sprite.SpriteFrames!.GetFrameCount("combat") > 1, "chickitten combat has one frame");
             Check(sprite.SpriteFrames.GetAnimationLoopMode("combat") != SpriteFrames.LoopMode.None, "chickitten combat does not loop");
+        }
+
+        /// <summary>Each boss alone at 640x480: its view, at home and stepped forward, stays left of the party column and
+        /// above the bottom panel.</summary>
+        void BigBossFits()
+        {
+            foreach (var id in new[] { "maymum", "flitch", "moon_pig" })
+            {
+                var data = DataCache.Character(id);
+                var (s, b) = Open(new LowRandom(), new[] { data });
+                var v = s.ViewOf(b.Enemies[0]);
+                for (int step = 0; step < 2; step++)
+                {
+                    var rect = new Rect2(v.Position, new Vector2(data.Width, data.Height));
+                    Check(rect.Position.Y >= 0, $"{id} view top {rect.Position.Y} is off the stage (step {step})");
+                    Check(rect.End.X < CombatScreen.PartyX, $"{id} view right edge {rect.End.X} reaches PartyX (step {step})");
+                    Check(rect.End.Y <= CombatScreen.PartyRect.Position.Y, $"{id} view bottom {rect.End.Y} is below the panel top {CombatScreen.PartyRect.Position.Y} (step {step})");
+                    v.Position = v.Home + new Vector2(CombatantView.ActionStep, 0);
+                }
+            }
         }
 
         void DebugIgnoredInRelease()

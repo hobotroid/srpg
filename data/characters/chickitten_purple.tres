@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/ConditionRule.cs" id="1_jhmy2"]
+[ext_resource type="SpriteFrames" path="res://data/frames/chickitten_purple.tres" id="2_484er"]
+[ext_resource type="Script" path="res://DataTypes/SpellData.cs" id="3_dnsva"]
+[ext_resource type="Script" path="res://DataTypes/CharacterData.cs" id="4_2g630"]
+
+[resource]
+script = ExtResource("4_2g630")
+Id = "chickitten_purple"
+FullName = "Chickitten"
+Type = "random"
+Width = 96
+Height = 96
+Hp = 50
+Dex = 10
+Str = 11
+Speed = 5
+Level = 1
+Frames = ExtResource("2_484er")

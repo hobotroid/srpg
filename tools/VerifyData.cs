@@ -45,6 +45,47 @@ namespace Saganrpg.Tools
             Check(checkedCount > 50, $"only {checkedCount} AtlasTextures found in data/frames and maps");
         }
 
+        /// <summary>The seven enemies load with their names and types, their combat (and attack) animations, regions that
+        /// clip and cover pixels, and the bosses a dialog that can start the fight.</summary>
+        void NewEnemiesLoad()
+        {
+            var expected = new (string Id, string Name, string Type)[]
+            {
+                ("tvrtle", "TVrtle", "random"), ("chickitten", "Chickitten", "random"), ("dogs", "Weener Weeners", "random"),
+                ("maymum", "Maymum Bebek", "boss"), ("chickitten_purple", "Chickitten", "random"),
+                ("flitch", "Flitch", "boss"), ("moon_pig", "Moon Pig", "boss"),
+            };
+            foreach (var (id, name, type) in expected)
+            {
+                var c = Load<CharacterData>(DataPaths.Character(id));
+                if (c == null) continue;
+                Check(c.FullName == name, $"{id} FullName '{c.FullName}' != '{name}'");
+                Check(c.Type == type, $"{id} Type '{c.Type}' != '{type}'");
+                var f = c.Frames;
+                if (f == null) { Fail($"{id} has no frames"); continue; }
+                Check(f.HasAnimation("combat"), $"{id} has no combat animation");
+                Check(f.HasAnimation("attack") == (id is "tvrtle" or "flitch"), $"{id} attack animation presence wrong");
+                foreach (var anim in f.GetAnimationNames())
+                    for (int i = 0; i < f.GetFrameCount(anim); i++)
+                    {
+                        if (f.GetFrameTexture(anim, i) is not AtlasTexture at) { Fail($"{id} {anim}/{i} is not an AtlasTexture"); continue; }
+                        Check(at.FilterClip, $"{id} {anim}/{i} does not clip");
+                        var img = at.Atlas.GetImage();
+                        var r = new Rect2I((Vector2I)at.Region.Position, (Vector2I)at.Region.Size);
+                        bool any = false;
+                        for (int y = r.Position.Y; y < r.End.Y && !any; y++)
+                            for (int x = r.Position.X; x < r.End.X && !any; x++)
+                                any = img.GetPixel(x, y).A > 0;
+                        Check(any, $"{id} {anim}/{i} covers only transparent pixels");
+                    }
+                if (type == "boss")
+                {
+                    Check(c.HasCollision && c.Collision.Size.X > 0, $"{id} has no collision box");
+                    Check(c.Dialog?.Prompts.Any(p => p.Action == "encounter") == true, $"{id} dialog has no encounter action");
+                }
+            }
+        }
+
         T? Load<T>(string path) where T : Resource
         {
             if (!ResourceLoader.Exists(path)) { Fail("missing " + path); return null; }
@@ -56,6 +97,7 @@ namespace Saganrpg.Tools
         void Run()
         {
             SheetCutOutsClip();
+            NewEnemiesLoad();
             var carl = Load<CharacterData>(DataPaths.Character("carl"));
             if (carl != null)
             {

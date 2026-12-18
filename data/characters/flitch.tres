@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/ConditionRule.cs" id="1_cond"]
+[ext_resource type="SpriteFrames" path="res://data/frames/flitch.tres" id="2_frames"]
+[ext_resource type="Script" path="res://DataTypes/SpellData.cs" id="3_spell"]
+[ext_resource type="Script" path="res://DataTypes/CharacterData.cs" id="4_char"]
+[ext_resource type="Script" path="res://DataTypes/DialogChoiceData.cs" id="d_choice"]
+[ext_resource type="Script" path="res://DataTypes/DialogPromptData.cs" id="d_prompt"]
+[ext_resource type="Script" path="res://DataTypes/DialogData.cs" id="d_dialog"]
+
+[sub_resource type="Resource" id="fl_c1"]
+script = ExtResource("d_choice")
+Id = 1
+Type = "initial"
+Text = "Back away."
+Action = "prompt"
+PromptId = 2
+
+[sub_resource type="Resource" id="fl_c2"]
+script = ExtResource("d_choice")
+Id = 2
+Type = "initial"
+Text = "Bring it."
+Action = "prompt"
+PromptId = 3
+
+[sub_resource type="Resource" id="fl_p1"]
+script = ExtResource("d_prompt")
+Id = 1
+Type = "initial"
+Text = "Bzzzzzzzrrrt."
+ChoiceIds = PackedInt32Array(1, 2)
+
+[sub_resource type="Resource" id="fl_p2"]
+script = ExtResource("d_prompt")
+Id = 2
+Type = "normal"
+Text = "Bzzrt."
+Action = "end"
+
+[sub_resource type="Resource" id="fl_p3"]
+script = ExtResource("d_prompt")
+Id = 3
+Type = "normal"
+Text = "BZZZZZZZRRRRT."
+Action = "encounter"
+
+[sub_resource type="Resource" id="fl_d"]
+script = ExtResource("d_dialog")
+Prompts = Array[ExtResource("d_prompt")]([SubResource("fl_p1"), SubResource("fl_p2"), SubResource("fl_p3")])
+Choices = Array[ExtResource("d_choice")]([SubResource("fl_c1"), SubResource("fl_c2")])
+
+[resource]
+script = ExtResource("4_char")
+Id = "flitch"
+FullName = "Flitch"
+Type = "boss"
+Width = 240
+Height = 288
+Hp = 600
+Dex = 10
+Str = 12
+Speed = 5
+Level = 8
+Collision = Rect2i(60, 240, 120, 48)
+HasCollision = true
+Frames = ExtResource("2_frames")
+Dialog = SubResource("fl_d")

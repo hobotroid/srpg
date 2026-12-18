@@ -153,10 +153,14 @@ namespace Saganrpg.Combat
         }
 
         /// <summary>One side's column under <paramref name="parent"/>: each fighter under the last, the column centred
-        /// vertically on the 640x480 stage.</summary>
+        /// vertically on the 640x480 stage (a boss too tall for the space above the party panel sits flush against it).</summary>
         void PlaceColumn(Node2D parent, IReadOnlyList<Combatant> side, IReadOnlyList<CharacterData> data, float x)
         {
-            float y = ScreenSize.Y / 2 - data.Take(side.Count).Sum(d => d.Height) / 2f;
+            int height = data.Take(side.Count).Sum(d => d.Height);
+            // Centred, but a boss (it fights alone) that would reach the party panel is lifted to end where the panel starts.
+            // Other enemy columns keep their centring, as they always had.
+            float y = ScreenSize.Y / 2 - height / 2f;
+            if (side.Count == 1 && data[0].Type == "boss") y = Math.Min(y, PartyRect.Position.Y - height);
             for (int i = 0; i < side.Count; i++)
             {
                 var view = CombatantView.Create(data[i], CombatSetup.WeaponData(side[i]), side[i]);

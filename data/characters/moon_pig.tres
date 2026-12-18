@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/ConditionRule.cs" id="1_cond"]
+[ext_resource type="SpriteFrames" path="res://data/frames/moon_pig.tres" id="2_frames"]
+[ext_resource type="Script" path="res://DataTypes/SpellData.cs" id="3_spell"]
+[ext_resource type="Script" path="res://DataTypes/CharacterData.cs" id="4_char"]
+[ext_resource type="Script" path="res://DataTypes/DialogChoiceData.cs" id="d_choice"]
+[ext_resource type="Script" path="res://DataTypes/DialogPromptData.cs" id="d_prompt"]
+[ext_resource type="Script" path="res://DataTypes/DialogData.cs" id="d_dialog"]
+
+[sub_resource type="Resource" id="mp_c1"]
+script = ExtResource("d_choice")
+Id = 1
+Type = "initial"
+Text = "Shoo."
+Action = "prompt"
+PromptId = 2
+
+[sub_resource type="Resource" id="mp_c2"]
+script = ExtResource("d_choice")
+Id = 2
+Type = "initial"
+Text = "Catch it."
+Action = "prompt"
+PromptId = 3
+
+[sub_resource type="Resource" id="mp_p1"]
+script = ExtResource("d_prompt")
+Id = 1
+Type = "initial"
+Text = "Skrrt skrrt skrrt."
+ChoiceIds = PackedInt32Array(1, 2)
+
+[sub_resource type="Resource" id="mp_p2"]
+script = ExtResource("d_prompt")
+Id = 2
+Type = "normal"
+Text = "Skrrt."
+Action = "end"
+
+[sub_resource type="Resource" id="mp_p3"]
+script = ExtResource("d_prompt")
+Id = 3
+Type = "normal"
+Text = "SKRRT SKRRT SKRRT SKRRT."
+Action = "encounter"
+
+[sub_resource type="Resource" id="mp_d"]
+script = ExtResource("d_dialog")
+Prompts = Array[ExtResource("d_prompt")]([SubResource("mp_p1"), SubResource("mp_p2"), SubResource("mp_p3")])
+Choices = Array[ExtResource("d_choice")]([SubResource("mp_c1"), SubResource("mp_c2")])
+
+[resource]
+script = ExtResource("4_char")
+Id = "moon_pig"
+FullName = "Moon Pig"
+Type = "boss"
+Width = 192
+Height = 96
+Hp = 450
+Dex = 12
+Str = 11
+Speed = 8
+Level = 7
+Collision = Rect2i(48, 48, 96, 48)
+HasCollision = true
+Frames = ExtResource("2_frames")
+Dialog = SubResource("mp_d")
