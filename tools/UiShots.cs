@@ -61,6 +61,105 @@ namespace Saganrpg.Tools
             await BossDepth();
             await Enemies();
             await Mode7Groups();
+            await Ship();
+        }
+
+        /// <summary>The Ship of the Imagination: <c>ship-on-moon</c>, <c>ship-on-overworld</c>, <c>bridge-dark</c>, <c>bridge-lit</c>,
+        /// <c>console-menu</c>, <c>console-where-to</c>, <c>disc-on-moon</c>, <c>disc-found</c>, <c>boss-drop</c> and <c>star-streak</c>
+        /// (a mid-transition frame). Each one is set up from a fresh game, which is put back after.</summary>
+        async Task Ship()
+        {
+            var player = _main.GetNode<PlayerController>("PlayerController");
+            var oldForce = DebugKeys.ForceDebugBuild;
+            try
+            {
+                // the ship standing outside (the view centred on the party, so it stands beside the ship to show all of it)
+                foreach (var (map, at, spot, file) in new[] {
+                    ("moon", Saganrpg.Core.World.ShipPlace.Moon, new Vector2I(1250, 960), "ship-on-moon.png"),
+                    ("mode7", Saganrpg.Core.World.ShipPlace.Overworld, new Vector2I(1280, 670), "ship-on-overworld.png") })
+                {
+                    _game.NewGame();
+                    _game.ShipAt = at;
+                    _game.ChangeMap(map);
+                    _game.PlaceParty(spot, Saganrpg.Core.Direction.Up);
+                    player.SimulateTick(null);
+                    await Wait(0.3);
+                    await Save(file);
+                }
+
+                // the bridge, dark and lit
+                _game.NewGame();
+                _game.ChangeMap("ship");
+                player.SimulateTick(null);
+                await Wait(0.3);
+                await Save("bridge-dark.png");
+                _game.ShipPowered = true;
+                _game.CurrentMap!.ApplyShipLighting();
+                _game.CurrentMap.Actors!.GetChildren().OfType<ConsoleObject>().First().Refresh();
+                await Wait(0.6);
+                await Save("bridge-lit.png");
+
+                // the powered console's menu and its Where to? submenu
+                var console = _game.CurrentMap.Actors.GetChildren().OfType<ConsoleObject>().First();
+                _game.EmitSignal(Game.SignalName.InteractRequested, console);
+                if (_game.CurrentScreen is not ConsoleMenu menu) { Fail("the powered console opened no menu"); return; }
+                await Wait(0.3);
+                await Save("console-menu.png");
+                menu.Press("accept"); // Where to?
+                if (menu.Prompt != "Where to?") Fail($"console-where-to: prompt '{menu.Prompt}'");
+                await Wait(0.3);
+                await Save("console-where-to.png");
+                _game.CloseScreen();
+
+                // the star streak, frozen mid-way (0.9 s into the streak)
+                var streak = new StarStreakTransition();
+                _main.AddChild(streak);
+                streak.SetProcess(false);
+                streak.Advance(StarStreakTransition.FadeInSeconds + 0.9);
+                if (streak.Phase != StarStreakTransition.Stage.Streak) Fail($"star-streak: phase {streak.Phase}");
+                await Wait(0.2);
+                await Save("star-streak.png");
+                streak.Free();
+
+                // the hidden disc on the moon, then found
+                _game.NewGame();
+                _game.ChangeMap("moon");
+                var disc = _game.CurrentMap!.Actors!.GetNode<PickupObject>("Disc_hidden");
+                _game.PlaceParty(new Vector2I((int)disc.Position.X - 140, (int)disc.Position.Y - 20), Saganrpg.Core.Direction.Right);
+                player.SimulateTick(null);
+                await Wait(0.3);
+                await Save("disc-on-moon.png");
+                _game.PlaceParty(new Vector2I((int)disc.Position.X - 35, (int)disc.Position.Y), Saganrpg.Core.Direction.Right);
+                _game.EmitSignal(Game.SignalName.InteractRequested, disc);
+                if (_game.CurrentScreen is not DialogBox found || found.Text != "You found an ATOMIC ENERGY DISC!") { Fail("disc-found: no found dialog"); return; }
+                await Wait(0.3);
+                await Save("disc-found.png");
+                _game.CloseScreen();
+
+                // Flitch beaten: the dialogs, then the drop message
+                DebugKeys.ForceDebugBuild = true;
+                _game.NewGame();
+                _game.ChangeMap("moon");
+                var flitch = _game.CurrentMap!.Actors!.GetNode<NpcSpawn>("Npc_flitch");
+                _main.GetNode<CombatDirector>("CombatDirector").Begin(new[] { flitch.Character! }, flitch);
+                if (_game.CurrentScreen is not CombatScreen fight) { Fail("boss-drop: no fight"); return; }
+                fight.Press("debug_overlay");
+                var dbg = fight.Box("debug");
+                dbg.Select(dbg.ItemLabels.ToList().IndexOf("Win now"));
+                fight.Press("accept");
+                for (int i = 0; i < 6 && _game.CurrentScreen is DialogBox d && d.Text != "Flitch dropped an ATOMIC ENERGY DISC!"; i++) d.Press("accept");
+                if (_game.CurrentScreen is not DialogBox drop || drop.Text != "Flitch dropped an ATOMIC ENERGY DISC!") { Fail($"boss-drop: screen {_game.CurrentScreen?.GetType().Name}"); return; }
+                await Wait(0.3);
+                await Save("boss-drop.png");
+                drop.Press("accept");
+            }
+            finally
+            {
+                DebugKeys.ForceDebugBuild = oldForce;
+                if (_game.CurrentScreen != null) _game.CloseScreen();
+                _game.NewGame();
+                player.SimulateTick(null);
+            }
         }
 
         static readonly string[] EnemyIds = { "tvrtle", "chickitten", "chickitten_purple", "dogs", "maymum", "flitch", "moon_pig" };

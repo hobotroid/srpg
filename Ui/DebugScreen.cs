@@ -87,6 +87,7 @@ namespace Saganrpg.Ui
                 var n = name;
                 maps.AddMenuText(n, () => Warp(n), Close);
             }
+            maps.AddMenuText(PowerShipLabel(Game.Instance?.ShipPowered ?? false), PowerTheShip, Close);
         }
 
         /// <summary>Replaces the maps box's items with the fight choices; cancel brings the maps back.</summary>
@@ -168,6 +169,23 @@ namespace Saganrpg.Ui
             DebugLog.Write($"Random fights {(game.RandomFights ? "on" : "off")}");
             var maps = Box("maps");
             maps.SetItemText(0, RandomFightsLabel(game.RandomFights));
+            Refresh();
+        }
+
+        /// <summary>The last item of the maps box: it powers the Ship of the Imagination, then reads "Ship powered".</summary>
+        public static string PowerShipLabel(bool powered) => powered ? "Ship powered" : "Power the ship";
+
+        void PowerTheShip()
+        {
+            var game = Game.Instance!;
+            if (game.ShipPowered) return;
+            game.ShipPowered = true;
+            game.CurrentMap?.ApplyShipLighting();
+            if (game.CurrentMap?.Actors != null)
+                foreach (var c in game.CurrentMap.Actors.GetChildren().OfType<Saganrpg.World.Objects.ConsoleObject>()) c.Refresh();
+            DebugLog.Write("Ship powered");
+            var maps = Box("maps");
+            maps.SetItemText(maps.ItemLabels.Count - 1, PowerShipLabel(true));
             Refresh();
         }
 

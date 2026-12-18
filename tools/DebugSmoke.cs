@@ -73,6 +73,7 @@ namespace Saganrpg.Tools
             Run(nameof(PortalMarkersInDebugBuilds), PortalMarkersInDebugBuilds);
             Run(nameof(NoPortalMarkersInRelease), NoPortalMarkersInRelease);
             Run(nameof(MenuTurnsRandomFightsOff), MenuTurnsRandomFightsOff);
+            Run(nameof(PowerTheShipChoice), PowerTheShipChoice);
         }
 
         /// <summary>Pinned data must load again after the managed wrapper's local is dropped and the GC runs
@@ -187,6 +188,8 @@ namespace Saganrpg.Tools
             var expected = MapList.Names.OrderBy(n => n, StringComparer.Ordinal).ToList();
             expected.Insert(0, DebugScreen.FightLabel);              // then the Fight... entry
             expected.Insert(0, DebugScreen.RandomFightsLabel(true)); // the switch comes first, then every map
+            expected.Add("Power the ship");                          // and the ship's switch last
+            Check(expected.Contains("ship"), "ship is not in the map list");
             Check(maps.ItemLabels.SequenceEqual(expected), $"maps {string.Join(",", maps.ItemLabels)}");
             Check(screen.CurrentBox == maps, "maps box is not current");
             int castle = expected.IndexOf("castle");
@@ -306,7 +309,7 @@ namespace Saganrpg.Tools
             var maps = screen.Box("maps");
             screen.Press("cancel");
             Check(_game.CurrentScreen == screen && screen.CurrentBox == maps && maps.Visible && !screen.Box("fights").Visible, "cancel closed the screen instead of going back");
-            Check(maps.ItemLabels.Count == 2 + MapList.Names.Length && maps.ItemLabels[1] == DebugScreen.FightLabel, $"maps after cancel: {string.Join(",", maps.ItemLabels)}");
+            Check(maps.ItemLabels.Count == 3 + MapList.Names.Length && maps.ItemLabels[1] == DebugScreen.FightLabel, $"maps after cancel: {string.Join(",", maps.ItemLabels)}");
             screen.Press("cancel");
             Check(_game.CurrentScreen == null, "second cancel did not close");
         }
@@ -434,6 +437,37 @@ namespace Saganrpg.Tools
                 finally { _game.RandomEncounterRequested -= counter; }
             }
             finally { _game.RandomFights = true; }
+        }
+
+        /// <summary>The maps list has the ship's map and a last choice that powers the ship (lighting the bridge if the party is aboard).</summary>
+        void PowerTheShipChoice()
+        {
+            _game.ChangeMap("ship");
+            _player.SimulateTick(null);
+            Check(!_game.ShipPowered, "ship powered at the start");
+            DebugLog.Clear();
+            Tap("debug_overlay");
+            var screen = (DebugScreen)_game.CurrentScreen!;
+            var maps = screen.Box("maps");
+            Check(maps.ItemLabels.Contains("ship"), "ship not in the map list");
+            int i = maps.ItemLabels.ToList().IndexOf("Power the ship");
+            Check(i >= 0 && maps.Select(i), $"no 'Power the ship' in {string.Join(",", maps.ItemLabels)}");
+            screen.Press("accept");
+            Check(_game.ShipPowered, "the choice did not power the ship");
+            Check(_game.CurrentScreen == screen, "the overlay closed");
+            Check(maps.ItemLabels[i] == "Ship powered", $"label after: {maps.ItemLabels[i]}");
+            Check(DebugLog.Lines.Any(l => l.Contains("Ship powered")), "nothing logged");
+            var rows = _game.CurrentMap!.GetChildren().OfType<TileMapLayer>().SelectMany(x => x.GetUsedCells().Select(c => x.GetCellAtlasCoords(c).Y)).ToList();
+            Check(rows.All(r => r < 49 || r >= 51) && rows.Any(r => r is 51 or 52), "bridge not lit");
+            screen.Press("accept");
+            Check(_game.ShipPowered && maps.ItemLabels[i] == "Ship powered", "a second accept changed it");
+            screen.Press("cancel");
+            // a fresh overlay reads Ship powered from the start
+            _player.SimulateTick(null);
+            Tap("debug_overlay");
+            Check(((DebugScreen)_game.CurrentScreen!).Box("maps").ItemLabels[i] == "Ship powered", "label not Ship powered on reopen");
+            _game.CloseScreen();
+            DebugLog.Clear();
         }
 
         void CTogglesCollisionView()
