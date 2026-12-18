@@ -481,6 +481,17 @@ namespace Saganrpg.Tools
                 _game.CloseScreen(); // the fight it opened
                 _game.Encounters.Reset();
 
+                // the dark-console message, on the unpowered bridge where fights are active
+                _game.PlaceParty(new Vector2I(288, 336), Direction.Down);
+                _game.Party.Inventory[ShipRules.DiscItemId] = 2;
+                _game.PlaceParty(new Vector2I(288, 336), Direction.Down);
+                WalkInto(console);
+                Check(Dialog?.Text == ShipRules.DarkConsoleText(2) && _game.CurrentMap!.RandomFightsActive(), $"dark message not up on an active-fights bridge: '{Dialog?.Text}'");
+                Check(Walk(250) == 0, "a fight started under the dark-console message");
+                CloseDialogs();
+                _game.Party.Inventory[ShipRules.DiscItemId] = 3;
+                _game.Encounters.Reset();
+
                 // the power-up scene (paced by hand)
                 Pace.Current = Pace.Mode.Manual;
                 _game.PlaceParty(new Vector2I(288, 336), Direction.Down);
@@ -490,25 +501,36 @@ namespace Saganrpg.Tools
                 Check(Pace.Flush(), "the power-up scene queued nothing");
                 Check(_game.ShipPowered && Dialog?.Text == ShipRules.PowerUpText, $"scene did not finish: '{Dialog?.Text}'");
                 Pace.Current = Pace.Mode.Instant;
+                // the ship is powered now, which alone would stop fights: unpower it so only the screen guard can
+                _game.ShipPowered = false;
+                Check(_game.CurrentMap!.RandomFightsActive(), "fights not active under the power-up message");
                 Check(Walk(250) == 0, "a fight started under the power-up message");
                 CloseDialogs();
+                _game.ShipPowered = true;
 
                 // the menu
                 _game.PlaceParty(new Vector2I(288, 336), Direction.Down);
                 WalkInto(console);
                 Check(Menu != null, "no menu");
+                _game.ShipPowered = false; // fights are active again: only the screen guard can stop them
+                Check(_game.CurrentMap!.RandomFightsActive(), "fights not active under the console menu");
                 Check(Walk(250) == 0, "a fight started under the console menu");
+                _game.ShipPowered = true;
 
                 // the streak
                 _game.Transitions = true;
                 Check(Choose("Where to?") && Choose("The overworld"), "choose the overworld");
                 var streak = Ui.Streak;
                 Check(streak != null && _game.InputLocked && _game.CurrentScreen == null, $"no streak (locked {_game.InputLocked})");
+                _game.ShipPowered = false; // fights are active again: only the input lock can stop them
+                Check(_game.CurrentMap!.RandomFightsActive(), "fights not active during the star streak");
                 Check(Walk(250) == 0, "a fight started during the star streak");
-                Check(_game.ShipAt == ShipPlace.Moon || streak!.Phase != StarStreakTransition.Stage.In, "ship moved before the screen was covered");
+                _game.ShipPowered = true;
+                Check(streak!.Phase == StarStreakTransition.Stage.In && _game.ShipAt == ShipPlace.Moon, $"ship moved before the screen was covered (phase {streak.Phase}, at {_game.ShipAt})");
                 streak?.Advance(100);
                 Check(Ui.Streak == null && _game.ShipAt == ShipPlace.Overworld, $"streak not finished (ship {_game.ShipAt})");
                 Check(Dialog?.Text == ShipRules.LandedText(ShipPlace.Overworld), $"landed text '{Dialog?.Text}'");
+                _game.ShipPowered = false;
                 Check(Walk(250) == 0, "a fight started under the landing message");
             }
             finally { _game.RandomEncounterRequested -= count; }
