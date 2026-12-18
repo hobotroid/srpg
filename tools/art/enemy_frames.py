@@ -12,9 +12,10 @@ teeth, and its swooshes and his claw slashes are white edged with lavender, fadi
     dogs               combat: both weeners flaccid, then both erect
     maymum             combat: his right arm (the visible one) slowly rises into a gesture at the party;
                                the painted forearm and hand turn about a drawn elbow, at a few held angles
-    flitch             combat: an eased bob       attack: he raises his claw, slashes down at the party and
-                               follows through: the whole arm moves, the upper arm turning at the shoulder and
-                               the forearm and hand at the elbow, and the claws leave three slashes; both: his
+    flitch             combat: an eased bob       attack: he raises his claw, reaches straight out at the
+                               party and rakes down through the space in front of him: the whole arm moves, the
+                               upper arm turning at the shoulder and the forearm and hand at the elbow, and the
+                               claws leave three slashes; both: his
                                gold saw turns on
                                its own axle in his crotch, its teeth running out from under his belt, down the
                                near edge in front of his thigh (which shows between them), round the bottom and
@@ -615,24 +616,25 @@ FL_BAND = [(246, 96, 55), (217, 47, 0), (163, 43, 10), (149, 197, 97), (237, 208
 # clockwise), the forearm's direction (degrees counter-clockwise from the right), whether the forearm is
 # mirrored (reaching out, so the hand leads with its claws), the claw slashes (from and to angle round
 # FL_CLAW_CENTRE, in degrees clockwise from the right; widest px; strength) and how hard the saw runs. He
-# raises his claw beside his head and holds it, slashes down and out at the party, follows through while
-# the slashes fade, and folds his arm back.
+# raises his claw beside his head and holds it, then reaches straight out at the party and rakes down through
+# the space in front of him, follows through, still reaching, while the slashes fade, and folds his arm back.
 FL_SWIPE = [
     (0, 214, False, None, 0.4), (0, 214, False, None, 0.45),
     (9, 178, False, None, 0.5), (12, 145, False, None, 0.6),
     (14, 112, False, None, 0.7), (14, 112, False, None, 0.75), (14, 112, False, None, 0.8),
     (16, 106, False, None, 0.85), (16, 106, False, None, 0.9),
-    (5, 35, True, (-75, -27, 4, 1.0), 1.0),
-    (-20, -30, True, (-70, 21, 7, 1.0), 1.0),
-    (-36, -60, True, (-45, 38, 7, 0.85), 1.0),
-    (-38, -63, True, (-20, 41, 6, 0.6), 0.95),
-    (-38, -63, True, (5, 43, 4, 0.35), 0.9),
-    (-38, -63, True, None, 0.8),
-    (-22, 272, True, None, 0.7), (-8, 236, False, None, 0.6), (-3, 222, False, None, 0.5),
+    (18, 40, True, (-36, -14, 4, 1.0), 1.0),
+    (2, -2, True, (-34, 8, 7, 1.0), 1.0),
+    (-6, -14, True, (-26, 16, 7, 0.95), 1.0),
+    (-14, -24, True, (-14, 22, 6, 0.75), 1.0),
+    (-18, -30, True, (-2, 25, 5, 0.5), 0.95),
+    (-18, -30, True, (10, 27, 3, 0.28), 0.9),
+    (-18, -30, True, None, 0.8),
+    (-14, 282, True, None, 0.7), (-7, 238, False, None, 0.6), (-3, 222, False, None, 0.5),
     (0, 214, False, None, 0.45), (0, 214, False, None, 0.4),
 ]
-FL_CLAW_CENTRE = (638.7, 565.4)   # the claw tips' arc through the swipe (sheet coordinates) ...
-FL_CLAW_R = 82.0                  # ... and its radius, a little outside the tips
+FL_CLAW_CENTRE = FL_SHOULDER      # the slashes' arc: round his shoulder (sheet coordinates) ...
+FL_CLAW_R = 114.0                 # ... through his claw tips when the arm reaches straight out
 FL_CLAW_GAPS = (-7, 0, 7)         # the three slashes' offsets from that arc, px
 FL_CLAW_STAGGER = 0.06            # ... and along it, as a share of its length
 FL_CLAW_HEAD = 0.8                # where along a slash it is widest

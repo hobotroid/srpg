@@ -34,7 +34,7 @@ filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_chickitten_combat_4"]
 atlas = ExtResource("1_dqyt0")
-region = Rect2(576, 6000, 96, 108)
+region = Rect2(0, 6096, 96, 108)
 filter_clip = true
 
 [resource]

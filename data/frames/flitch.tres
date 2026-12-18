@@ -64,12 +64,12 @@ filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_combat_10"]
 atlas = ExtResource("1_tiles")
-region = Rect2(288, 4944, 240, 288)
+region = Rect2(576, 4944, 240, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_combat_11"]
 atlas = ExtResource("1_tiles")
-region = Rect2(528, 4944, 240, 288)
+region = Rect2(0, 5232, 240, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_0"]
@@ -172,6 +172,11 @@ atlas = ExtResource("1_tiles")
 region = Rect2(0, 4944, 288, 288)
 filter_clip = true
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_20"]
+atlas = ExtResource("1_tiles")
+region = Rect2(288, 4944, 288, 288)
+filter_clip = true
+
 [resource]
 animations = [{
 "frames": [{
@@ -234,6 +239,9 @@ animations = [{
 }, {
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_flitch_attack_19")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_flitch_attack_20")
 }],
 "loop": false,
 "name": &"attack",
