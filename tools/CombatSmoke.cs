@@ -66,6 +66,9 @@ namespace Saganrpg.Tools
             Run(nameof(PartyWipeGameOver), PartyWipeGameOver);
             Run(nameof(DeadMemberRevivedAfterWin), DeadMemberRevivedAfterWin);
             Run(nameof(WalkingStartsAFight), WalkingStartsAFight);
+            Run(nameof(Mode7PicksAGroup), Mode7PicksAGroup);
+            Run(nameof(SingleGroupMapsUnchanged), SingleGroupMapsUnchanged);
+            Run(nameof(PickLeavesStepRollsAlone), PickLeavesStepRollsAlone);
             Run(nameof(WallWalkingCounts), WallWalkingCounts);
             Run(nameof(NoCountOnQuietMaps), NoCountOnQuietMaps);
             Run(nameof(NoCountWhileLocked), NoCountWhileLocked);
@@ -759,6 +762,7 @@ namespace Saganrpg.Tools
             try
             {
                 StartWalking("mode7", 0, 0);
+                _game.CombatRandom = new PickThenLow(0); // the first of mode7's groups
                 Check(_game.Encounters.Threshold == 100, $"threshold {_game.Encounters.Threshold}");
                 for (int i = 0; i < 99; i++) WalkTick(i);
                 Check(_game.CurrentScreen == null && _game.Encounters.Count == 99, $"after 99 ticks: {_game.CurrentScreen?.GetType().Name}, count {_game.Encounters.Count}");
@@ -768,6 +772,82 @@ namespace Saganrpg.Tools
                 if (s == null) return;
                 Check(EnemyNames(s).SequenceEqual(new[] { "File Ghost", "File Ghost", "File Ghost" }), "three File Ghosts");
                 Check(_game.Encounters.Count == 0, $"count after the fire {_game.Encounters.Count}");
+            }
+            finally { ResetGame(); }
+        }
+
+        /// <summary>Walks 100 ticks on <paramref name="map"/> (its first threshold is 100) and returns the fight that starts.</summary>
+        CombatScreen? WalkIntoARandomFight(string map, IRandom stepRolls)
+        {
+            _game.EncounterRandom = stepRolls;
+            _game.NewGame();
+            if (map != Main.BootMap) _game.ChangeMap(map);
+            for (int i = 0; i < 100; i++) WalkTick(i);
+            return Combat;
+        }
+
+        void Mode7PicksAGroup()
+        {
+            try
+            {
+                _game.CombatRandom = new PickThenLow(1);
+                var s = WalkIntoARandomFight("mode7", new ScriptedRandom(0, 0));
+                Check(s != null, $"screen after 100 ticks: {_game.CurrentScreen?.GetType().Name}");
+                if (s == null) return;
+                Check(EnemyNames(s).SequenceEqual(new[] { "TVrtle", "TVrtle" }), "group 1 of mode7 is two TVrtles");
+            }
+            finally { ResetGame(); }
+        }
+
+        void SingleGroupMapsUnchanged()
+        {
+            try
+            {
+                _game.CombatRandom = new LowRandom();
+                var s = WalkIntoARandomFight("dungeon", new ScriptedRandom(0, 0));
+                Check(s != null, $"screen after 100 ticks: {_game.CurrentScreen?.GetType().Name}");
+                if (s == null) return;
+                Check(EnemyNames(s).SequenceEqual(new[] { "File Ghost", "File Ghost", "File Ghost" }), "dungeon still fights three File Ghosts");
+            }
+            finally { ResetGame(); }
+        }
+
+        /// <summary>The first Index roll is <c>pick</c> (the encounter's group); every roll after it is the lowest.</summary>
+        sealed class PickThenLow : IRandom
+        {
+            readonly int _pick;
+            bool _picked;
+            public PickThenLow(int pick) { _pick = pick; }
+            public int Range(int low, int high) => low;
+            public int Index(int count)
+            {
+                if (_picked) return 0;
+                _picked = true;
+                return _pick;
+            }
+        }
+
+        /// <summary>Counts the step counter's draws, answering 0 to each.</summary>
+        sealed class CountingRandom : IRandom
+        {
+            public int Draws { get; private set; }
+            public int Range(int low, int high) { Draws++; return low; }
+            public int Index(int count) { Draws++; return 0; }
+        }
+
+        void PickLeavesStepRollsAlone()
+        {
+            try
+            {
+                var withGroups = new CountingRandom();
+                _game.CombatRandom = new PickThenLow(3);
+                Check(WalkIntoARandomFight("mode7", withGroups) != null, "mode7 fight started");
+                _game.CloseScreen();
+                _player.SimulateTick(null); // the closed screen's unlock
+                var withOne = new CountingRandom();
+                _game.CombatRandom = new LowRandom();
+                Check(WalkIntoARandomFight("dungeon", withOne) != null, "dungeon fight started");
+                Check(withGroups.Draws == withOne.Draws, $"step-counter draws: {withGroups.Draws} with groups, {withOne.Draws} with one group");
             }
             finally { ResetGame(); }
         }

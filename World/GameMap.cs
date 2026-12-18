@@ -24,6 +24,17 @@ namespace Saganrpg.World
         [Export] public Godot.Collections.Array<string> CollidableLayers { get; set; } = new();
         /// <summary>The enemies of a random encounter on this map, in order; empty = no random encounters here.</summary>
         [Export] public Godot.Collections.Array<Saganrpg.Data.CharacterData> EncounterParty { get; set; } = new();
+        /// <summary>The groups a random encounter picks among; empty = fall back to <see cref="EncounterParty"/> as the only group.</summary>
+        [Export] public Godot.Collections.Array<Saganrpg.Data.EncounterGroup> EncounterGroups { get; set; } = new();
+
+        /// <summary>The map's random-encounter groups: <see cref="EncounterGroups"/>, else <see cref="EncounterParty"/> as one group, else none.</summary>
+        public IReadOnlyList<IReadOnlyList<Saganrpg.Data.CharacterData>> EncounterGroupsOrSingle()
+        {
+            if (EncounterGroups.Count > 0)
+                return EncounterGroups.Select(g => (IReadOnlyList<Saganrpg.Data.CharacterData>)(g?.Members.ToList() ?? new List<Saganrpg.Data.CharacterData>())).ToList();
+            if (EncounterParty.Count > 0) return new[] { (IReadOnlyList<Saganrpg.Data.CharacterData>)EncounterParty.ToList() };
+            return new List<IReadOnlyList<Saganrpg.Data.CharacterData>>();
+        }
 
         public Node2D? Actors => GetNodeOrNull<Node2D>(ActorsNodeName);
 

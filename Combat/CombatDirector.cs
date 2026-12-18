@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using Saganrpg.Core.Combat;
 using Saganrpg.Core.Dialog;
+using Saganrpg.Core.World;
 using Saganrpg.Data;
 using Saganrpg.Ui;
 using Saganrpg.World;
@@ -43,10 +44,10 @@ namespace Saganrpg.Combat
 
         void OnRandomEncounter()
         {
-            var party = _game?.CurrentMap?.EncounterParty;
-            if (_game == null || _game.CurrentScreen != null || party == null || party.Count == 0) return;
+            var groups = _game?.CurrentMap?.EncounterGroupsOrSingle();
+            if (_game == null || _game.CurrentScreen != null || groups == null || groups.Count == 0) return;
             DebugLog.Write($"Random encounter on {_game.CurrentMap!.MapName}");
-            Begin(party.ToList(), null);
+            Begin(groups[EncounterPick.Choose(groups.Count, _game.CombatRandom)].ToList(), null);
         }
 
         void OnDebugEncounter()
