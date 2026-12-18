@@ -58,6 +58,16 @@ namespace Saganrpg.World
         public void AddItem(int itemId, int count = 1) =>
             Inventory[itemId] = Inventory.GetValueOrDefault(itemId) + count;
 
+        /// <summary>Takes up to <paramref name="count"/> of an item; false (and nothing taken) if fewer are held.
+        /// A count that reaches 0 drops the key.</summary>
+        public bool RemoveItem(int itemId, int count = 1)
+        {
+            int held = Inventory.GetValueOrDefault(itemId);
+            if (count < 0 || held < count) return false;
+            if (held == count) Inventory.Remove(itemId); else Inventory[itemId] = held - count;
+            return true;
+        }
+
         public void Equip(string characterId, string slot, int itemId)
         {
             if (!Equipment.TryGetValue(characterId, out var slots))

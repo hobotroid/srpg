@@ -61,10 +61,12 @@ Size = Vector2i(48, 48)
 position = Vector2(288, 528)
 script = ExtResource("97_npc")
 Character = ExtResource("90_flitch")
+DropsDisc = true
 Size = Vector2i(240, 288)
 
 [node name="Npc_moon_pig" type="Node2D" parent="Actors"]
 position = Vector2(768, 528)
 script = ExtResource("97_npc")
 Character = ExtResource("91_moon_pig")
+DropsDisc = true
 Size = Vector2i(192, 96)

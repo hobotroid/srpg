@@ -51,6 +51,13 @@ namespace Saganrpg.World
         public static string NpcKey(string map, NpcSpawn s) => $"{map}:{s.Name}";
 
         /// <summary>Where the airship is parked, once it has been moved: the map and the node's top-left. Null = where the map puts it.</summary>
+        /// <summary>The Ship of the Imagination: powered up, where it is, and the one-off pickups taken (not saved to disk).</summary>
+        public bool ShipPowered { get; set; }
+        public ShipPlace ShipAt { get; set; } = ShipPlace.Moon;
+        public HashSet<string> TakenPickups { get; } = new();
+        /// <summary>The party's ATOMIC ENERGY DISCS.</summary>
+        public int DiscsHeld => Party.Inventory.GetValueOrDefault(ShipRules.DiscItemId);
+
         public (string Map, Vector2I TopLeft)? AirshipSpot { get; set; }
 
         /// <summary>The player chose Fly at the airship (handled by the flight screen). The dialog's close has asked for an
@@ -259,6 +266,9 @@ namespace Saganrpg.World
             OpenedBoxes.Clear();
             DefeatedNpcs.Clear();
             AirshipSpot = null;
+            ShipPowered = false;
+            ShipAt = ShipPlace.Moon;
+            TakenPickups.Clear();
             DebugShowCollision = false;
             Encounters = new EncounterCounter(EncounterRandom);
             ChangeMap(Main.BootMap);

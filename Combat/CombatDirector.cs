@@ -100,7 +100,16 @@ namespace Saganrpg.Combat
                         game.DefeatedNpcs.Add(Game.NpcKey(mapName, source));
                         game.CurrentMap.RemoveNpc(source);
                     }
-                    game.OpenScreen(DialogBox.Create(WinScript, _ => { }));
+                    string? drop = null;
+                    if (source is { DropsDisc: true })
+                    {
+                        game.Party.AddItem(ShipRules.DiscItemId);
+                        drop = ShipRules.DropMessage(source.Character?.FullName ?? "");
+                    }
+                    game.OpenScreen(DialogBox.Create(WinScript, _ =>
+                    {
+                        if (drop != null) game.OpenScreen(DialogBox.Create(DialogScript.Message(drop), _ => { }));
+                    }));
                     break;
                 case BattleOutcome.Lost:
                     game.OpenScreen(GameOverScreen.Create());

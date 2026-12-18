@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://DataTypes/ItemFrameData.cs" id="1_disc1"]
+[ext_resource type="Script" path="res://DataTypes/ItemData.cs" id="2_disc2"]
+
+[resource]
+script = ExtResource("2_disc2")
+Id = 8
+Name = "ATOMIC ENERGY DISC"
+CombatUsable = false
