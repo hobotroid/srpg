@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b75j3jvgronmt"
-path="res://.godot/imported/flitch.png-999acd07c2f53f53eddf5f92d491053a.ctex"
+uid="uid://8fwmuw7qsk66"
+path="res://.godot/imported/carl.png-5ae4bb48c992363b82163f6313fefb7f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tools/art/sources/flitch.png"
-dest_files=["res://.godot/imported/flitch.png-999acd07c2f53f53eddf5f92d491053a.ctex"]
+source_file="res://assets/characters/carl.png"
+dest_files=["res://.godot/imported/carl.png-5ae4bb48c992363b82163f6313fefb7f.ctex"]
 
 [params]
 

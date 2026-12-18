@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cfbkl4vwq8e5t"
-path="res://.godot/imported/tvrtle.png-224cc4afb1af73b79c12c600366ebda7.ctex"
+uid="uid://do7nd86ka6eot"
+path="res://.godot/imported/file_ghost.png-80454ce6493495c1745a4f6ccde892a4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tools/art/sources/tvrtle.png"
-dest_files=["res://.godot/imported/tvrtle.png-224cc4afb1af73b79c12c600366ebda7.ctex"]
+source_file="res://assets/characters/file_ghost.png"
+dest_files=["res://.godot/imported/file_ghost.png-80454ce6493495c1745a4f6ccde892a4.ctex"]
 
 [params]
 

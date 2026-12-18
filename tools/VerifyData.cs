@@ -110,6 +110,36 @@ namespace Saganrpg.Tools
             }
         }
 
+        /// <summary>Each character's frames are cut from its own sheet, assets/characters/&lt;stem&gt;.png; nothing under
+        /// data/frames or data/characters points at the tileset any more, and the tileset is 816x2352.</summary>
+        void CharactersOwnTheirSheets()
+        {
+            int atlases = 0;
+            foreach (var file in ResourceLoader.ListDirectory("res://data/frames"))
+            {
+                if (!file.EndsWith(".tres")) continue;
+                var stem = file[..^".tres".Length];
+                var text = FileAccess.GetFileAsString($"res://data/frames/{file}");
+                var sheet = $"res://assets/characters/{stem}.png";
+                foreach (var block in text.Split("[sub_resource").Skip(1).Where(b => b.StartsWith(" type=\"AtlasTexture\"")))
+                {
+                    atlases++;
+                    var atlas = System.Text.RegularExpressions.Regex.Match(block, "atlas = ExtResource\\(\"([^\"]+)\"\\)");
+                    var ext = System.Text.RegularExpressions.Regex.Match(text,
+                        "\\[ext_resource [^\\]]*?path=\"([^\"]+)\"[^\\]]*?id=\"" + System.Text.RegularExpressions.Regex.Escape(atlas.Groups[1].Value) + "\"");
+                    Check(atlas.Success && ext.Success && ext.Groups[1].Value == sheet,
+                        $"{file}: an AtlasTexture whose atlas is '{(ext.Success ? ext.Groups[1].Value : "?")}', not {sheet}");
+                }
+            }
+            Check(atlases > 100, $"only {atlases} AtlasTextures found in data/frames");
+            foreach (var dir in new[] { "res://data/frames", "res://data/characters" })
+                foreach (var file in ResourceLoader.ListDirectory(dir))
+                    if (file.EndsWith(".tres"))
+                        Check(!FileAccess.GetFileAsString($"{dir}/{file}").Contains("tileset.png"), $"{dir}/{file} references tileset.png");
+            var tileset = ResourceLoader.Load<Texture2D>("res://assets/tileset.png");
+            Check(tileset != null && tileset.GetSize() == new Vector2(816, 2352), $"tileset.png size {tileset?.GetSize()} != (816,2352)");
+        }
+
         T? Load<T>(string path) where T : Resource
         {
             if (!ResourceLoader.Exists(path)) { Fail("missing " + path); return null; }
@@ -122,6 +152,7 @@ namespace Saganrpg.Tools
         {
             SheetCutOutsClip();
             PortraitsAreTextures();
+            CharactersOwnTheirSheets();
             NewEnemiesLoad();
             var carl = Load<CharacterData>(DataPaths.Character("carl"));
             if (carl != null)

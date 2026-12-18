@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://de54rwraintg2"
-path="res://.godot/imported/maymum.png-6d72a2de6f80f96f4ec00bc912394fe8.ctex"
+uid="uid://bmmgrhayhyhyw"
+path="res://.godot/imported/joshua.png-37253a4cab1ca51f90b8d31438f8b78a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tools/art/sources/maymum.png"
-dest_files=["res://.godot/imported/maymum.png-6d72a2de6f80f96f4ec00bc912394fe8.ctex"]
+source_file="res://assets/characters/joshua.png"
+dest_files=["res://.godot/imported/joshua.png-37253a4cab1ca51f90b8d31438f8b78a.ctex"]
 
 [params]
 

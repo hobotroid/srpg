@@ -6,11 +6,16 @@ For every animation frame of data/frames/*.tres, and both character portraits, r
 AtlasTexture region of its atlas PNG; filter_clip means nothing outside the region shows) at BASE, read with
 `git show`, and in the working tree, and compares them. Animation names, frame order, durations, speeds and loop flags
 must match too. Two fully transparent pixels count as equal: Godot's import rewrites their colour.
+Also checks the tileset itself: it is 816x2352; every "used" cell (a map tile, an AtlasTexture over tileset.png outside
+data/frames, a tile index in code or data) is byte-identical to BASE; every other cell that changed is now fully
+transparent, was covered by a character frame or portrait at BASE, and is not used.
 Exits non-zero on any difference.
 """
+import base64
 import io
 import os
 import re
+import struct
 import subprocess
 import sys
 
@@ -100,6 +105,139 @@ def same_image(a, b):
     return bool(np.all((a == b).all(axis=-1) | clear))
 
 
+# ------------------------------------------------------------------------------------------------ tileset cells
+
+T = 48
+COLS = 17
+TILESET = 'assets/tileset.png'
+TILESET_H = 2352
+
+
+def files(src, exts):
+    """Tracked files with these extensions, at BASE or in the working tree."""
+    cmd = ['git', '-c', 'safe.directory=*'] + (['ls-tree', '-r', '--name-only', src.base] if src.base else ['ls-files'])
+    out = subprocess.run(cmd, cwd=ROOT, check=True, stdout=subprocess.PIPE).stdout.decode('utf-8').split('\n')
+    return [f for f in out if f.endswith(exts) and not f.startswith(('.claude/', '.godot/'))]
+
+
+def cells_of_rect(x, y, w, h):
+    """The (col, row) of every 48-px cell the rect touches."""
+    return {(cx, cy) for cx in range(x // T, (x + w - 1) // T + 1) for cy in range(y // T, (y + h - 1) // T + 1)}
+
+
+def cells_of_tile(index, w=T, h=T):
+    return cells_of_rect((index % COLS) * T, (index // COLS) * T, w, h)
+
+
+def ints(text):
+    return [int(v) for v in re.findall(r'-?\d+', text)]
+
+
+def used_cells(src):
+    """{(col, row): why} for every cell something other than a character's frames draws from tileset.png."""
+    used = {}
+
+    def add(cells, why):
+        for c in cells:
+            used.setdefault(c, why)
+
+    for path in files(src, ('.tscn', '.tres')):
+        if path.startswith('data/frames/'):
+            continue
+        text = src.text(path)
+        ext = ext_resources(text)
+        # map TileMapLayers: source 1 of the two tilesets is tileset.png at 48 px
+        for m in re.finditer(r'\[node name="[^"]+" type="TileMapLayer"[^\]]*\]\n(.*?)(?=\n\[|\Z)', text, re.S):
+            d = re.search(r'tile_map_data = PackedByteArray\("([^"]*)"\)', m.group(1))
+            if d:
+                b = base64.b64decode(d.group(1))
+                for i in range(2, len(b), 12):
+                    _x, _y, source, ax, ay, _alt = struct.unpack('<hhHHHH', b[i:i + 12])
+                    if source == 1:
+                        add({(ax, ay)}, path + ' TileMapLayer')
+        # AtlasTexture regions over tileset.png
+        for m in re.finditer(r'\[sub_resource type="AtlasTexture" id="[^"]+"\]\n(.*?)(?=\n\[|\Z)', text, re.S):
+            a = re.search(r'atlas = ExtResource\("([^"]+)"\)', m.group(1))
+            if a and ext.get(a.group(1)) == TILESET:
+                x, y, w, h = ints(re.search(r'region = Rect2\(([^)]*)\)', m.group(1)).group(1))
+                add(cells_of_rect(x, y, w, h), path + ' AtlasTexture')
+    # tile numbers in code
+    def code(path, pattern, kind):
+        m = re.search(pattern, src.text(path), re.S)
+        assert m, (path, pattern)
+        return ints(m.group(1)) if kind == 'ints' else m
+
+    for i in code('Ui/UiGraphics.cs', r'PointerFrames = \{([^}]*)\}', 'ints'):
+        add(cells_of_tile(i), 'UiGraphics.PointerFrames')
+    add(cells_of_tile(code('Ui/UiGraphics.cs', r'BarCapTile = (\d+)', 'ints')[0]), 'UiGraphics.BarCapTile')
+    add(cells_of_tile(code('Combat/CombatScreen.cs', r'PointerTile = (\d+)', 'ints')[0]), 'CombatScreen.PointerTile')
+    for i in code('Combat/CombatScreen.cs', r'SelectorTiles = \{([^}]*)\}', 'ints'):
+        add(cells_of_tile(i), 'CombatScreen.SelectorTiles')
+    add(cells_of_tile(code('Combat/CombatantView.cs', r'HitTile = (\d+)', 'ints')[0]), 'CombatantView.HitTile')
+    for i in code('Combat/CombatantView.cs', r'GhostTiles = \{([^}]*)\}', 'ints'):
+        add(cells_of_tile(i, T, 2 * T), 'CombatantView.GhostTiles')
+    for name in ('ClosedTile', 'OpenTile'):
+        add(cells_of_tile(code('World/Objects/BoxObject.cs', name + r' = (\d+)', 'ints')[0]), 'BoxObject.' + name)
+    for name in ('AirshipRegion', 'ShadowRegion'):
+        x, y, w, h = code('World/FlightScreen.cs', name + r' = new\(([^)]*)\)', 'ints')
+        add(cells_of_rect(x, y, w, h), 'FlightScreen.' + name)
+    for path in files(src, ('.tres',)):
+        if path.startswith('data/items/'):
+            text = src.text(path)
+            for m in re.finditer(r'^Index = (\d+)$(.*?)(?=^Index = |\Z)', text, re.S | re.M):
+                s = re.search(r'^Size = Vector2i\((\d+), (\d+)\)$', m.group(2), re.M)
+                w, h = (int(s.group(1)), int(s.group(2))) if s else (T, T)
+                add(cells_of_tile(int(m.group(1)), w, h), path + ' Index')
+            for m in re.finditer(r'^Icon(Small|Big) = (\d+)$', text, re.M):
+                add(cells_of_tile(int(m.group(2))), path + ' Icon' + m.group(1))
+    return used
+
+
+def character_cells(src):
+    """Cells any data/frames region or either portrait rect covers, within the first TILESET_H rows."""
+    cells = set()
+    for stem in FRAME_STEMS:
+        text = src.text(f'data/frames/{stem}.tres')
+        for m in re.finditer(r'region = Rect2\(([^)]*)\)', text):
+            cells |= cells_of_rect(*ints(m.group(1)))
+    for rect in PORTRAITS.values():
+        cells |= cells_of_rect(*rect)
+    return {c for c in cells if c[1] * T < TILESET_H}
+
+
+def cell(img, c):
+    return img[c[1] * T:(c[1] + 1) * T, c[0] * T:(c[0] + 1) * T]
+
+
+def check_tileset(old, new, bad):
+    a, b = old.image(TILESET), new.image(TILESET)
+    if b.shape[:2] != (TILESET_H, COLS * T):
+        bad.append(f'tileset is {b.shape[1]}x{b.shape[0]}, not {COLS * T}x{TILESET_H}')
+        return
+    used = used_cells(new)
+    used_old = used_cells(old)
+    if set(used) != set(used_old):
+        bad.append(f'used cells differ between BASE and now: {sorted(set(used) ^ set(used_old))}')
+    covered = character_cells(old)
+    changed = cleared = 0
+    for cy in range(TILESET_H // T):
+        for cx in range(COLS):
+            x, y = cell(a, (cx, cy)), cell(b, (cx, cy))
+            if (cx, cy) in used:
+                if not np.array_equal(x, y):
+                    bad.append(f'used cell {(cx, cy)} ({used[(cx, cy)]}) changed')
+            elif not np.array_equal(x, y):
+                changed += 1
+                if (cx, cy) not in covered:
+                    bad.append(f'cell {(cx, cy)} changed but no character art covered it')
+                elif np.any(y):
+                    bad.append(f'cell {(cx, cy)} changed but is not fully transparent (0,0,0,0)')
+                else:
+                    cleared += 1
+    print(f'tileset: {b.shape[1]}x{b.shape[0]}; used cells {len(used)} (identical to BASE); '
+          f'character cells {len(covered)}; changed {changed}, cleared to transparent {cleared}')
+
+
 def main():
     base = sys.argv[1] if len(sys.argv) > 1 else 'afea3bf'
     old, new = Source(base), Source()
@@ -126,6 +264,11 @@ def main():
             pgood += 1
         else:
             bad.append(f'{stem} portrait: pixels differ')
+    if total == 0:
+        bad.append('no frames were compared')
+    if pgood != len(PORTRAITS) or len(PORTRAITS) != 2:
+        bad.append(f'portraits identical {pgood}, expected 2')
+    check_tileset(old, new, bad)
     for line in bad:
         print('FAIL:', line)
     print(f'frames identical: {good}/{total}, portraits identical: {pgood}/{len(PORTRAITS)}')

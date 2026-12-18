@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dycck7gkqeawg"
-path="res://.godot/imported/dogs.png-1f9aeb5c5da98f58f96d381a58f59fec.ctex"
+uid="uid://c3r7ssim1exym"
+path="res://.godot/imported/townsman.png-0845998fbd8a1ea6ecf9d61cb1fc2685.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tools/art/sources/dogs.png"
-dest_files=["res://.godot/imported/dogs.png-1f9aeb5c5da98f58f96d381a58f59fec.ctex"]
+source_file="res://assets/characters/townsman.png"
+dest_files=["res://.godot/imported/townsman.png-0845998fbd8a1ea6ecf9d61cb1fc2685.ctex"]
 
 [params]
 

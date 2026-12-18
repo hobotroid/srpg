@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dh5pts3ngmwjo"
-path="res://.godot/imported/chickitten.png-e2adf91d24b8def7256ecbad65979ade.ctex"
+uid="uid://d2qj0dbo4w07j"
+path="res://.godot/imported/phillip_lasko.png-dadec24656fb3114e51b32e40bd019b3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tools/art/sources/chickitten.png"
-dest_files=["res://.godot/imported/chickitten.png-e2adf91d24b8def7256ecbad65979ade.ctex"]
+source_file="res://assets/characters/phillip_lasko.png"
+dest_files=["res://.godot/imported/phillip_lasko.png-dadec24656fb3114e51b32e40bd019b3.ctex"]
 
 [params]
 

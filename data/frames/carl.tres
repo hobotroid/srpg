@@ -1,115 +1,115 @@
 [gd_resource type="SpriteFrames" format=3]
 
-[ext_resource type="Texture2D" path="res://assets/tileset.png" id="1_0iab2"]
+[ext_resource type="Texture2D" path="res://assets/characters/carl.png" id="1_0iab2"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_nlv7d"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(0, 96, 48, 48)
+region = Rect2(0, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_ettto"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(0, 240, 48, 48)
+region = Rect2(48, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_5rymi"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(384, 96, 48, 48)
+region = Rect2(96, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_swdye"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(288, 96, 48, 48)
+region = Rect2(144, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_xxebd"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(384, 96, 48, 48)
+region = Rect2(96, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_qs3jk"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(336, 96, 48, 48)
+region = Rect2(192, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_2kjce"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(384, 96, 48, 48)
+region = Rect2(96, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_usibf"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(0, 96, 48, 48)
+region = Rect2(0, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_u05be"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(48, 96, 48, 48)
+region = Rect2(240, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_xtfrj"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(0, 96, 48, 48)
+region = Rect2(0, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_fmntf"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(96, 96, 48, 48)
+region = Rect2(288, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_t41gj"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(0, 96, 48, 48)
+region = Rect2(0, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_v7vr7"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(144, 96, 48, 48)
+region = Rect2(336, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_12r42"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(192, 96, 48, 48)
+region = Rect2(384, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_w3cpt"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(144, 96, 48, 48)
+region = Rect2(336, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_tgbd4"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(240, 96, 48, 48)
+region = Rect2(432, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_ww1r2"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(144, 96, 48, 48)
+region = Rect2(336, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_552ot"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(528, 96, 48, 48)
+region = Rect2(480, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_w4sm5"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(432, 96, 48, 48)
+region = Rect2(528, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_fbf28"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(528, 96, 48, 48)
+region = Rect2(480, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_b664w"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(480, 96, 48, 48)
+region = Rect2(576, 0, 48, 48)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_njcxa"]
 atlas = ExtResource("1_0iab2")
-region = Rect2(528, 96, 48, 48)
+region = Rect2(480, 0, 48, 48)
 filter_clip = true
 
 [resource]
