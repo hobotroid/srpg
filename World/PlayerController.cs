@@ -113,7 +113,7 @@ namespace Saganrpg.World
             bool armed = _debugArmed;
             _debugArmed = false;
             if (!armed || Game.InputLocked) return;
-            Game.EmitSignal(Game.SignalName.DebugEncounterRequested);
+            Game.RequestDebugGhosts();
         }
 
         void Tick(Direction? held)

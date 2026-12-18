@@ -53,6 +53,11 @@ namespace Saganrpg.Tools
             Run(nameof(DOpensTheOverlay), DOpensTheOverlay);
             Run(nameof(OverlayShowsLogAndStatus), OverlayShowsLogAndStatus);
             Run(nameof(WarpListsEveryMap), WarpListsEveryMap);
+            Run(nameof(FightListHasEveryEnemyAndGroup), FightListHasEveryEnemyAndGroup);
+            Run(nameof(FightChoiceStartsThatFight), FightChoiceStartsThatFight);
+            Run(nameof(FightCancelRestoresTheMaps), FightCancelRestoresTheMaps);
+            Run(nameof(MenuFightRemovesNoNpc), MenuFightRemovesNoNpc);
+            Run(nameof(SecondRequestWhileTransitionIgnored), SecondRequestWhileTransitionIgnored);
             Run(nameof(CTogglesCollisionView), CTogglesCollisionView);
             Run(nameof(NumberKeysToggleLayers), NumberKeysToggleLayers);
             Run(nameof(NumpadPansTheCamera), NumpadPansTheCamera);
@@ -178,6 +183,7 @@ namespace Saganrpg.Tools
             if (screen == null) { Fail("no overlay"); return; }
             var maps = screen.Box("maps");
             var expected = MapList.Names.OrderBy(n => n, StringComparer.Ordinal).ToList();
+            expected.Insert(0, DebugScreen.FightLabel);              // then the Fight... entry
             expected.Insert(0, DebugScreen.RandomFightsLabel(true)); // the switch comes first, then every map
             Check(maps.ItemLabels.SequenceEqual(expected), $"maps {string.Join(",", maps.ItemLabels)}");
             Check(screen.CurrentBox == maps, "maps box is not current");
@@ -192,6 +198,105 @@ namespace Saganrpg.Tools
             Check(leader.PixelPos == arrival, $"leader at {leader.PixelPos}, default arrival {arrival}");
             _player.SimulateTick(null);
             Check(!_game.InputLocked, "input locked after warp");
+        }
+
+        void OpenFightList(out DebugScreen screen)
+        {
+            Tap("debug_overlay");
+            screen = (DebugScreen)_game.CurrentScreen!;
+            Check(screen.Box("maps").Select(1), "can't select Fight...");
+            screen.Press("accept");
+        }
+
+        /// <summary>Picks the entry labelled <paramref name="label"/> in the open maps box and accepts it.</summary>
+        void PickFight(DebugScreen screen, string label)
+        {
+            var maps = screen.Box("maps");
+            int i = maps.ItemLabels.ToList().IndexOf(label);
+            Check(i >= 0 && maps.Select(i), $"fight '{label}' in the list");
+            screen.Press("accept");
+        }
+
+        string[] TargetNames(CombatScreen s)
+        {
+            s.Press("accept"); s.Press("accept");
+            var names = s.Box("targets").ItemLabels.ToArray();
+            s.Press("cancel"); s.Press("cancel");
+            return names;
+        }
+
+        void FightListHasEveryEnemyAndGroup()
+        {
+            var labels = DebugScreen.FightChoices().Select(c => c.Label).ToList();
+            foreach (var want in new[] { "Flitch (flitch)", "Moon Pig (moon_pig)", "File Ghost (file ghost)", "Townsman (townsman)", "mode7: TVrtle, TVrtle" })
+                Check(labels.Contains(want), $"fight list lacks '{want}': {string.Join(" | ", labels)}");
+            Check(labels.Count(l => l.StartsWith("Chickitten (")) == 2, $"Chickitten entries: {string.Join(" | ", labels)}");
+            Check(!labels.Any(l => l.StartsWith("Carl") || l.StartsWith("Joshua")), "a party member or Joshua is on the list");
+            var singles = labels.TakeWhile(l => !l.Contains(": ")).ToList();
+            Check(singles.SequenceEqual(singles.OrderBy(l => l, StringComparer.Ordinal)), "single enemies not sorted by label");
+            // the screen shows the same list after accepting Fight...
+            OpenFightList(out var screen);
+            Check(screen.Box("maps").ItemLabels.SequenceEqual(labels), $"box shows {string.Join(" | ", screen.Box("maps").ItemLabels)}");
+        }
+
+        void FightChoiceStartsThatFight()
+        {
+            OpenFightList(out var screen);
+            PickFight(screen, "Moon Pig (moon_pig)");
+            var s = _game.CurrentScreen as CombatScreen;
+            Check(s != null, $"screen {_game.CurrentScreen?.GetType().Name}");
+            if (s == null) return;
+            Check(TargetNames(s).SequenceEqual(new[] { "Moon Pig" }), "the fight is not Moon Pig alone");
+        }
+
+        void FightCancelRestoresTheMaps()
+        {
+            OpenFightList(out var screen);
+            var maps = screen.Box("maps");
+            screen.Press("cancel");
+            Check(_game.CurrentScreen == screen, "cancel closed the screen instead of going back");
+            Check(maps.ItemLabels.Count == 2 + MapList.Names.Length && maps.ItemLabels[1] == DebugScreen.FightLabel, $"maps after cancel: {string.Join(",", maps.ItemLabels)}");
+            screen.Press("cancel");
+            Check(_game.CurrentScreen == null, "second cancel did not close");
+        }
+
+        void MenuFightRemovesNoNpc()
+        {
+            DebugKeys.ForceDebugBuild = true;
+            _game.ChangeMap("test");
+            _player.SimulateTick(null);
+            OpenFightList(out var screen);
+            PickFight(screen, "Flitch (flitch)");
+            var s = _game.CurrentScreen as CombatScreen;
+            Check(s != null, $"screen {_game.CurrentScreen?.GetType().Name}");
+            if (s == null) return;
+            s.Press("debug_overlay");
+            var box = s.Box("debug");
+            Check(box.Select(box.ItemLabels.ToList().IndexOf("Win now")), "no Win now");
+            s.Press("accept");
+            Check(_game.CurrentMap!.Actors!.GetNodeOrNull("Npc_flitch") != null, "Npc_flitch left the test map");
+            Check(_game.DefeatedNpcs.Count == 0, $"DefeatedNpcs [{string.Join(",", _game.DefeatedNpcs)}]");
+        }
+
+        void SecondRequestWhileTransitionIgnored()
+        {
+            _game.Transitions = true;
+            try
+            {
+                var director = _main.GetNode<CombatDirector>("CombatDirector");
+                var pig = DataCache.Character("moon_pig");
+                _game.RequestDebugFight(new[] { pig });
+                var t = director.Transition;
+                Check(t != null, "no transition for the first request");
+                _game.RequestDebugFight(new[] { pig });
+                Check(director.Transition == t && director.GetChildren().OfType<PixelTransition>().Count() == 1, "a second transition stacked");
+                t!.Advance(PixelateCurve.OutSeconds + 0.01);
+                Check(_game.CurrentScreen is CombatScreen, "no fight at the cutoff");
+                t.Advance(PixelateCurve.InSeconds + 0.01);
+                _game.CloseScreen();
+                Check(_game.CurrentScreen == null, "a second fight was queued behind the first");
+            }
+            finally { _game.Transitions = false; }
         }
 
         static InputEventKey KeyUp(Key k) => new() { Keycode = k, Pressed = false };
@@ -420,15 +525,15 @@ namespace Saganrpg.Tools
             DebugKeys.ForceDebugBuild = false;
             var offset = _camera.Offset;
             int debugFights = 0;
-            Game.DebugEncounterRequestedEventHandler counter = () => debugFights++;
-            _game.DebugEncounterRequested += counter;
+            Action<IReadOnlyList<CharacterData>> counter = _ => debugFights++;
+            _game.DebugFightRequested += counter;
             try
             {
                 PressEverything();
                 _player.DebugEncounterPressed();
                 _player.DebugEncounterReleased();
             }
-            finally { _game.DebugEncounterRequested -= counter; }
+            finally { _game.DebugFightRequested -= counter; }
             AssertNothingChanged("release build", null, offset);
             Check(debugFights == 0, "R started a fight in a release build");
             DebugKeys.ForceDebugBuild = true;

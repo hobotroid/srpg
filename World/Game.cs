@@ -70,8 +70,19 @@ namespace Saganrpg.World
         /// <summary>The leader walked long enough on a map with an encounter party: start a random fight (handled by the combat director).</summary>
         [Signal] public delegate void RandomEncounterRequestedEventHandler();
 
-        /// <summary>The debug key (R) was released on the map: start a debug fight (handled by Plan 3's director).</summary>
-        [Signal] public delegate void DebugEncounterRequestedEventHandler();
+        /// <summary>A debug fight was asked for (the debug key, or the debug screen's Fight… list): the combat
+        /// director opens a fight of the party against these enemies.</summary>
+        public event Action<IReadOnlyList<CharacterData>>? DebugFightRequested;
+
+        /// <summary>Asks for a debug fight against <paramref name="enemies"/>.</summary>
+        public void RequestDebugFight(IReadOnlyList<CharacterData> enemies) => DebugFightRequested?.Invoke(enemies);
+
+        /// <summary>The debug key's fight: three File Ghosts.</summary>
+        public void RequestDebugGhosts()
+        {
+            var ghost = DataCache.Character("file ghost");
+            RequestDebugFight(new[] { ghost, ghost, ghost });
+        }
 
         /// <summary>Debug build: draw every blocker of the current map (C). Cleared by <see cref="NewGame"/>.</summary>
         public bool DebugShowCollision { get; set; }

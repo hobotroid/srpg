@@ -24,7 +24,7 @@ namespace Saganrpg.Combat
             _game = Game.Instance;
             if (_game == null) { GD.PushError("CombatDirector: no Game"); return; }
             _game.EncounterRequested += OnEncounter;
-            _game.DebugEncounterRequested += OnDebugEncounter;
+            _game.DebugFightRequested += OnDebugFight;
             _game.RandomEncounterRequested += OnRandomEncounter;
         }
 
@@ -32,7 +32,7 @@ namespace Saganrpg.Combat
         {
             if (_game == null || !IsInstanceValid(_game)) return;
             _game.EncounterRequested -= OnEncounter;
-            _game.DebugEncounterRequested -= OnDebugEncounter;
+            _game.DebugFightRequested -= OnDebugFight;
             _game.RandomEncounterRequested -= OnRandomEncounter;
         }
 
@@ -50,11 +50,10 @@ namespace Saganrpg.Combat
             Begin(groups[EncounterPick.Choose(groups.Count, _game.CombatRandom)].ToList(), null);
         }
 
-        void OnDebugEncounter()
+        void OnDebugFight(IReadOnlyList<CharacterData> enemies)
         {
             if (_game == null || _game.CurrentScreen != null) return;
-            var ghost = DataCache.Character("file ghost");
-            Begin(new[] { ghost, ghost, ghost }, null);
+            Begin(enemies, null);
         }
 
         /// <summary>Opens a fight of the party against <paramref name="enemies"/> (synchronously, so the input lock

@@ -5,6 +5,7 @@ using System.Linq;
 using Godot;
 using Saganrpg.Core;
 using Saganrpg.Core.World;
+using Saganrpg.Data;
 using Saganrpg.World;
 using Saganrpg.World.Objects;
 
@@ -266,22 +267,22 @@ namespace Saganrpg.Tools
         void DebugKeyRequestsEncounter()
         {
             int n = 0;
-            void Handler() => n++;
-            _game.DebugEncounterRequested += Handler;
+            void Handler(IReadOnlyList<CharacterData> _) => n++;
+            _game.DebugFightRequested += Handler;
             Check(!_game.InputLocked, "DebugKey: input locked at start");
             _player.DebugEncounterPressed();
             _player.DebugEncounterReleased();
             Check(n == 1, $"DebugKey: requests {n}, expected 1");
             _player.DebugEncounterReleased(); // release without a press does nothing
             Check(n == 1, $"DebugKey: bare release requested ({n})");
-            _game.DebugEncounterRequested -= Handler;
+            _game.DebugFightRequested -= Handler;
         }
 
         void DebugKeyNotWhileLocked()
         {
             int n = 0;
-            void Handler() => n++;
-            _game.DebugEncounterRequested += Handler;
+            void Handler(IReadOnlyList<CharacterData> _) => n++;
+            _game.DebugFightRequested += Handler;
             _game.InputLocked = true;
             _player.DebugEncounterPressed();
             _player.DebugEncounterReleased();
@@ -290,7 +291,7 @@ namespace Saganrpg.Tools
             _game.InputLocked = false;
             _player.DebugEncounterReleased();
             Check(n == 0, $"DebugKeyNotWhileLocked: press begun while locked requested ({n})");
-            _game.DebugEncounterRequested -= Handler;
+            _game.DebugFightRequested -= Handler;
         }
 
         /// <summary>Every map can be reached on foot from the boot map: a BFS over (map, arrival) states, where each

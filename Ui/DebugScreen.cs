@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Saganrpg.Core.Ui;
+using Saganrpg.Data;
 using Saganrpg.World;
 
 namespace Saganrpg.Ui
@@ -23,18 +24,89 @@ namespace Saganrpg.Ui
             s.AddBox("status", StatusRect, MenuLayout.Vertical);
             s.AddBox("log", LogRect, MenuLayout.Vertical);
 
-            maps.AddMenuText(RandomFightsLabel(Game.Instance?.RandomFights ?? true), s.ToggleRandomFights, s.Close);
-            foreach (var name in MapNames())
-            {
-                var n = name;
-                maps.AddMenuText(n, () => s.Warp(n), s.Close);
-            }
+            s.ShowMaps();
             maps.DefaultCancel = s.Close;
             s.SwitchBox("maps");
             return s;
         }
 
         public override void OnOpened() => Refresh();
+
+        public const string FightLabel = "Fight…";
+
+        /// <summary>Every enemy fought alone (characters of Type random, boss or townsman, sorted by label), then every
+        /// random-encounter group of every map (labelled with the map).</summary>
+        public static List<(string Label, CharacterData[] Enemies)> FightChoices()
+        {
+            var singles = new List<(string Label, CharacterData[] Enemies)>();
+            foreach (var file in DirAccess.GetFilesAt("res://data/characters"))
+            {
+                var f = file.EndsWith(".remap") ? file[..^".remap".Length] : file;
+                if (!f.EndsWith(".tres")) continue;
+                var c = GD.Load<CharacterData>("res://data/characters/" + f);
+                if (c != null && c.Type is "random" or "boss" or "townsman")
+                    singles.Add(($"{c.FullName} ({c.Id})", new[] { c }));
+            }
+            singles.Sort((a, b) => string.CompareOrdinal(a.Label, b.Label));
+
+            var choices = singles;
+            foreach (var map in MapNames())
+            {
+                var scene = GD.Load<PackedScene>($"res://maps/{map}.tscn");
+                if (scene == null) continue;
+                var node = scene.Instantiate();
+                try
+                {
+                    if (node is GameMap gm)
+                        foreach (var group in gm.EncounterGroupsOrSingle())
+                            choices.Add(($"{map}: {string.Join(", ", group.Select(e => e.FullName))}", group.ToArray()));
+                }
+                finally { node.Free(); }
+            }
+            return choices;
+        }
+
+        /// <summary>Fills the maps box: the random-fights switch, Fight..., then every map to warp to.</summary>
+        void ShowMaps()
+        {
+            var maps = Box("maps");
+            maps.Clear();
+            maps.AddMenuText(RandomFightsLabel(Game.Instance?.RandomFights ?? true), ToggleRandomFights, Close);
+            maps.AddMenuText(FightLabel, ShowFights, Close);
+            foreach (var name in MapNames())
+            {
+                var n = name;
+                maps.AddMenuText(n, () => Warp(n), Close);
+            }
+        }
+
+        /// <summary>Replaces the maps box's items with the fight choices; cancel brings the maps back.</summary>
+        void ShowFights()
+        {
+            var maps = Box("maps");
+            maps.Clear();
+            foreach (var (label, enemies) in FightChoices())
+            {
+                var e = enemies;
+                maps.AddMenuText(label, () => Fight(e), BackToMaps);
+            }
+            maps.DefaultCancel = BackToMaps;
+        }
+
+        void BackToMaps()
+        {
+            ShowMaps();
+            var maps = Box("maps");
+            maps.DefaultCancel = Close;
+            maps.Select(1);
+        }
+
+        void Fight(CharacterData[] enemies)
+        {
+            var game = Game.Instance!;
+            game.CloseScreen();
+            game.RequestDebugFight(enemies);
+        }
 
         /// <summary>The map scenes under res://maps, sorted by name.</summary>
         public static List<string> MapNames()

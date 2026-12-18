@@ -643,7 +643,7 @@ namespace Saganrpg.Tools
                 _player.DebugEncounterReleased();
                 Check(_game.CurrentScreen == dialog, $"R changed the screen to {_game.CurrentScreen?.GetType().Name}");
                 // and the director itself ignores the signal while a screen is open
-                _game.EmitSignal(Game.SignalName.DebugEncounterRequested);
+                _game.RequestDebugGhosts();
                 Check(_game.CurrentScreen == dialog, $"the signal changed the screen to {_game.CurrentScreen?.GetType().Name}");
             }
             finally { ResetGame(); }
