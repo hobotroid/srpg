@@ -90,6 +90,7 @@ namespace Saganrpg.Tools
                 // the bridge, dark and lit: from the door looking up the hall, then at the console
                 _game.NewGame();
                 _game.ChangeMap("ship");
+                _game.PlaceParty(new Vector2I(336, 960), Saganrpg.Core.Direction.Up);
                 player.SimulateTick(null);
                 await Wait(0.3);
                 await Save("bridge-door-dark.png");
@@ -109,6 +110,10 @@ namespace Saganrpg.Tools
                 await Wait(0.6);
                 await Save("bridge-lit.png");
                 await FloorIsDrawn("bridge lit by power-up");
+                // right at the console, the camera high enough to show the whole screen glass above it
+                _game.PlaceParty(new Vector2I(336, 362), Saganrpg.Core.Direction.Up);
+                player.SimulateTick(null);
+                await Wait(0.4);
                 await Save("bridge-console-lit.png");
                 // a bridge that loads already powered (a saved ship, or after travel) must draw its floor too
                 _game.ChangeMap("ship");
