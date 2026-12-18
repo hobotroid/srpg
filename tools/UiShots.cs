@@ -110,11 +110,16 @@ namespace Saganrpg.Tools
                 await Wait(0.6);
                 await Save("bridge-lit.png");
                 await FloorIsDrawn("bridge lit by power-up");
-                // right at the console, the camera high enough to show the whole screen glass above it
-                _game.PlaceParty(new Vector2I(336, 362), Saganrpg.Core.Direction.Up);
+                // where Carl stops against the console's chair (feet at its foot): the camera is high enough to show the whole screen glass (x 242-476, y 118-238)
+                _game.PlaceParty(new Vector2I(336, 330), Saganrpg.Core.Direction.Up);
                 player.SimulateTick(null);
                 await Wait(0.4);
                 await Save("bridge-console-lit.png");
+                // level with the desk's top, just outside its blocker: Carl must show whole beside the wing, not hide behind it
+                _game.PlaceParty(new Vector2I(258, 295), Saganrpg.Core.Direction.Up);
+                player.SimulateTick(null);
+                await Wait(0.4);
+                await Save("bridge-beside-desk.png");
                 // a bridge that loads already powered (a saved ship, or after travel) must draw its floor too
                 _game.ChangeMap("ship");
                 _game.PlaceParty(new Vector2I(336, 400), Saganrpg.Core.Direction.Up);

@@ -5,7 +5,7 @@
   "rows_per_set": 12,
   "door": [7, 21],
   "player_start": [336, 960],
-  "console": {"pos": [288, 288], "frame": [144, 96], "blockers": [[22, 45, 100, 17], [60, 69, 24, 17]]},
+  "console": {"pos": [288, 288], "frame": [144, 96], "blockers": [[2, 45, 140, 17], [60, 61, 24, 25]]},
   "floor_display": {"pos": [288, 874], "frame": [144, 144]},
   "screen_picture": {"pos": [230, 108], "size": [260, 140]},
   "floor": [

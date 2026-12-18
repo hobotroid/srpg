@@ -42,8 +42,8 @@ still hold for everything the bridge *does*.
   - The old bridge tiles (rows 49–52) are overwritten.
 - **The hall.** 15 × 22 tiles (720 × 1056 px):
   - **Screen glass:** x 242–476, y 118–238 (cols 5–9, rows 2–4). It is transparent in the tiles.
-  - **Console object:** 144×96 at (288, 288). Its blockers are the desk's foot (x 310–410, y 333–350) and the chair's
-    foot (x 348–372, y 357–374).
+  - **Console object:** 144×96 at (288, 288). Its blockers are the desk's (x 290–430, y 333–350, as wide as its top) and the chair's
+    (x 348–372, y 349–374, reaching up to the desk's foot). Closed the chair gap and covered the desk's overhang (final review).
   - **Pentagon (floor display) object:** 144×144 at (288, 874). Walkable, and drawn under the actors.
   - **Door:** col 7, row 21 (x 336–384).
   - **Walkable floor:** cols 3–11, rows 6–20.

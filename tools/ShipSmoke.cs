@@ -57,6 +57,8 @@ namespace Saganrpg.Tools
             Run(nameof(HiddenDiscTakenOnce), HiddenDiscTakenOnce);
             Run(nameof(ConsoleTextByDiscCount), ConsoleTextByDiscCount);
             Run(nameof(ConsoleSortsByItsBase), ConsoleSortsByItsBase);
+            Run(nameof(ConsoleHasNoGapsAround), ConsoleHasNoGapsAround);
+            Run(nameof(LayoutAgreesWithTheCode), LayoutAgreesWithTheCode);
             Run(nameof(PowerUpTakesExactlyThree), PowerUpTakesExactlyThree);
             Run(nameof(TravelMovesTheShip), TravelMovesTheShip);
             Run(nameof(RestRestores), RestRestores);
@@ -552,7 +554,7 @@ namespace Saganrpg.Tools
             var sprite = console.GetNode<AnimatedSprite2D>("Sprite");
             var top = console.Position + sprite.Position;
             Check(Mathf.RoundToInt(top.X) == 288 && Mathf.RoundToInt(top.Y) == 288, $"console picture at {top}, expected (288,288)");
-            Check(desk == new RectI(310, 333, 100, 17) && chair == new RectI(348, 357, 24, 17), $"blockers desk {desk}, chair {chair}");
+            Check(desk == new RectI(290, 333, 140, 17) && chair == new RectI(348, 349, 24, 25), $"blockers desk {desk}, chair {chair}");
             Check(Mathf.RoundToInt(console.Position.Y) < desk.Y + desk.H, $"sort y {console.Position.Y} is not above the desk's foot {desk.Y + desk.H}");
             Check(chair.Y + chair.H <= 288 + ConsoleObject.FrameHeight, "chair blocker is below the picture");
             var leader = _game.Leader!;
@@ -566,6 +568,71 @@ namespace Saganrpg.Tools
             {
                 Check(_game.CurrentMap!.Collision.Hits(r).Any(h => h.Tag == console && h.Kind == BlockerKind.Console), $"the {what} is not a Console blocker of the console");
             }
+        }
+
+        /// <summary>Carl cannot slip between the desk and the chair, nor stand under the desk's overhanging wings (where he would be drawn
+        /// behind the desk top): from below the desk he walks Up until stopped then sideways across the chair, and he walks Up beside both sides.</summary>
+        void ConsoleHasNoGapsAround()
+        {
+            var console = PoweredBridge(false);
+            _game.RandomFights = false; // an encounter would lock the walk
+            try { NoGaps(console); }
+            finally { _game.RandomFights = true; }
+        }
+
+        void NoGaps(ConsoleObject console)
+        {
+            var map = _game.CurrentMap!;
+            var leader = _game.Leader!;
+            var desk = new RectI(290, 333, 140, 17); // the desk top's footprint
+            var chair = new RectI(348, 349, 24, 25);
+            int inZone = 0;
+            void Sample() { if (leader.FeetRect.Intersects(desk) || leader.FeetRect.Intersects(chair)) inZone++; }
+            foreach (var (name, startX, side) in new[] { ("left of the chair", 315, Direction.Right), ("right of the chair", 365, Direction.Left) })
+            {
+                _game.PlaceParty(new Vector2I(startX, 420), Direction.Up);
+                int still = 0;
+                for (int t = 0; t < 200 && still < 3; t++)
+                {
+                    int y = leader.PixelPos.Y;
+                    _player.SimulateTick(Direction.Up);
+                    Sample();
+                    still = leader.PixelPos.Y == y ? still + 1 : 0;
+                }
+                Check(leader.FeetRect.Y >= 350, $"{name}: Carl walked Up to feet y {leader.FeetRect.Y}, into the console");
+                for (int t = 0; t < 150; t++) { _player.SimulateTick(side); Sample(); }
+                var feet = leader.FeetRect;
+                Check(map.Collision.Hits(feet.Offset(side == Direction.Right ? 3 : -3, 0)).Any(h => h.Tag == console && h.Kind == BlockerKind.Console),
+                    $"{name}: walking sideways at feet {feet} was not stopped by the console");
+            }
+            foreach (var (name, startX) in new[] { ("beside the desk on the left", 255), ("beside the desk on the right", 419) })
+            {
+                _game.PlaceParty(new Vector2I(startX, 420), Direction.Up);
+                for (int t = 0; t < 200; t++) { _player.SimulateTick(Direction.Up); Sample(); }
+            }
+            Check(inZone == 0, $"Carl's feet were inside the desk and chair's footprint {desk} / chair {chair} on {inZone} ticks");
+        }
+
+        /// <summary>The tile code's dim-row constants match the layout the art tool wrote, and the scene's objects stand where the layout puts them.</summary>
+        void LayoutAgreesWithTheCode()
+        {
+            using var f = Godot.FileAccess.Open("res://tools/art/bridge_layout.json", Godot.FileAccess.ModeFlags.Read);
+            var lay = Json.ParseString(f.GetAsText()).AsGodotDictionary();
+            Check((int)lay["rows_per_set"] == GameMap.DimRows && GameMap.DimRows == GameMap.LitRowOffset, $"rows_per_set {lay["rows_per_set"]} vs DimRows {GameMap.DimRows} / LitRowOffset {GameMap.LitRowOffset}");
+            Check((int)lay["dim_row"] == GameMap.DimRow, $"dim_row {lay["dim_row"]} vs DimRow {GameMap.DimRow}");
+            var console = PoweredBridge(false);
+            var con = lay["console"].AsGodotDictionary();
+            var pos = con["pos"].AsGodotArray();
+            var rel = con["blockers"].AsGodotArray();
+            Vector2I Rel(int i, int a, int b) => new((int)rel[i].AsGodotArray()[a], (int)rel[i].AsGodotArray()[b] - (b == 1 ? ConsoleObject.Lift : 0));
+            Check(console.Position + new Vector2(0, -ConsoleObject.Lift) == new Vector2((int)pos[0], (int)pos[1]), $"console picture at {console.Position}, layout {pos[0]},{pos[1]}");
+            Check(ConsoleObject.Body == new Rect2I(Rel(0, 0, 1), Rel(0, 2, 3)) && ConsoleObject.Chair == new Rect2I(Rel(1, 0, 1), Rel(1, 2, 3)) , "ConsoleObject's Body/Chair differ from the layout's blockers");
+            var fd = _game.CurrentMap!.Actors!.GetChildren().OfType<FloorDisplay>().First();
+            var fdl = lay["floor_display"].AsGodotDictionary()["pos"].AsGodotArray();
+            Check(fd.Position == new Vector2((int)fdl[0], (int)fdl[1] - FloorDisplay.SortLift), $"floor display at {fd.Position}, layout {fdl[0]},{fdl[1]}");
+            var sp = lay["player_start"].AsGodotArray();
+            var start = _game.CurrentMap.Actors.GetChildren().OfType<PlayerStart>().First();
+            Check(start.Position == new Vector2((int)sp[0], (int)sp[1]), $"PlayerStart at {start.Position}, layout {sp[0]},{sp[1]}");
         }
 
         void PowerUpTakesExactlyThree()

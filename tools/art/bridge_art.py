@@ -686,16 +686,18 @@ def console_frames(mode):
 
 
 def console_blockers():
-    """The console's blockers in room pixels, (x, y, w, h): the desk's foot and the chair's, as plan boxes on the
-    floor (z = 0) projected into the room and rounded outwards to whole pixels."""
+    """The console's blockers in room pixels, (x, y, w, h), as plan boxes on the floor (z = 0) projected into the room and
+    rounded outwards to whole pixels: the desk's, as wide as its overhanging top (so nobody stands under a wing, where he
+    would be drawn behind the desk), and the chair's, reaching up to the desk's foot (so nobody slips between them)."""
     def box(xs, ys):
         x0, x1 = CONSOLE_AT[0] + min(xs), CONSOLE_AT[0] + max(xs)
         y0, y1 = CONSOLE_AT[1] + min(ys) * KY, CONSOLE_AT[1] + max(ys) * KY
         x0, y0, x1, y1 = math.floor(x0), math.floor(y0), math.ceil(x1), math.ceil(y1)
         return (x0, y0, x1 - x0, y1 - y0)
-    desk = box([p[0] for p in FOOT_PLAN], [p[1] for p in FOOT_PLAN])
+    desk_foot = max(p[1] for p in FOOT_PLAN)
+    desk = box([p[0] for p in TOP_PLAN], [p[1] for p in FOOT_PLAN])
     cx, cy = CHAIR_C
-    chair = box([cx - CHAIR_FOOT_R, cx + CHAIR_FOOT_R], [cy - CHAIR_FOOT_R, cy + CHAIR_FOOT_R])
+    chair = box([cx - CHAIR_FOOT_R, cx + CHAIR_FOOT_R], [desk_foot, cy + CHAIR_FOOT_R])
     return [desk, chair]
 
 
@@ -1156,7 +1158,7 @@ def check():
         fl = {(c, r) for c, r, _, _ in lay['floor']}
         assert fl == {(c, r) for c in range(3, 12) for r in range(6, 21)} | {(7, 21)}, 'walkable cells'
         assert lay['console'] == {'pos': [288, 288], 'frame': [144, 96],
-                                  'blockers': [[22, 45, 100, 17], [60, 69, 24, 17]]}, lay['console']
+                                  'blockers': [[2, 45, 140, 17], [60, 61, 24, 25]]}, lay['console']
         assert lay['floor_display'] == {'pos': [288, 874], 'frame': [144, 144]}, lay['floor_display']
         px, py = lay['player_start']
         assert (px % T, py % T) == (0, 0) and (px // T, py // T) == (7, 20), lay['player_start']

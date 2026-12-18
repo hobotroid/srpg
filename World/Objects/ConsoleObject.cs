@@ -20,10 +20,12 @@ namespace Saganrpg.World.Objects
         /// <summary>How far the picture reaches above the node (its sort line): 16, so the line is 1 px above where a standing
         /// character's feet meet the desk's foot (the characters sort by their top, 45 px above their feet).</summary>
         public const int Lift = 16;
-        /// <summary>The desk's foot, relative to the node (x 310-410, y 333-350 in the hall).</summary>
-        public static readonly Rect2I Body = new(22, 45 - Lift, 100, 17);
-        /// <summary>The chair's foot, relative to the node (x 348-372, y 357-374 in the hall).</summary>
-        public static readonly Rect2I Chair = new(60, 69 - Lift, 24, 17);
+        /// <summary>The desk's blocker, relative to the node (x 290-430, y 333-350 in the hall): as wide as the overhanging top, so nobody
+        /// stands under a wing and is drawn behind it.</summary>
+        public static readonly Rect2I Body = new(2, 45 - Lift, 140, 17);
+        /// <summary>The chair's blocker, relative to the node (x 348-372, y 349-374 in the hall): it reaches up to the desk's foot, so there is no gap
+        /// between them.</summary>
+        public static readonly Rect2I Chair = new(60, 61 - Lift, 24, 25);
 
         public override BlockerKind? Blocker => BlockerKind.Console;
         public override RectI BlockerRect => Rect(Body);
