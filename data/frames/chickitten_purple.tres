@@ -1,40 +1,40 @@
 [gd_resource type="SpriteFrames" format=3]
 
-[ext_resource type="Texture2D" path="res://assets/tileset.png" id="1_tiles"]
+[ext_resource type="Texture2D" path="res://assets/characters/chickitten_purple.png" id="1_tiles"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_chickitten_purple_dead"]
 atlas = ExtResource("1_tiles")
-region = Rect2(288, 576, 96, 96)
+region = Rect2(0, 0, 96, 96)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_chickitten_purple_standard"]
 atlas = ExtResource("1_tiles")
-region = Rect2(288, 576, 96, 96)
+region = Rect2(0, 0, 96, 96)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_chickitten_purple_combat_0"]
 atlas = ExtResource("1_tiles")
-region = Rect2(96, 6096, 96, 108)
+region = Rect2(96, 0, 96, 108)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_chickitten_purple_combat_1"]
 atlas = ExtResource("1_tiles")
-region = Rect2(192, 6192, 96, 108)
+region = Rect2(192, 0, 96, 108)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_chickitten_purple_combat_2"]
 atlas = ExtResource("1_tiles")
-region = Rect2(288, 6192, 96, 108)
+region = Rect2(288, 0, 96, 108)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_chickitten_purple_combat_3"]
 atlas = ExtResource("1_tiles")
-region = Rect2(384, 6192, 96, 108)
+region = Rect2(384, 0, 96, 108)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_chickitten_purple_combat_4"]
 atlas = ExtResource("1_tiles")
-region = Rect2(480, 6192, 96, 108)
+region = Rect2(480, 0, 96, 108)
 filter_clip = true
 
 [resource]

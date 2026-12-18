@@ -1,5 +1,5 @@
-"""Draw the combat idles and attacks of the six tileset creatures, place them in assets/tileset.png and
-write their SpriteFrames (data/frames/*.tres) and previews (docs/art/enemies/).
+"""Draw the combat idles and attacks of the six tileset creatures, write their sheets and
+ their SpriteFrames (data/frames/*.tres) and previews (docs/art/enemies/).
 
 Every frame is built from the creature's own pixels in the sheet: cut-out parts are moved, re-posed or redrawn
 in the creature's palette. Cut-outs turn by majority vote over a 4x upscale (rotate_majority) and get a clean
@@ -23,33 +23,24 @@ teeth, and its swooshes and his claw slashes are white edged with lavender, fadi
                                the idle; revving up, whirring harder and with a blur, in the attack)
     moon_pig           combat: a fast scuttle back and forth on busily alternating legs
 
-Placement: new frames go only into rows below the original sheet. Its 2352 rows (the whole sheet before this
-script) are never written, since things the reference scan can't see use them too (weapon swings in
-data/items, tiles named in code); before it saves, the script checks they are byte for byte as it read them.
-Below them, frames go into 48-px cells that are fully transparent and referenced by nothing (no region in
-data/frames/*.tres or maps/*.tscn, no tile in a map's tile_map_data, no tile index in Ui/UiGraphics.cs), and
-into new rows at the bottom of the sheet when those run out. Cells used only by the combat/attack
-animations this script writes count as its own, so a rerun clears and refills them: running it twice gives
-byte-identical files.
+Sheets: each creature gets its own assets/characters/<id>.png, written whole every run. It holds the frames of
+the animations this script does not draw (standard, dead...) first, copied from wherever their regions point
+when it runs, then the drawn combat/attack frames; every distinct image once, packed left to right in rows at
+most 1024 px wide. The source stills it draws from are crops of the old tileset, kept in tools/art/sources/<id>.png,
+one PNG per creature, so running it twice changes nothing.
 
 usage (from the repo root): python tools/art/enemy_frames.py
 """
-import base64
 import math
 import os
 import re
-import struct
 
 import numpy as np
 from PIL import Image, ImageDraw
 
-SHEET = 'assets/tileset.png'
 FRAMES_DIR = 'data/frames'
 PREVIEW_DIR = 'docs/art/enemies'
 T = 48
-COLS = 17                      # 816 / 48
-ORIGINAL_H = 2352              # the sheet before this script, 49 rows: never written, the scan can't see every use
-ORIGINAL_ROWS = ORIGINAL_H // T
 OWN_ANIMS = ('combat', 'attack')
 PREVIEW_BG = (104, 106, 116)
 PREVIEW_SCALE = 2
@@ -263,7 +254,7 @@ class Anim:
 # ---------------------------------------------------------------- TVrtle
 
 def tvrtle(sheet):
-    still = crop(sheet, TVRTLE)
+    still = sheet.copy()
     # the screen: the colour bars inside the set's front face
     box = np.zeros(still.shape[:2], bool)
     box[36:54, 74:96] = True
@@ -358,7 +349,7 @@ def tvrtle(sheet):
 # ---------------------------------------------------------------- Chickittens
 
 def chickitten(sheet, cid, rect):
-    still = crop(sheet, rect)
+    still = sheet.copy()
     shadow = still.copy()
     shadow[~is_shadow(still)] = 0
     # the feet stood on the shadow: fill the shadow in under them, row by row
@@ -440,7 +431,7 @@ DOG_RIGHT_ERECT = [
 
 
 def dogs(sheet):
-    still = crop(sheet, DOGS)
+    still = sheet.copy()
     flaccid, erect = still.copy(), still.copy()
     patch(flaccid, 408 - DOGS[0], 632 - DOGS[1], DOG_LEFT_FLACCID, DOG_LEFT)
     patch(erect, 452 - DOGS[0], 637 - DOGS[1], DOG_RIGHT_ERECT, DOG_RIGHT)
@@ -460,7 +451,7 @@ MAY_LIGHT, MAY_MID, MAY_DARK = (231, 221, 207, 255), (205, 192, 175, 255), (160,
 
 
 def maymum(sheet):
-    still = crop(sheet, MAYMUM)
+    still = sheet.copy()
     ox, oy = MAYMUM[0], MAYMUM[1]
     H, W = still.shape[:2]
     top = [(x - ox, y - oy) for x, y in MAY_FOREARM_TOP]
@@ -978,7 +969,7 @@ def _fl_claws(img, centre, a0, a1, width, strength):
 
 
 def flitch(sheet):
-    still = crop(sheet, FLITCH)
+    still = sheet.copy()
     ox, oy = FLITCH[0], FLITCH[1]
     H0, W0 = still.shape[:2]
     saw = FlitchSaw(still, (ox, oy))
@@ -1105,7 +1096,7 @@ PIG_BELLY_FROM = 418        # sheet row where the legs start to show under the b
 
 
 def moon_pig(sheet):
-    still = crop(sheet, MOON_PIG)
+    still = sheet.copy()
     ox, oy = MOON_PIG[0], MOON_PIG[1]
     H0, W0 = still.shape[:2]
     rgb = still[..., :3].astype(int)
@@ -1170,123 +1161,64 @@ def moon_pig(sheet):
     return [Anim('moon_pig', 'combat', 12.0, True, frames)]
 
 
-# ================================================================================================ sheet
+# ================================================================================================ sheets
 
-def tres_regions(path):
-    """{anim name: [region rect, ...]} and the set of all rects of a SpriteFrames file."""
-    text = open(path, encoding='utf-8').read()
-    subs = {m.group(1): tuple(int(float(v)) for v in m.group(2).split(','))
-            for m in re.finditer(r'\[sub_resource type="AtlasTexture" id="([^"]+)"\][^\[]*?region = Rect2\(([^)]*)\)',
-                                 text)}
-    anims = {}
-    for m in re.finditer(r'"frames": \[(.*?)\],\s*"loop": \w+,\s*"name": &"([^"]+)"', text, re.S):
-        ids = re.findall(r'SubResource\("([^"]+)"\)', m.group(1))
-        anims[m.group(2)] = [subs[i] for i in ids if i in subs]
-    return anims, set(subs.values())
-
-
-def cells_of(rect):
-    x, y, w, h = rect
-    return {(r, c) for r in range(y // T, (y + h - 1) // T + 1) for c in range(x // T, (x + w - 1) // T + 1)}
-
-
-def tilemap_cells(text, tileset_sources):
-    out = set()
-    for m in re.finditer(r'tile_map_data = PackedByteArray\("([^"]*)"\)', text):
-        data = base64.b64decode(m.group(1))
-        for i in range(2, len(data) - 11, 12):
-            _, _, src, ax, ay, _ = struct.unpack('<hhHHHH', data[i:i + 12])
-            if src in tileset_sources:
-                out.add((ay, ax))
-    return out
-
-
-def referenced_cells(own_ids):
-    """Cells some other resource uses, and cells only this script's animations use."""
-    used, own = set(), set()
-    for name in sorted(os.listdir(FRAMES_DIR)):
-        if not name.endswith('.tres'):
-            continue
-        anims, _ = tres_regions(os.path.join(FRAMES_DIR, name))
-        for anim, rects in anims.items():
-            mine = name[:-5] in own_ids and anim in OWN_ANIMS
-            for r in rects:
-                (own if mine else used).update(cells_of(r))
-    # tile sets: which of their sources is tileset.png
-    sources = {}
-    for ts in ('maps/tileset_48grid.tres', 'maps/tileset_24grid.tres'):
-        t = open(ts, encoding='utf-8').read()
-        ext = dict(re.findall(r'\[ext_resource type="Texture2D" path="([^"]+)" id="([^"]+)"\]', t))
-        sheet_id = {v: k for k, v in ext.items()}
-        atlas = {m.group(1): m.group(2) for m in
-                 re.finditer(r'\[sub_resource type="TileSetAtlasSource" id="([^"]+)"\]\s*texture = ExtResource\("([^"]+)"\)', t)}
-        srcs = set()
-        for n, sid in re.findall(r'sources/(\d+) = SubResource\("([^"]+)"\)', t):
-            if sheet_id.get(atlas.get(sid)) == 'res://' + SHEET:
-                srcs.add(int(n))
-        sources['res://' + ts] = srcs
-    for name in sorted(os.listdir('maps')):
-        if not name.endswith('.tscn'):
-            continue
-        text = open(os.path.join('maps', name), encoding='utf-8').read()
-        for m in re.finditer(r'^region = Rect2\(([^)]*)\)', text, re.M):
-            used |= cells_of(tuple(int(float(v)) for v in m.group(1).split(',')))
-        ts = re.findall(r'\[ext_resource type="TileSet" path="([^"]+)"', text)
-        srcs = set()
-        for p in ts:
-            srcs |= sources.get(p, set())
-        used |= tilemap_cells(text, srcs)
-    ui = open('Ui/UiGraphics.cs', encoding='utf-8').read()
-    for n in re.findall(r'const int \w*Tile\w* = (\d+)', ui):
-        used.add((int(n) // COLS, int(n) % COLS))
-    return used, own - used
-
-
-def allocate(sheet, used, own, sizes):
-    """Place blocks of (w, h) cells below the original rows; returns the grown sheet and each block's top-left
-    cell."""
-    H = sheet.shape[0]
-    rows = H // T
-    for r, c in own:
-        sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = 0
-    # the sheet may shrink back to the last row anything still uses, but never into the original rows
-    alpha = sheet[..., 3].reshape(rows, T, COLS, T).max(axis=(1, 3)) > 0
-    last = max([ORIGINAL_ROWS - 1] + [r for r in range(rows) if alpha[r].any()] + [r for r, _ in used])
-    free = {(r, c) for r in range(ORIGINAL_ROWS, rows) for c in range(COLS)
-            if not alpha[r, c] and (r, c) not in used}
-    placed = {}
-    total_rows = last + 1
-    for key, (bw, bh) in sizes:
-        spot = None
-        r = ORIGINAL_ROWS
-        while spot is None:
-            for c in range(COLS - bw + 1):
-                if all((rr, cc) in free or rr >= total_rows
-                       for rr in range(r, r + bh) for cc in range(c, c + bw)):
-                    spot = (r, c)
-                    break
-            r += 1
-        r, c = spot
-        for rr in range(r, r + bh):
-            for cc in range(c, c + bw):
-                free.discard((rr, cc))
-                if rr >= total_rows:
-                    # a new row: all its other cells are free
-                    for k in range(total_rows, rr + 1):
-                        for c2 in range(COLS):
-                            free.add((k, c2))
-                    total_rows = rr + 1
-                    free.discard((rr, cc))
-        placed[key] = spot
-    out = np.zeros((total_rows * T, sheet.shape[1], 4), np.uint8)
-    keep = min(sheet.shape[0], out.shape[0])
-    out[:keep] = sheet[:keep]
-    return out, placed
-
-
-# ================================================================================================ .tres
-
+SHEET_W = 1024                 # a creature's sheet is at most this wide
+SOURCES_DIR = 'tools/art/sources'
+SHEETS_DIR = 'assets/characters'
 HEADER = '[gd_resource type="SpriteFrames" format=3]'
+
+
+def key_of(img):
+    return img.tobytes() + bytes(str(img.shape), 'ascii')
+
+
+def pack(imgs):
+    """Shelf-pack images left to right in rows at most SHEET_W wide, in the order given. Returns the sheet and
+    each image's rect."""
+    rects, x, y, rowh, wide = [], 0, 0, 0, 0
+    for img in imgs:
+        h, w = img.shape[:2]
+        if x and x + w > SHEET_W:
+            x, y, rowh = 0, y + rowh, 0
+        rects.append((x, y, w, h))
+        x += w
+        rowh = max(rowh, h)
+        wide = max(wide, x)
+    sheet = np.zeros((y + rowh, wide, 4), np.uint8)
+    for img, (x, y, w, h) in zip(imgs, rects):
+        sheet[y:y + h, x:x + w] = img
+    return sheet, rects
+
+
+def read_tres(path):
+    """The parts of a SpriteFrames file this script keeps: header, ext resource, every animation except the ones
+    it writes, and the sub-resources those use, each with the pixels its region currently shows."""
+    text = open(path, encoding='utf-8').read()
+    header = text.split('\n', 1)[0]
+    ext = re.search(r'^\[ext_resource [^\n]*\]$', text, re.M).group(0)
+    ext_id = re.search(r'id="([^"]+)"', ext).group(1)
+    atlas = np.array(Image.open(re.search(r'path="res://([^"]+)"', ext).group(1)).convert('RGBA'))
+    subs = {}
+    for m in re.finditer(r'(\[sub_resource type="AtlasTexture" id="([^"]+)"\]\n(?:[^\n\[][^\n]*\n?)*)', text):
+        subs[m.group(2)] = m.group(1).rstrip('\n')
+    anims = []
+    for m in re.finditer(r'\{\n"frames": \[(.*?)\],\n"loop": (\w+),\n"name": &"([^"]+)",\n"speed": ([0-9.]+)\n\}',
+                         text, re.S):
+        frames = [(float(d), sid) for d, sid in
+                  re.findall(r'"duration": ([0-9.]+),\n"texture": SubResource\("([^"]+)"\)', m.group(1))]
+        anims.append({'name': m.group(3), 'loop': m.group(2), 'speed': m.group(4), 'frames': frames})
+    kept = sorted((an for an in anims if an['name'] not in OWN_ANIMS), key=lambda a: a['name'])
+    order = []                                  # kept sub ids in order of first use
+    for an in kept:
+        for _, sid in an['frames']:
+            if sid not in order:
+                order.append(sid)
+    pixels = {}
+    for sid in order:
+        x, y, w, h = (int(float(v)) for v in re.search(r'region = Rect2\(([^)]*)\)', subs[sid]).group(1).split(','))
+        pixels[sid] = crop(atlas, (x, y, w, h))
+    return header, ext_id, kept, {sid: subs[sid] for sid in order}, order, pixels
 
 
 def fmt_float(v):
@@ -1294,33 +1226,16 @@ def fmt_float(v):
     return s
 
 
-def write_tres(path, cid, new_anims):
-    """Rewrite a SpriteFrames file: keep its header, ext resource and every animation except the ones
-    this script writes (and the sub-resources those keep), then add the new animations."""
-    if os.path.exists(path):
-        text = open(path, encoding='utf-8').read()
-        header = text.split('\n', 1)[0]
-        ext = re.search(r'^\[ext_resource [^\n]*\]$', text, re.M).group(0)
-        ext_id = re.search(r'id="([^"]+)"', ext).group(1)
-        subs = {}
-        for m in re.finditer(r'(\[sub_resource type="AtlasTexture" id="([^"]+)"\]\n(?:[^\n\[][^\n]*\n?)*)', text):
-            subs[m.group(2)] = m.group(1).rstrip('\n')
-        anims = []
-        for m in re.finditer(r'\{\n"frames": \[(.*?)\],\n"loop": (\w+),\n"name": &"([^"]+)",\n"speed": ([0-9.]+)\n\}',
-                             text, re.S):
-            frames = [(float(d), sid) for d, sid in
-                      re.findall(r'"duration": ([0-9.]+),\n"texture": SubResource\("([^"]+)"\)', m.group(1))]
-            anims.append({'name': m.group(3), 'loop': m.group(2), 'speed': m.group(4), 'frames': frames})
-        kept = [an for an in anims if an['name'] not in OWN_ANIMS]
-        kept_ids = {sid for an in kept for _, sid in an['frames']}
-        kept_subs = [(sid, body) for sid, body in subs.items() if sid in kept_ids]
-    else:
-        header, ext_id = HEADER, '1_tiles'
-        ext = '[ext_resource type="Texture2D" path="res://%s" id="%s"]' % (SHEET, ext_id)
-        kept, kept_subs = None, []
-
-    out_subs = list(kept_subs)
-    out_anims = [] if kept is None else list(kept)
+def write_tres(path, cid, sheet_path, new_anims, parsed, kept_rect):
+    """Rewrite a SpriteFrames file: keep its header and every animation except the ones this script writes, point
+    every AtlasTexture at the creature's sheet, then add the new animations."""
+    header, ext_id, kept, kept_subs, order, _ = parsed
+    ext = '[ext_resource type="Texture2D" path="res://%s" id="%s"]' % (sheet_path, ext_id)
+    out_subs = []
+    for sid in order:
+        body = re.sub(r'region = Rect2\([^)]*\)', 'region = Rect2(%d, %d, %d, %d)' % kept_rect[sid], kept_subs[sid])
+        out_subs.append((sid, body))
+    out_anims = list(kept)
 
     def sub(rect, tag):
         sid = 'AtlasTexture_%s' % tag
@@ -1328,12 +1243,6 @@ def write_tres(path, cid, new_anims):
                               'region = Rect2(%d, %d, %d, %d)\nfilter_clip = true' % ((sid, ext_id) + tuple(rect))))
         return sid
 
-    if kept is None:
-        # a new creature: standard and dead are its still
-        still = new_anims[0].still
-        for name in ('dead', 'standard'):
-            out_anims.append({'name': name, 'loop': 'true', 'speed': '5.0',
-                              'frames': [(1.0, sub(still, '%s_%s' % (cid, name)))]})
     for an in new_anims:
         frames = []
         seen = {}
@@ -1363,9 +1272,9 @@ def write_tres(path, cid, new_anims):
 
 # ================================================================================================ previews
 
-def preview(an, sheet):
+def preview(an):
     s = PREVIEW_SCALE
-    imgs = [crop(sheet, f.rect) for f in an.frames]
+    imgs = [f.img for f in an.frames]
     w, h = imgs[0].shape[1], imgs[0].shape[0]
     gap = 6
 
@@ -1389,7 +1298,7 @@ def preview(an, sheet):
     seq = [(on_bg(a), f.duration / an.fps) for f, a in zip(an.frames, imgs)]
     if not an.loop and an.still is not None:
         rest = canvas(w, h)
-        over(rest, crop(sheet, an.still))
+        over(rest, an.still)
         seq.insert(0, (on_bg(rest), 0.8))
         seq[-1] = (seq[-1][0], seq[-1][1] + 0.2)
     pal = [im.quantize(colors=255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE) for im, _ in seq]
@@ -1404,64 +1313,54 @@ STILLS = {'tvrtle': TVRTLE, 'chickitten': CHICK, 'chickitten_purple': CHICK_PURP
 
 
 def main():
-    sheet = np.array(Image.open(SHEET).convert('RGBA'))
-    assert sheet.shape[1] == COLS * T and sheet.shape[0] >= ORIGINAL_H
-    original = sheet[:ORIGINAL_H].copy()
-    used, own = referenced_cells(set(STILLS))
-    # the original rows (the stills among them) are never this script's to clear
-    own = {(r, c) for r, c in own if r >= ORIGINAL_ROWS}
-    for r, c in own:
-        sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = 0
-
-    anims = (tvrtle(sheet) + chickitten(sheet, 'chickitten', CHICK)
-             + chickitten(sheet, 'chickitten_purple', CHICK_PURPLE) + dogs(sheet) + maymum(sheet)
-             + flitch(sheet) + moon_pig(sheet))
-    for an in anims:
-        an.still = STILLS[an.cid]
-        sizes = {(f.img.shape[1], f.img.shape[0]) for f in an.frames if f.img is not None}
-        assert len(sizes) <= 1, (an.cid, an.name, sizes)
-        if sizes and any(f.rect for f in an.frames):
-            assert sizes == {(an.still[2], an.still[3])}, (an.cid, an.name)
-
-    # every distinct drawn frame gets a block of cells; biggest first, then in drawing order
-    uniq = {}
-    for an in anims:
-        for f in an.frames:
-            if f.img is not None:
-                k = f.img.tobytes() + bytes(str(f.img.shape), 'ascii')
-                uniq.setdefault(k, f.img)
-    keys = list(uniq)
-    order = sorted(range(len(keys)), key=lambda i: (-(math.ceil(uniq[keys[i]].shape[1] / T)
-                                                      * math.ceil(uniq[keys[i]].shape[0] / T)), i))
-    sizes = [(i, (math.ceil(uniq[keys[i]].shape[1] / T), math.ceil(uniq[keys[i]].shape[0] / T))) for i in order]
-    sheet, placed = allocate(sheet, used, own, sizes)
-    rects = {}
-    for i, k in enumerate(keys):
-        r, c = placed[i]
-        img = uniq[k]
-        sheet[r * T:r * T + img.shape[0], c * T:c * T + img.shape[1]] = img
-        rects[k] = (c * T, r * T, img.shape[1], img.shape[0])
-    for an in anims:
-        for f in an.frames:
-            if f.img is not None:
-                f.rect = rects[f.img.tobytes() + bytes(str(f.img.shape), 'ascii')]
-
-    assert sheet[:ORIGINAL_H].tobytes() == original.tobytes(), 'the original rows of the sheet changed'
-    Image.fromarray(sheet, 'RGBA').save(SHEET)
-
-    by_id = {}
-    for an in anims:
-        by_id.setdefault(an.cid, []).append(an)
-    for cid, ans in by_id.items():
-        write_tres(os.path.join(FRAMES_DIR, cid + '.tres'), cid, ans)
-
+    """Per creature: read its source still (tools/art/sources/<id>.png), draw its animations, and write
+    assets/characters/<id>.png (the frames of the animations it keeps, then the new ones) and its .tres."""
     os.makedirs(PREVIEW_DIR, exist_ok=True)
-    for an in anims:
-        preview(an, sheet)
-    print('sheet %dx%d, %d frames placed' % (sheet.shape[1], sheet.shape[0], len(keys)))
-    for an in anims:
-        print('  %-18s %-7s %2d frames  %5.2f fps  %s' % (an.cid, an.name, len(an.frames), an.fps,
-                                                          sorted({f.rect for f in an.frames})))
+    os.makedirs(SHEETS_DIR, exist_ok=True)
+    draw = {'tvrtle': lambda src: tvrtle(src),
+            'chickitten': lambda src: chickitten(src, 'chickitten', CHICK),
+            'chickitten_purple': lambda src: chickitten(src, 'chickitten_purple', CHICK_PURPLE),
+            'dogs': lambda src: dogs(src), 'maymum': lambda src: maymum(src),
+            'flitch': lambda src: flitch(src), 'moon_pig': lambda src: moon_pig(src)}
+    for cid, rect in STILLS.items():
+        src = np.array(Image.open(os.path.join(SOURCES_DIR, cid + '.png')).convert('RGBA'))
+        assert src.shape[:2] == (rect[3], rect[2]), (cid, src.shape)
+        anims = draw[cid](src)
+        for an in anims:
+            an.still = src
+            sizes = {(f.img.shape[1], f.img.shape[0]) for f in an.frames if f.img is not None}
+            assert len(sizes) <= 1, (cid, an.name, sizes)
+            for f in an.frames:
+                if f.img is None:
+                    f.img = src.copy()          # a frame that shows the still as it is
+            assert len({(f.img.shape[1], f.img.shape[0]) for f in an.frames}) == 1, (cid, an.name)
+
+        path = os.path.join(FRAMES_DIR, cid + '.tres')
+        parsed = read_tres(path)
+        # every distinct image once, in order of first use: the kept animations' frames, then the drawn ones
+        uniq = {}
+        for sid in parsed[4]:
+            uniq.setdefault(key_of(parsed[5][sid]), parsed[5][sid])
+        for an in anims:
+            for f in an.frames:
+                uniq.setdefault(key_of(f.img), f.img)
+        keys = list(uniq)
+        sheet, rects = pack([uniq[k] for k in keys])
+        where = dict(zip(keys, rects))
+        for an in anims:
+            for f in an.frames:
+                f.rect = where[key_of(f.img)]
+        kept_rect = {sid: where[key_of(parsed[5][sid])] for sid in parsed[4]}
+
+        sheet_path = '%s/%s.png' % (SHEETS_DIR, cid)
+        Image.fromarray(sheet, 'RGBA').save(sheet_path)
+        write_tres(path, cid, sheet_path, anims, parsed, kept_rect)
+        for an in anims:
+            preview(an)
+        print('%s: sheet %dx%d, %d images' % (cid, sheet.shape[1], sheet.shape[0], len(keys)))
+        for an in anims:
+            print('  %-7s %2d frames  %5.2f fps  %s' % (an.name, len(an.frames), an.fps,
+                                                       sorted({f.rect for f in an.frames})))
 
 
 if __name__ == '__main__':

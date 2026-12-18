@@ -1,40 +1,40 @@
 [gd_resource type="SpriteFrames" format=3]
 
-[ext_resource type="Texture2D" path="res://assets/tileset.png" id="1_8h521"]
+[ext_resource type="Texture2D" path="res://assets/characters/maymum.png" id="1_8h521"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_6rij1"]
 atlas = ExtResource("1_8h521")
-region = Rect2(0, 240, 240, 192)
+region = Rect2(0, 0, 240, 192)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_mwrvj"]
 atlas = ExtResource("1_8h521")
-region = Rect2(0, 576, 240, 192)
+region = Rect2(240, 0, 240, 192)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_0"]
 atlas = ExtResource("1_8h521")
-region = Rect2(0, 576, 240, 192)
+region = Rect2(240, 0, 240, 192)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_1"]
 atlas = ExtResource("1_8h521")
-region = Rect2(240, 5232, 240, 192)
+region = Rect2(480, 0, 240, 192)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_2"]
 atlas = ExtResource("1_8h521")
-region = Rect2(480, 5232, 240, 192)
+region = Rect2(720, 0, 240, 192)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_3"]
 atlas = ExtResource("1_8h521")
-region = Rect2(240, 5424, 240, 192)
+region = Rect2(0, 192, 240, 192)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_maymum_combat_4"]
 atlas = ExtResource("1_8h521")
-region = Rect2(480, 5424, 240, 192)
+region = Rect2(240, 192, 240, 192)
 filter_clip = true
 
 [resource]

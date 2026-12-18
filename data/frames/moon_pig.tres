@@ -1,35 +1,35 @@
 [gd_resource type="SpriteFrames" format=3]
 
-[ext_resource type="Texture2D" path="res://assets/tileset.png" id="1_tiles"]
+[ext_resource type="Texture2D" path="res://assets/characters/moon_pig.png" id="1_tiles"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_moon_pig_dead"]
 atlas = ExtResource("1_tiles")
-region = Rect2(432, 336, 192, 96)
+region = Rect2(0, 0, 192, 96)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_moon_pig_standard"]
 atlas = ExtResource("1_tiles")
-region = Rect2(432, 336, 192, 96)
+region = Rect2(0, 0, 192, 96)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_moon_pig_combat_0"]
 atlas = ExtResource("1_tiles")
-region = Rect2(240, 5904, 192, 102)
+region = Rect2(192, 0, 192, 102)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_moon_pig_combat_1"]
 atlas = ExtResource("1_tiles")
-region = Rect2(432, 5904, 192, 102)
+region = Rect2(384, 0, 192, 102)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_moon_pig_combat_2"]
 atlas = ExtResource("1_tiles")
-region = Rect2(624, 5904, 192, 102)
+region = Rect2(576, 0, 192, 102)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_moon_pig_combat_3"]
 atlas = ExtResource("1_tiles")
-region = Rect2(0, 5952, 192, 102)
+region = Rect2(768, 0, 192, 102)
 filter_clip = true
 
 [resource]
