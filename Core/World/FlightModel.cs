@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace Saganrpg.Core.World
@@ -23,28 +24,42 @@ namespace Saganrpg.Core.World
         public float Heading { get; private set; }
         public float Altitude { get; private set; } = MinAltitude;
 
-        public FlightModel(float x, float y, int mapWidth, int mapHeight)
+        public FlightModel(float x, float y, int mapWidth, int mapHeight, float heading = 0, float altitude = MinAltitude)
         {
             X = x;
             Y = y;
             _mapWidth = mapWidth;
             _mapHeight = mapHeight;
+            Heading = heading;
+            Altitude = Math.Clamp(altitude, MinAltitude, MaxAltitude);
         }
 
-        public void Tick(bool forward, bool back, bool left, bool right, bool up, bool down)
+        /// <summary>Turn, climb, then move. The move is refused whole when it ends within the airship radius of an
+        /// obstacle that reaches the airship and is closer to it than before; turning and climbing still apply.</summary>
+        public void Tick(bool forward, bool back, bool left, bool right, bool up, bool down,
+            IReadOnlyList<FlightObstacle>? obstacles = null)
         {
             if (left) Heading -= TurnRate;
             if (right) Heading += TurnRate;
 
-            float dir = (forward ? 1 : 0) - (back ? 1 : 0);
-            X += MathF.Sin(Heading) * Speed * dir;
-            Y -= MathF.Cos(Heading) * Speed * dir;
-            X = Math.Clamp(X, Half, _mapWidth - Half);
-            Y = Math.Clamp(Y, Half, _mapHeight - Half);
-
             if (up) Altitude += Climb;
             if (down) Altitude -= Climb;
             Altitude = Math.Clamp(Altitude, MinAltitude, MaxAltitude);
+
+            float dir = (forward ? 1 : 0) - (back ? 1 : 0);
+            float nx = Math.Clamp(X + MathF.Sin(Heading) * Speed * dir, Half, _mapWidth - Half);
+            float ny = Math.Clamp(Y - MathF.Cos(Heading) * Speed * dir, Half, _mapHeight - Half);
+            if (obstacles != null)
+                foreach (var o in obstacles)
+                {
+                    if (!o.ReachesAirship(Altitude)) continue;
+                    float reach = o.Radius + Half;
+                    float newDist = MathF.Sqrt((nx - o.X) * (nx - o.X) + (ny - o.Y) * (ny - o.Y));
+                    float oldDist = MathF.Sqrt((X - o.X) * (X - o.X) + (Y - o.Y) * (Y - o.Y));
+                    if (newDist < reach && newDist < oldDist) return;
+                }
+            X = nx;
+            Y = ny;
         }
 
         /// <summary>The 48x48 airship footprint, top-left at the rounded centre minus 24.</summary>
