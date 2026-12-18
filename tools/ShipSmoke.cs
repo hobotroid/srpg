@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using Godot;
 using Saganrpg.Combat;
+using Saganrpg.Core;
 using Saganrpg.Core.Combat;
 using Saganrpg.Core.World;
 using Saganrpg.Ui;
@@ -42,6 +43,11 @@ namespace Saganrpg.Tools
             Run(nameof(BossesDropOneDiscEach), BossesDropOneDiscEach);
             Run(nameof(DebugFightGivesNoDisc), DebugFightGivesNoDisc);
             Run(nameof(NewGameClearsShipState), NewGameClearsShipState);
+            Run(nameof(ShipStandsWhereItIs), ShipStandsWhereItIs);
+            Run(nameof(DoorsLeadBothWays), DoorsLeadBothWays);
+            Run(nameof(DoorArrivalsCanWalkAway), DoorArrivalsCanWalkAway);
+            Run(nameof(FightsAboardUntilPowered), FightsAboardUntilPowered);
+            Run(nameof(BridgeLightingFollowsPower), BridgeLightingFollowsPower);
         }
 
         void Run(string name, Action check)
@@ -109,6 +115,134 @@ namespace Saganrpg.Tools
             Check(Dialog?.Text == "You've done it!", $"win dialog '{Dialog?.Text}'");
             Dialog?.Press("accept"); Dialog?.Press("accept");
             Check(_game.CurrentScreen == null, $"a drop message opened: {(_game.CurrentScreen as DialogBox)?.Text}");
+        }
+
+        ShipObject? FindShip(GameMap map) => map.Actors?.GetChildren().OfType<ShipObject>().FirstOrDefault();
+        Portal? FindDoor(GameMap map) => map.Actors?.GetChildren().OfType<Portal>().FirstOrDefault(p => p.ShipDoor);
+
+        void ShipStandsWhereItIs()
+        {
+            foreach (var (at, here, away) in new[] { (ShipPlace.Moon, "moon", "mode7"), (ShipPlace.Overworld, "mode7", "moon") })
+            {
+                _game.NewGame();
+                _game.ShipAt = at;
+                _game.ChangeMap(here);
+                var map = _game.CurrentMap!;
+                var ship = FindShip(map);
+                Check(ship != null && ship.Place == at, $"{here}: ship missing while ShipAt={at}");
+                Check(ship?.CollisionHandle > 0 && map.Collision.All().Any(b => b.Tag == ship && b.Kind == BlockerKind.Solid), $"{here}: ship has no Solid blocker");
+                var door = FindDoor(map);
+                Check(door != null && door.Id == "ship_door" && door.Destination == "ship" && door.ArrivalId == "door", $"{here}: ship door missing or wrong");
+                Check(door == null || ship == null || !ship.BlockerRect.Intersects(door.BlockerRect), $"{here}: ship body covers its door");
+                _game.ChangeMap(away);
+                var map2 = _game.CurrentMap!;
+                Check(FindShip(map2) == null, $"{away}: ship present while ShipAt={at}");
+                Check(FindDoor(map2) == null, $"{away}: ship door present while ShipAt={at}");
+                Check(!map2.Collision.All().Any(b => b.Tag is ShipObject), $"{away}: ship blocker present");
+            }
+            _game.NewGame();
+            _game.ChangeMap("ship");
+            Check(FindShip(_game.CurrentMap!) == null, "ship on the bridge");
+        }
+
+        void DoorsLeadBothWays()
+        {
+            foreach (var at in new[] { ShipPlace.Moon, ShipPlace.Overworld })
+            {
+                _game.NewGame();
+                _game.ShipAt = at;
+                var outside = ShipRules.MapOf(at);
+                _game.ChangeMap(outside);
+                var outDoor = FindDoor(_game.CurrentMap!);
+                Check(outDoor?.Target() == ("ship", "door"), $"{outside} door leads to {outDoor?.Target()}");
+                _game.ChangeMap("ship");
+                var bridgeDoor = FindDoor(_game.CurrentMap!);
+                Check(bridgeDoor != null && bridgeDoor.Id == "door", "bridge door missing");
+                Check(bridgeDoor?.Target() == (outside, "ship_door"), $"bridge door with ship at {at} leads to {bridgeDoor?.Target()}");
+            }
+        }
+
+        /// <summary>True when the leader can walk 3 tiles from where it stands in at least one direction.</summary>
+        bool CanWalkAway()
+        {
+            var leader = _game.Leader!;
+            var start = leader.PixelPos;
+            var map = _game.CurrentMap;
+            foreach (var dir in new[] { Direction.Down, Direction.Up, Direction.Left, Direction.Right })
+            {
+                _game.PlaceParty(start, dir);
+                for (int t = 0; t < 400 && _game.CurrentMap == map; t++)
+                {
+                    _player.SimulateTick(dir);
+                    var d = leader.PixelPos - start;
+                    if (Math.Abs(d.X) + Math.Abs(d.Y) >= 144) { _game.PlaceParty(start, dir); return true; }
+                }
+                _game.PlaceParty(start, dir);
+                if (_game.CurrentMap != map) return false;
+            }
+            return false;
+        }
+
+        void DoorArrivalsCanWalkAway()
+        {
+            foreach (var at in new[] { ShipPlace.Moon, ShipPlace.Overworld })
+            {
+                _game.NewGame();
+                _game.ShipAt = at;
+                var outside = ShipRules.MapOf(at);
+                _game.ChangeMap(outside);
+                _game.ChangeMap("ship", "door");
+                Check(CanWalkAway(), $"boxed in on the bridge after coming from {outside}");
+                var (map, arrival) = FindDoor(_game.CurrentMap!)!.Target();
+                _game.ChangeMap(map, arrival);
+                Check(_game.CurrentMap!.MapName == outside, $"arrived on {_game.CurrentMap.MapName}");
+                Check(CanWalkAway(), $"boxed in on {outside} after leaving the ship");
+            }
+        }
+
+        void FightsAboardUntilPowered()
+        {
+            _game.NewGame();
+            _game.ChangeMap("ship");
+            var bridge = _game.CurrentMap!;
+            Check(bridge.IsShipBridge, "ship map is not IsShipBridge");
+            Check(bridge.EncounterGroupsOrSingle().Count > 0, "bridge has no encounter groups");
+            Check(bridge.RandomFightsActive(), "no fights aboard while unpowered");
+            _game.ShipPowered = true;
+            Check(!bridge.RandomFightsActive(), "fights aboard while powered");
+            Check(bridge.EncounterGroupsOrSingle().Count > 0, "powered ship lost its groups (debug Fight... needs them)");
+            _game.ChangeMap("moon");
+            Check(!_game.CurrentMap!.RandomFightsActive(), "moon has random fights");
+            _game.ChangeMap("mode7");
+            Check(_game.CurrentMap!.RandomFightsActive(), "mode7 lost its random fights");
+        }
+
+        void BridgeLightingFollowsPower()
+        {
+            foreach (var powered in new[] { false, true })
+            {
+                _game.NewGame();
+                _game.ShipPowered = powered;
+                _game.ChangeMap("ship");
+                int dim = 0, lit = 0;
+                foreach (var layer in _game.CurrentMap!.GetChildren().OfType<TileMapLayer>())
+                    foreach (var c in layer.GetUsedCells())
+                    {
+                        if (layer.GetCellSourceId(c) != 1) continue;
+                        int row = layer.GetCellAtlasCoords(c).Y;
+                        if (row is 49 or 50) dim++;
+                        if (row is 51 or 52) lit++;
+                    }
+                Check(dim + lit > 40, $"too few bridge tiles ({dim + lit})");
+                Check(powered ? dim == 0 && lit > 0 : lit == 0 && dim > 0, $"powered={powered}: dim {dim}, lit {lit}");
+            }
+            // powering up while aboard lights the room
+            _game.NewGame();
+            _game.ChangeMap("ship");
+            _game.ShipPowered = true;
+            _game.CurrentMap!.ApplyShipLighting();
+            var l = _game.CurrentMap.GetChildren().OfType<TileMapLayer>().SelectMany(x => x.GetUsedCells().Select(c => x.GetCellAtlasCoords(c).Y));
+            Check(l.All(r => r < 49 || r >= 51), "dim tiles left after ApplyShipLighting");
         }
 
         void NewGameClearsShipState()

@@ -59,6 +59,7 @@ namespace Saganrpg.Tools
             Run(nameof(PlayerStartArrivalStepsOffTheAirship), PlayerStartArrivalStepsOffTheAirship);
             Run(nameof(FlightFillsWideView), FlightFillsWideView);
             Run(nameof(ResizeWhileFlying), ResizeWhileFlying);
+            Run(nameof(AirshipCannotLandOnShipSpot), AirshipCannotLandOnShipSpot);
         }
 
         static readonly Vector2I Wide169 = new(1920, 1080);
@@ -73,6 +74,44 @@ namespace Saganrpg.Tools
                 body();
             }
             finally { GetTree().Root.Size = Game.BaseView; }
+        }
+
+        /// <summary>The ship's overworld spot is never landable for the airship, with the ship there or away.</summary>
+        void AirshipCannotLandOnShipSpot()
+        {
+            foreach (var at in new[] { ShipPlace.Overworld, ShipPlace.Moon })
+            {
+                var flight = TakeOff(at);
+                if (flight == null) return;
+                var map = _game.CurrentMap!;
+                Check((map.Actors!.GetChildren().OfType<ShipObject>().Any() == (at == ShipPlace.Overworld)),
+                    $"ship presence wrong with ShipAt={at}");
+                var zone = map.NoLanding;
+                Check(zone != null, "mode7 has no ship no-landing zone");
+                if (zone is not { } z) return;
+                var leader = _game.Leader!;
+                var spots = new[]
+                {
+                    new Vector2(z.X + z.W / 2f, z.Y + z.H / 2f),          // the middle of the ship
+                    new Vector2(z.X + 24, z.Y + 24),                       // the zone's corners
+                    new Vector2(z.X + z.W - 24, z.Y + 24),
+                    new Vector2(z.X + 24, z.Y + z.H - 24),
+                    new Vector2(z.X + z.W - 24, z.Y + z.H - 24),
+                    new Vector2(z.X + z.W / 2f, z.Y + z.H - 24),           // the foot of the ramp
+                };
+                foreach (var spot in spots)
+                {
+                    flight.TestPlace(spot.X, spot.Y);
+                    Check(!flight.Model.CanLand(map.Collision, leader.FeetLocal, leader.Data.Width, map.NoLanding),
+                        $"ShipAt={at}: CanLand true at {spot}");
+                    Check(flight.LandingBlocked, $"ShipAt={at}: LandingBlocked false at {spot}");
+                }
+                flight.TestPlace(ClearSpot.X, ClearSpot.Y);
+                Check(!flight.LandingBlocked, $"ShipAt={at}: clear grass is blocked");
+                _game.CloseScreen();
+                _game.NewGame();
+                _player.SimulateTick(null);
+            }
         }
 
         /// <summary>Runs a case with Pace instant, then puts the shared state back.</summary>
@@ -95,9 +134,10 @@ namespace Saganrpg.Tools
         AirshipObject Airship => _game.CurrentMap!.Actors!.GetNode<AirshipObject>("Airship");
 
         /// <summary>A fresh game on mode7, with the leader walked up into the airship and X pressed: its dialog is open.</summary>
-        AirshipObject TalkToAirship()
+        AirshipObject TalkToAirship(ShipPlace shipAt = ShipPlace.Moon)
         {
             _game.NewGame();
+            _game.ShipAt = shipAt;
             _game.ChangeMap("mode7");
             return WalkIntoAirship();
         }
@@ -224,9 +264,9 @@ namespace Saganrpg.Tools
         FlightScreen? Flight => _game.CurrentScreen as FlightScreen;
 
         /// <summary>A fresh game on mode7, Fly chosen and "Hold on tight!" read: the flight screen should be open.</summary>
-        FlightScreen? TakeOff()
+        FlightScreen? TakeOff(ShipPlace shipAt = ShipPlace.Moon)
         {
-            TalkToAirship();
+            TalkToAirship(shipAt);
             Dialog?.Press("accept");   // Fly
             Dialog?.Press("accept");   // Hold on tight!
             var f = Flight;

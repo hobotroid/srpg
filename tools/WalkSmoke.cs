@@ -335,7 +335,7 @@ namespace Saganrpg.Tools
                 foreach (var portal in reach.Portals.OfType<Portal>())
                 {
                     set.Add(portal.Id);
-                    var next = (portal.Destination, (string?)portal.ArrivalId);
+                    var next = portal.Target();
                     if (seen.Add(next)) queue.Enqueue(next);
                 }
                 GD.Print($"reach {mapName} (arrival {arrival ?? "start"} at {Leader.PixelPos}): {reach.Visited.Count} spots, portals [{string.Join(",", reach.Portals.OfType<Portal>().Select(p => p.Id))}]");
@@ -485,7 +485,7 @@ namespace Saganrpg.Tools
             foreach (var mapName in MapList.Names)
             {
                 _game.ChangeMap(mapName);
-                var portals = Objects<Portal>(Map).Select(p => (p.Name.ToString(), (Vector2I)p.Position, p.Size, p.Destination)).ToList();
+                var portals = Objects<Portal>(Map).Select(p => (p.Name.ToString(), (Vector2I)p.Position, p.Size, p.Target().Map)).ToList();
                 foreach (var (name, pos, size, dest) in portals)
                 {
                     int tried = 0;

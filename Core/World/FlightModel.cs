@@ -58,12 +58,14 @@ namespace Saganrpg.Core.World
         public static (int X, int Y) LeaderTopLeft(RectI airship, RectI feetLocal, int leaderWidth) =>
             (airship.X + Half - leaderWidth / 2, airship.Y + airship.H - feetLocal.Y);
 
-        /// <summary>True when the airship and the leader's feet rect are inside the map and hit no blocker.</summary>
-        public bool CanLand(CollisionWorld world, RectI feetLocal, int leaderWidth)
+        /// <summary>True when the airship and the leader's feet rect are inside the map, hit no blocker and keep clear of
+        /// <paramref name="noLanding"/> (ground the airship may never land on, if any).</summary>
+        public bool CanLand(CollisionWorld world, RectI feetLocal, int leaderWidth, RectI? noLanding = null)
         {
             var ship = AirshipRect;
             var (lx, ly) = LeaderTopLeft(ship, feetLocal, leaderWidth);
             var feet = feetLocal.Offset(lx, ly);
+            if (noLanding is { } zone && (zone.Intersects(ship) || zone.Intersects(feet))) return false;
             return Inside(ship) && Inside(feet) && !world.Hits(ship).Any() && !world.Hits(feet).Any();
         }
 

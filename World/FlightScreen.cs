@@ -333,7 +333,7 @@ namespace Saganrpg.World
             Camera.LookAt(Camera.Position + look, Vector3.Up);
 
             var leader = Leader;
-            LandingBlocked = !Model.CanLand(_map.Collision, leader.FeetLocal, leader.Data.Width);
+            LandingBlocked = !Model.CanLand(_map.Collision, leader.FeetLocal, leader.Data.Width, _map.NoLanding);
             Shadow.Texture = LandingBlocked ? _shadowBlocked : _shadowClear;
         }
 

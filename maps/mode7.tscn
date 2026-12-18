@@ -17,6 +17,8 @@
 [ext_resource type="Resource" path="res://data/characters/chickitten.tres" id="99_chick"]
 [ext_resource type="Resource" path="res://data/characters/chickitten_purple.tres" id="99_chickp"]
 [ext_resource type="Resource" path="res://data/characters/dogs.tres" id="99_dogs"]
+[ext_resource type="Script" path="res://World/Objects/ShipObject.cs" id="90_ship"]
+[ext_resource type="Texture2D" path="res://assets/objects/ship_outside.png" id="91_shiptex"]
 
 [sub_resource type="Resource" id="EncounterGroup_1"]
 script = ExtResource("97_group")
@@ -56,6 +58,7 @@ filter_clip = true
 script = ExtResource("1_p8pal")
 MapName = "mode7"
 PixelSize = Vector2i(2400, 2400)
+NoLandZone = Rect2i(912, 432, 432, 576)
 CollidableLayers = Array[String](["collidable layer"])
 EncounterParty = Array[ExtResource("98_chdata")]([ExtResource("99_ghost"), ExtResource("99_ghost"), ExtResource("99_ghost")])
 EncounterGroups = Array[ExtResource("97_group")]([SubResource("EncounterGroup_1"), SubResource("EncounterGroup_2"), SubResource("EncounterGroup_3"), SubResource("EncounterGroup_4"), SubResource("EncounterGroup_5"), SubResource("EncounterGroup_6")])
@@ -172,3 +175,22 @@ Size = Vector2i(48, 48)
 [node name="Over Player" type="TileMapLayer" parent="." unique_id=2092715127]
 tile_map_data = PackedByteArray("AAASAAEAAQAGABcAAAATAAEAAQAHABcAAAAUAAEAAQAIABcAAAAVAAEAAQAJABcAAAAWAAEAAQAKABcAAAAJAAIAAQAQAAAAAAASAAIAAQAGABgAAAATAAIAAQAHABgAAAAUAAIAAQAIABgAAAAVAAIAAQAJABgAAAAWAAIAAQAKABgAAAASAAMAAQAGABkAAAATAAMAAQAHABkAAAAUAAMAAQAIABkAAAAVAAMAAQAJABkAAAAWAAMAAQAKABkAAAASAAQAAQAGABoAAAATAAQAAQAHABoAAAAUAAQAAQAIABoAAAAVAAQAAQAJABoAAAAWAAQAAQAKABoAAAASAAUAAQAGABsAAAATAAUAAQAHABsAAAAUAAUAAQAIABsAAAAVAAUAAQAJABsAAAAWAAUAAQAKABsAAAASAAYAAQAGABwAAAAWAAYAAQAKABwAAAA=")
 tile_set = ExtResource("2_ret6l")
+
+[node name="Ship" type="Node2D" parent="Actors"]
+position = Vector2(960, 480)
+script = ExtResource("90_ship")
+Place = 1
+Size = Vector2i(336, 432)
+
+[node name="Sprite" type="Sprite2D" parent="Actors/Ship"]
+texture = ExtResource("91_shiptex")
+centered = false
+
+[node name="Portal_ship_door" type="Node2D" parent="Actors"]
+position = Vector2(1086, 838)
+script = ExtResource("5_yjihx")
+Id = "ship_door"
+Destination = "ship"
+ArrivalId = "door"
+ShipDoor = true
+Size = Vector2i(84, 44)

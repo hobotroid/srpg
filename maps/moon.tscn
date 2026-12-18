@@ -8,6 +8,8 @@
 [ext_resource type="Script" path="res://World/Objects/NpcSpawn.cs" id="97_npc"]
 [ext_resource type="Resource" path="res://data/characters/flitch.tres" id="90_flitch"]
 [ext_resource type="Resource" path="res://data/characters/moon_pig.tres" id="91_moon_pig"]
+[ext_resource type="Script" path="res://World/Objects/ShipObject.cs" id="90_ship"]
+[ext_resource type="Texture2D" path="res://assets/objects/ship_outside.png" id="91_shiptex"]
 
 [node name="moon" type="Node2D" unique_id=859860482]
 script = ExtResource("1_ok0kh")
@@ -70,3 +72,22 @@ script = ExtResource("97_npc")
 Character = ExtResource("91_moon_pig")
 DropsDisc = true
 Size = Vector2i(192, 96)
+
+[node name="Ship" type="Node2D" parent="Actors"]
+position = Vector2(912, 768)
+script = ExtResource("90_ship")
+Place = 0
+Size = Vector2i(336, 432)
+
+[node name="Sprite" type="Sprite2D" parent="Actors/Ship"]
+texture = ExtResource("91_shiptex")
+centered = false
+
+[node name="Portal_ship_door" type="Node2D" parent="Actors"]
+position = Vector2(1038, 1126)
+script = ExtResource("5_r1xdb")
+Id = "ship_door"
+Destination = "ship"
+ArrivalId = "door"
+ShipDoor = true
+Size = Vector2i(84, 44)

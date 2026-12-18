@@ -1,0 +1,72 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://World/GameMap.cs" id="1_ship"]
+[ext_resource type="TileSet" path="res://maps/tileset_48grid.tres" id="2_tiles"]
+[ext_resource type="Script" path="res://World/Objects/PlayerStart.cs" id="3_start"]
+[ext_resource type="Script" path="res://World/Objects/Portal.cs" id="4_portal"]
+[ext_resource type="Script" path="res://DataTypes/CharacterData.cs" id="98_chdata"]
+[ext_resource type="Script" path="res://DataTypes/EncounterGroup.cs" id="97_group"]
+[ext_resource type="Resource" path="res://data/characters/file_ghost.tres" id="99_ghost"]
+[ext_resource type="Resource" path="res://data/characters/tvrtle.tres" id="99_tvrtle"]
+[ext_resource type="Resource" path="res://data/characters/chickitten.tres" id="99_chick"]
+[ext_resource type="Resource" path="res://data/characters/chickitten_purple.tres" id="99_chickp"]
+[ext_resource type="Resource" path="res://data/characters/dogs.tres" id="99_dogs"]
+
+[sub_resource type="Resource" id="EncounterGroup_1"]
+script = ExtResource("97_group")
+Members = Array[ExtResource("98_chdata")]([ExtResource("99_ghost"), ExtResource("99_ghost"), ExtResource("99_ghost")])
+
+[sub_resource type="Resource" id="EncounterGroup_2"]
+script = ExtResource("97_group")
+Members = Array[ExtResource("98_chdata")]([ExtResource("99_tvrtle"), ExtResource("99_tvrtle")])
+
+[sub_resource type="Resource" id="EncounterGroup_3"]
+script = ExtResource("97_group")
+Members = Array[ExtResource("98_chdata")]([ExtResource("99_chick"), ExtResource("99_chickp")])
+
+[sub_resource type="Resource" id="EncounterGroup_4"]
+script = ExtResource("97_group")
+Members = Array[ExtResource("98_chdata")]([ExtResource("99_dogs"), ExtResource("99_chick")])
+
+[sub_resource type="Resource" id="EncounterGroup_5"]
+script = ExtResource("97_group")
+Members = Array[ExtResource("98_chdata")]([ExtResource("99_tvrtle"), ExtResource("99_dogs")])
+
+[sub_resource type="Resource" id="EncounterGroup_6"]
+script = ExtResource("97_group")
+Members = Array[ExtResource("98_chdata")]([ExtResource("99_chick"), ExtResource("99_chick")])
+
+[node name="ship" type="Node2D"]
+script = ExtResource("1_ship")
+MapName = "ship"
+PixelSize = Vector2i(624, 528)
+CollidableLayers = Array[String](["Collidable"])
+EncounterGroups = Array[ExtResource("97_group")]([SubResource("EncounterGroup_1"), SubResource("EncounterGroup_2"), SubResource("EncounterGroup_3"), SubResource("EncounterGroup_4"), SubResource("EncounterGroup_5"), SubResource("EncounterGroup_6")])
+IsShipBridge = true
+
+[node name="Floor" type="TileMapLayer" parent="."]
+tile_map_data = PackedByteArray("AAABAAEAAQAHADEAAAABAAIAAQAIADEAAAABAAMAAQAKADIAAAACAAMAAQAKADIAAAADAAMAAQAKADIAAAAEAAMAAQAKADIAAAAFAAMAAQAKADIAAAAGAAMAAQAKADIAAAAHAAMAAQAKADIAAAAIAAMAAQAKADIAAAAJAAMAAQAKADIAAAAKAAMAAQAKADIAAAALAAMAAQAKADIAAAABAAQAAQAKADIAAAACAAQAAQAKADIAAAADAAQAAQAKADIAAAAEAAQAAQAKADIAAAAFAAQAAQAKADIAAAAGAAQAAQAKADIAAAAHAAQAAQAKADIAAAAIAAQAAQAKADIAAAAJAAQAAQAKADIAAAAKAAQAAQAKADIAAAALAAQAAQAKADIAAAABAAUAAQAKADIAAAACAAUAAQAKADIAAAADAAUAAQAKADIAAAAEAAUAAQAKADIAAAAFAAUAAQAKADIAAAAGAAUAAQALADIAAAAHAAUAAQAKADIAAAAIAAUAAQAKADIAAAAJAAUAAQAKADIAAAAKAAUAAQAKADIAAAALAAUAAQAKADIAAAABAAYAAQAKADIAAAACAAYAAQAKADIAAAADAAYAAQAKADIAAAAEAAYAAQAKADIAAAAFAAYAAQAKADIAAAAGAAYAAQAKADIAAAAHAAYAAQAKADIAAAAIAAYAAQAKADIAAAAJAAYAAQAKADIAAAAKAAYAAQAKADIAAAALAAYAAQAKADIAAAABAAcAAQAKADIAAAACAAcAAQAKADIAAAADAAcAAQAKADIAAAAEAAcAAQAKADIAAAAFAAcAAQAKADIAAAAGAAcAAQALADIAAAAHAAcAAQAKADIAAAAIAAcAAQAKADIAAAAJAAcAAQAKADIAAAAKAAcAAQAKADIAAAALAAcAAQAKADIAAAABAAgAAQAKADIAAAACAAgAAQAKADIAAAADAAgAAQAKADIAAAAEAAgAAQAKADIAAAAFAAgAAQAKADIAAAAGAAgAAQAKADIAAAAHAAgAAQAKADIAAAAIAAgAAQAKADIAAAAJAAgAAQAKADIAAAAKAAgAAQAKADIAAAALAAgAAQAKADIAAAABAAkAAQAKADIAAAACAAkAAQAKADIAAAADAAkAAQAKADIAAAAEAAkAAQAKADIAAAAFAAkAAQAKADIAAAAGAAkAAQAKADIAAAAHAAkAAQAKADIAAAAIAAkAAQAKADIAAAAJAAkAAQAKADIAAAAKAAkAAQAKADIAAAALAAkAAQAKADIAAAA=")
+tile_set = ExtResource("2_tiles")
+
+[node name="Collidable" type="TileMapLayer" parent="."]
+tile_map_data = PackedByteArray("AAAAAAAAAQAAADEAAAABAAAAAQAEADEAAAACAAAAAQAEADEAAAADAAAAAQAJADEAAAAEAAAAAQAPADEAAAAFAAAAAQAMADEAAAAGAAAAAQAPADEAAAAHAAAAAQAMADEAAAAIAAAAAQAPADEAAAAJAAAAAQABADIAAAAKAAAAAQAEADEAAAALAAAAAQAEADEAAAAMAAAAAQAEADIAAAAAAAEAAQABADEAAAACAAEAAQAFADEAAAADAAEAAQAKADEAAAAEAAEAAQAQADEAAAAFAAEAAQANADEAAAAGAAEAAQAQADEAAAAHAAEAAQANADEAAAAIAAEAAQAQADEAAAAJAAEAAQACADIAAAAKAAEAAQAFADEAAAALAAEAAQAFADEAAAAMAAEAAQAFADIAAAAAAAIAAQACADEAAAACAAIAAQAGADEAAAADAAIAAQALADEAAAAEAAIAAQAAADIAAAAFAAIAAQAOADEAAAAGAAIAAQAAADIAAAAHAAIAAQAOADEAAAAIAAIAAQAAADIAAAAJAAIAAQADADIAAAAKAAIAAQAGADEAAAALAAIAAQAGADEAAAAMAAIAAQAGADIAAAAAAAMAAQADADEAAAAMAAMAAQAHADIAAAAAAAQAAQAIADIAAAAMAAQAAQAJADIAAAAAAAUAAQAIADIAAAAMAAUAAQAJADIAAAAAAAYAAQAIADIAAAAMAAYAAQAJADIAAAAAAAcAAQAIADIAAAAMAAcAAQAJADIAAAAAAAgAAQAIADIAAAAMAAgAAQAJADIAAAAAAAkAAQAIADIAAAAMAAkAAQAJADIAAAAAAAoAAQAMADIAAAABAAoAAQANADIAAAACAAoAAQANADIAAAADAAoAAQANADIAAAAEAAoAAQANADIAAAAFAAoAAQANADIAAAAGAAoAAQANADIAAAAHAAoAAQANADIAAAAIAAoAAQANADIAAAAJAAoAAQANADIAAAAKAAoAAQANADIAAAALAAoAAQANADIAAAAMAAoAAQAOADIAAAA=")
+tile_set = ExtResource("2_tiles")
+
+[node name="Actors" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="PlayerStart" type="Node2D" parent="Actors"]
+position = Vector2(288, 336)
+script = ExtResource("3_start")
+Size = Vector2i(48, 48)
+
+[node name="Portal_door" type="Node2D" parent="Actors"]
+position = Vector2(48, 96)
+script = ExtResource("4_portal")
+Id = "door"
+ArrivalId = "ship_door"
+ShipDoor = true
+Size = Vector2i(48, 48)
+
+[node name="ConsoleSpot" type="Node2D" parent="Actors"]
+position = Vector2(192, 148)

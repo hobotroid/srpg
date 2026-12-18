@@ -36,6 +36,19 @@ namespace Saganrpg.World
             return new List<IReadOnlyList<Saganrpg.Data.CharacterData>>();
         }
 
+        /// <summary>The Ship of the Imagination's bridge: its tiles are lit or dim by <see cref="Game.ShipPowered"/>, a starfield
+        /// drifts behind the window, and its random fights stop once the ship is powered.</summary>
+        [Export] public bool IsShipBridge { get; set; }
+        /// <summary>Ground the airship may never land on (the ship's footprint and its doorstep); size 0 = none.</summary>
+        [Export] public Rect2I NoLandZone { get; set; }
+
+        /// <summary><see cref="NoLandZone"/> as a rect, or null when the map has none.</summary>
+        public RectI? NoLanding => NoLandZone.Size == Vector2I.Zero ? null : new RectI(NoLandZone.Position.X, NoLandZone.Position.Y, NoLandZone.Size.X, NoLandZone.Size.Y);
+
+        /// <summary>Random fights can start here now: the map has groups, and it isn't the powered ship (the ship is yours then).</summary>
+        public bool RandomFightsActive() =>
+            EncounterGroupsOrSingle().Count > 0 && !(IsShipBridge && Game.Instance?.ShipPowered == true);
+
         public Node2D? Actors => GetNodeOrNull<Node2D>(ActorsNodeName);
 
         /// <summary>Runtime collision; filled by <see cref="Activate"/>.</summary>
@@ -74,6 +87,11 @@ namespace Saganrpg.World
 
             foreach (var obj in MapObjects.ToList())
             {
+                if (IsAwayShipPart(obj))
+                {
+                    Detach(obj);
+                    continue;
+                }
                 if (obj is NpcSpawn gone && Game.Instance?.DefeatedNpcs.Contains(Game.NpcKey(MapName, gone)) == true)
                 {
                     Detach(gone);
@@ -97,6 +115,24 @@ namespace Saganrpg.World
                 }
             }
 
+            if (IsShipBridge)
+            {
+                var stars = new Sprite2D
+                {
+                    Name = "Stars",
+                    Texture = GD.Load<Texture2D>(StarsPath),
+                    Centered = false,
+                    ZIndex = -100,
+                    TextureRepeat = CanvasItem.TextureRepeatEnum.Enabled,
+                    RegionEnabled = true,
+                    RegionRect = new Rect2(0, 0, PixelSize.X, PixelSize.Y),
+                };
+                AddChild(stars);
+                MoveChild(stars, 0);
+                _stars = stars;
+                ApplyShipLighting();
+            }
+
             if (!string.IsNullOrEmpty(BackgroundPath))
             {
                 var bg = new Sprite2D
@@ -109,6 +145,51 @@ namespace Saganrpg.World
                 AddChild(bg);
                 MoveChild(bg, 0);
             }
+        }
+
+        const string StarsPath = "res://assets/backgrounds/ship_stars.png";
+        /// <summary>The window's starfield drifts this many pixels a second.</summary>
+        public const float StarDrift = 6f;
+        const int StarsSize = 480;
+        Sprite2D? _stars;
+        float _starOffset;
+
+        public override void _Process(double delta)
+        {
+            if (_stars == null) return;
+            _starOffset = (_starOffset + StarDrift * (float)delta) % StarsSize;
+            _stars.RegionRect = new Rect2(_starOffset, _starOffset / 2, PixelSize.X, PixelSize.Y);
+        }
+
+        /// <summary>The ship's outside, or its door, when the ship stands somewhere else.</summary>
+        bool IsAwayShipPart(MapObject obj)
+        {
+            var at = Game.Instance?.ShipAt ?? ShipPlace.Moon;
+            return obj switch
+            {
+                ShipObject ship => ship.Place != at,
+                Portal { ShipDoor: true } door when door.Destination != "" => ShipRules.MapOf(at) != MapName,
+                _ => false,
+            };
+        }
+
+        /// <summary>First atlas row of the bridge's dim tiles (assets/tileset.png), how many rows the set has, and how far the lit twins are: two rows (34 tiles) down.</summary>
+        const int DimRow = 49, DimRows = 2, LitRowOffset = 2;
+
+        /// <summary>Swaps every bridge tile to its dim or lit twin to match <see cref="Game.ShipPowered"/>. The light is baked into the
+        /// tiles (lit index = dim index + 34). Call it when the ship powers up while you are aboard.</summary>
+        public void ApplyShipLighting()
+        {
+            bool powered = Game.Instance?.ShipPowered == true;
+            foreach (var layer in GetChildren().OfType<TileMapLayer>())
+                foreach (var c in layer.GetUsedCells())
+                {
+                    if (layer.GetCellSourceId(c) != 1) continue;
+                    var a = layer.GetCellAtlasCoords(c);
+                    int from = powered ? DimRow : DimRow + LitRowOffset;
+                    if (a.Y < from || a.Y >= from + DimRows) continue;
+                    layer.SetCell(c, 1, new Vector2I(a.X, a.Y + (powered ? LitRowOffset : -LitRowOffset)));
+                }
         }
 
         /// <summary>Removes a beaten NPC from the live map: its blocker, its character and the spawn itself.</summary>

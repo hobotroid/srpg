@@ -51,14 +51,17 @@ namespace Saganrpg.World
         public static string NpcKey(string map, NpcSpawn s) => $"{map}:{s.Name}";
 
         /// <summary>Where the airship is parked, once it has been moved: the map and the node's top-left. Null = where the map puts it.</summary>
-        /// <summary>The Ship of the Imagination: powered up, where it is, and the one-off pickups taken (not saved to disk).</summary>
+        public (string Map, Vector2I TopLeft)? AirshipSpot { get; set; }
+
+        // The Ship of the Imagination's state; none of it is saved to disk.
+        /// <summary>The ship has been powered up with three ATOMIC ENERGY DISCS; it is the party's now.</summary>
         public bool ShipPowered { get; set; }
+        /// <summary>Where the ship stands: the moon or the overworld.</summary>
         public ShipPlace ShipAt { get; set; } = ShipPlace.Moon;
+        /// <summary>The one-off pickups already taken.</summary>
         public HashSet<string> TakenPickups { get; } = new();
         /// <summary>The party's ATOMIC ENERGY DISCS.</summary>
         public int DiscsHeld => Party.Inventory.GetValueOrDefault(ShipRules.DiscItemId);
-
-        public (string Map, Vector2I TopLeft)? AirshipSpot { get; set; }
 
         /// <summary>The player chose Fly at the airship (handled by the flight screen). The dialog's close has asked for an
         /// unlock that takes effect at the end of this tick: a handler opens a screen or locks input, as for

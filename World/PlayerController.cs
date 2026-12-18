@@ -123,7 +123,7 @@ namespace Saganrpg.World
             if (map == null || leader == null) return;
 
             bool moved = false;
-            if (held != null && !Game.InputLocked && Game.CurrentScreen == null && map.EncounterGroupsOrSingle().Count > 0 && Game.RandomFights
+            if (held != null && !Game.InputLocked && Game.CurrentScreen == null && map.RandomFightsActive() && Game.RandomFights
                 && Game.Encounters.Tick())
             {
                 leader.Stop();
@@ -140,7 +140,8 @@ namespace Saganrpg.World
                     switch (hit.Kind)
                     {
                         case BlockerKind.Portal when hit.Tag is Portal portal:
-                            Game.ChangeMap(portal.Destination, portal.ArrivalId);
+                            var (toMap, arrival) = portal.Target();
+                            Game.ChangeMap(toMap, arrival);
                             return;
                         case BlockerKind.Movable when hit.Tag is Movable movable:
                             map.TryPush(movable, dir);
