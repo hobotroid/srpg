@@ -67,13 +67,13 @@ namespace Saganrpg.Ui
         {
             var item = new Control { MouseFilter = MouseFilterEnum.Ignore };
             Vector2 portrait;
-            if (c.PortraitIndex >= 0 && c.PortraitSize.X > 0 && c.PortraitSize.Y > 0)
+            if (c.Portrait != null)
             {
-                portrait = c.PortraitSize;
+                portrait = c.Portrait.GetSize();
                 item.AddChild(new TextureRect
                 {
                     Name = "Portrait",
-                    Texture = UiGraphics.Tile48(c.PortraitIndex, c.PortraitSize),
+                    Texture = c.Portrait,
                     Size = portrait,
                     MouseFilter = MouseFilterEnum.Ignore,
                 });

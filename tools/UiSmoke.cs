@@ -82,6 +82,7 @@ namespace Saganrpg.Tools
 
             Run(nameof(JoshuaShop), JoshuaShop);
             Run(nameof(CharacterScreenFlow), CharacterScreenFlow);
+            Run(nameof(CharacterScreenPortraits), CharacterScreenPortraits);
             Run(nameof(EquipBombOnPhilsHead), EquipBombOnPhilsHead);
             Run(nameof(EmptyInventoryEquip), EmptyInventoryEquip);
             Run(nameof(MenuKeyDoesNotRetrigger), MenuKeyDoesNotRetrigger);
@@ -698,6 +699,26 @@ namespace Saganrpg.Tools
             Check(chars.SelectedIndex == 1, $"down: selected {chars.SelectedIndex}");
             Key("accept", "Phil");
             Check(Expect<EquipmentScreen>("Phil on EQUIPMENT") != null && _game.InputLocked, "equipment screen not open or input unlocked");
+        }
+
+        /// <summary>A member with a portrait shows it as a 150x150 TextureRect; one without gets master's red square.</summary>
+        void CharacterScreenPortraits()
+        {
+            var party = PartyState.Boot();
+            party.AddMember(ResourceLoader.Load<CharacterData>("res://data/characters/townsman.tres"));
+            var cs = CharacterScreen.Create(party);
+            var chars = cs.Box("characters");
+            for (int i = 0; i < 2; i++)
+            {
+                var portrait = chars.ItemControl(i).GetNode<Control>("Portrait");
+                Check(portrait is TextureRect && portrait.Size == new Vector2(150, 150),
+                    $"member {i} portrait is {portrait.GetType().Name} {portrait.Size}, not a 150x150 TextureRect");
+            }
+            var none = chars.ItemControl(2).GetNode<Control>("Portrait");
+            int n = CharacterScreen.NoPortraitSize;
+            Check(none is ColorRect cr && cr.Color == new Color("#ff0000") && none.Size == new Vector2(n, n),
+                $"townsman portrait is {none.GetType().Name} {none.Size}, not a red {n}x{n} ColorRect");
+            cs.Free();
         }
 
         void EquipBombOnPhilsHead()

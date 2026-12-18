@@ -6,6 +6,7 @@
 [ext_resource type="Resource" path="res://data/spells/millions_and_millions_.tres" id="4_xr1jo"]
 [ext_resource type="Resource" path="res://data/spells/full_heal.tres" id="5_jxmfg"]
 [ext_resource type="Script" path="res://DataTypes/CharacterData.cs" id="6_hc4g8"]
+[ext_resource type="Texture2D" path="res://assets/characters/phillip_lasko_portrait.png" id="1_pl0"]
 
 [resource]
 script = ExtResource("6_hc4g8")
@@ -20,7 +21,6 @@ Dex = 10
 Str = 8
 Speed = 5
 HeadY = 19
-PortraitIndex = 778
-PortraitSize = Vector2i(150, 150)
+Portrait = ExtResource("1_pl0")
 Frames = ExtResource("2_rwbb2")
 Spells = Array[ExtResource("3_dv81a")]([ExtResource("4_xr1jo"), ExtResource("5_jxmfg")])

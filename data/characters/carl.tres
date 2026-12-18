@@ -6,6 +6,7 @@
 [ext_resource type="Resource" path="res://data/spells/millions_and_millions_.tres" id="4_t3pj2"]
 [ext_resource type="Resource" path="res://data/spells/full_heal.tres" id="5_fxnsw"]
 [ext_resource type="Script" path="res://DataTypes/CharacterData.cs" id="6_lcnte"]
+[ext_resource type="Texture2D" path="res://assets/characters/carl_portrait.png" id="1_cp0"]
 
 [resource]
 script = ExtResource("6_lcnte")
@@ -20,8 +21,7 @@ Dex = 10
 Str = 8
 Speed = 3
 HeadY = 23
-PortraitIndex = 774
-PortraitSize = Vector2i(150, 150)
+Portrait = ExtResource("1_cp0")
 Collision = Rect2i(15, 45, 16, 3)
 HasCollision = true
 Frames = ExtResource("2_f5ac1")

@@ -86,6 +86,36 @@ namespace Saganrpg.Tools
             }
         }
 
+        /// <summary>Carl's and Phillip's portraits are their own 150x150 textures, pixel for pixel the tileset rects they
+        /// were cut from (tile 774 at (432,2160) and tile 778 at (624,2160)); the townsman and Joshua have none.</summary>
+        void PortraitsAreTextures()
+        {
+            var sheet = Load<Texture2D>("res://assets/tileset.png")?.GetImage();
+            foreach (var (id, x) in new[] { ("carl", 432), ("phillip_lasko", 624) })
+            {
+                var c = Load<CharacterData>(DataPaths.Character(id));
+                if (c == null) continue;
+                if (c.Portrait == null) { Fail($"{id} has no Portrait"); continue; }
+                Check(c.Portrait.GetSize() == new Vector2(150, 150), $"{id} Portrait size {c.Portrait.GetSize()} != (150,150)");
+                if (sheet == null) continue;
+                var want = sheet.GetRegion(new Rect2I(x, 2160, 150, 150));
+                var got = c.Portrait.GetImage();
+                bool same = got.GetSize() == want.GetSize();
+                for (int py = 0; py < 150 && same; py++)
+                    for (int px = 0; px < 150 && same; px++)
+                    {
+                        var a = got.GetPixel(px, py); var b = want.GetPixel(px, py);
+                        same = a.A == 0 && b.A == 0 || a == b;
+                    }
+                Check(same, $"{id} Portrait pixels differ from the tileset rect at ({x},2160)");
+            }
+            foreach (var id in new[] { "townsman", "joshua" })
+            {
+                var c = Load<CharacterData>(DataPaths.Character(id));
+                if (c != null) Check(c.Portrait == null, $"{id} should have no Portrait");
+            }
+        }
+
         T? Load<T>(string path) where T : Resource
         {
             if (!ResourceLoader.Exists(path)) { Fail("missing " + path); return null; }
@@ -97,6 +127,7 @@ namespace Saganrpg.Tools
         void Run()
         {
             SheetCutOutsClip();
+            PortraitsAreTextures();
             NewEnemiesLoad();
             var carl = Load<CharacterData>(DataPaths.Character("carl"));
             if (carl != null)
@@ -138,7 +169,6 @@ namespace Saganrpg.Tools
             if (joshua != null)
                 Check(joshua.Dialog?.Prompts.Count > 0 && joshua.Dialog.Prompts[0].RandomTexts.Length == 3,
                     "joshua prompt 1 should have 3 RandomTexts");
-            if (carl != null) Check(carl.PortraitSize == new Vector2I(150, 150), $"carl PortraitSize {carl.PortraitSize} != (150,150)");
 
             Check(Saganrpg.World.ItemCatalog.ByName("chip")?.Name == "Chip", "ItemCatalog.ByName(chip)");
             Check(Saganrpg.World.ItemCatalog.ById(1)?.Name == "Rare Shoes", "ItemCatalog.ById(1) == Rare Shoes");
