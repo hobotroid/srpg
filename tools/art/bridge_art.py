@@ -872,8 +872,8 @@ TILE_LINE = re.compile(r'^(\d+):(\d+)/')
 
 
 def source1_block(text):
-    """(start, end) line indexes of the TileSet's atlas source over assets/tileset.png on the 48 grid: from its
-    texture line to the next section header."""
+    """(lines, start, end): the text's lines, and the line indexes of the TileSet's atlas source over
+    assets/tileset.png on the 48 grid, from its texture line to the next section header."""
     ext = re.search(r'\[ext_resource type="Texture2D" path="res://assets/tileset\.png" id="([^"]+)"\]', text)
     assert ext, TRES + ': no ext_resource for assets/tileset.png'
     lines = text.split('\n')
