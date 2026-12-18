@@ -64,7 +64,7 @@ namespace Saganrpg.Tools
             await Ship();
         }
 
-        /// <summary>The Ship of the Imagination: <c>ship-on-moon</c>, <c>ship-on-overworld</c>, <c>bridge-dark</c>, <c>bridge-lit</c>,
+        /// <summary>The Ship of the Imagination: <c>ship-on-moon</c>, <c>ship-on-overworld</c>, <c>bridge-door-dark</c>, <c>bridge-dark</c>, <c>bridge-door-lit</c>, <c>bridge-lit</c>, <c>bridge-console-lit</c>,
         /// <c>console-menu</c>, <c>console-where-to</c>, <c>disc-on-moon</c>, <c>disc-found</c>, <c>boss-drop</c> and <c>star-streak</c>
         /// (a mid-transition frame). Each one is set up from a fresh game, which is put back after.</summary>
         async Task Ship()
@@ -87,20 +87,30 @@ namespace Saganrpg.Tools
                     await Save(file);
                 }
 
-                // the bridge, dark and lit
+                // the bridge, dark and lit: from the door looking up the hall, then at the console
                 _game.NewGame();
                 _game.ChangeMap("ship");
                 player.SimulateTick(null);
                 await Wait(0.3);
+                await Save("bridge-door-dark.png");
+                _game.PlaceParty(new Vector2I(336, 400), Saganrpg.Core.Direction.Up);
+                player.SimulateTick(null);
+                await Wait(0.3);
                 await Save("bridge-dark.png");
+                _game.PlaceParty(new Vector2I(336, 960), Saganrpg.Core.Direction.Up);
+                player.SimulateTick(null);
                 _game.ShipPowered = true;
                 _game.CurrentMap!.ApplyShipLighting();
-                _game.CurrentMap.Actors!.GetChildren().OfType<ConsoleObject>().First().Refresh();
+                await Wait(0.6);
+                await Save("bridge-door-lit.png");
+                _game.PlaceParty(new Vector2I(336, 400), Saganrpg.Core.Direction.Up);
+                player.SimulateTick(null);
                 await Wait(0.6);
                 await Save("bridge-lit.png");
+                await Save("bridge-console-lit.png");
 
                 // the powered console's menu and its Where to? submenu
-                var console = _game.CurrentMap.Actors.GetChildren().OfType<ConsoleObject>().First();
+                var console = _game.CurrentMap!.Actors!.GetChildren().OfType<ConsoleObject>().First();
                 _game.EmitSignal(Game.SignalName.InteractRequested, console);
                 if (_game.CurrentScreen is not ConsoleMenu menu) { Fail("the powered console opened no menu"); return; }
                 await Wait(0.3);
