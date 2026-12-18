@@ -180,7 +180,7 @@ namespace Saganrpg.World
                 },
             });
 
-            Standing = StandingThings.Create(_map, FlightLook.FaceYou);
+            Standing = StandingThings.Create(_map, DebugKeys.DebugBuild ? Game.FlightLook : FlightLook.FaceYou);
             view.AddChild(Standing);
 
             var tileset = GD.Load<Texture2D>(TilesetPath);
@@ -301,9 +301,19 @@ namespace Saganrpg.World
 
         public override void _PhysicsProcess(double delta)
         {
+            if (Input.IsActionJustPressed("flight_look") && Game.CurrentScreen == this) ToggleLook();
             Step(Input.IsActionPressed(MoveUp), Input.IsActionPressed(MoveDown),
                 Input.IsActionPressed(MoveLeft), Input.IsActionPressed(MoveRight),
                 Input.IsActionPressed(FlyUp), Input.IsActionPressed(FlyDown));
+        }
+
+        /// <summary>Debug builds: flips Game.FlightLook and rebuilds the standing things in the new look.</summary>
+        public void ToggleLook()
+        {
+            if (!DebugKeys.DebugBuild) return;
+            Game.FlightLook = Game.FlightLook == FlightLook.FaceYou ? FlightLook.Crossed : FlightLook.FaceYou;
+            Standing.SetLook(Game.FlightLook);
+            Refresh();
         }
 
         /// <summary>Test hook: one physics tick with these keys held.</summary>

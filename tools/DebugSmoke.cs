@@ -71,6 +71,7 @@ namespace Saganrpg.Tools
             Run(nameof(CameraFollowsAfterLanding), CameraFollowsAfterLanding);
             Run(nameof(MTogglesMusic), MTogglesMusic);
             Run(nameof(PortalMarkersInDebugBuilds), PortalMarkersInDebugBuilds);
+            Run(nameof(FlightLookLine), FlightLookLine);
             Run(nameof(NoPortalMarkersInRelease), NoPortalMarkersInRelease);
             Run(nameof(MenuTurnsRandomFightsOff), MenuTurnsRandomFightsOff);
             Run(nameof(PowerTheShipChoice), PowerTheShipChoice);
@@ -179,6 +180,26 @@ namespace Saganrpg.Tools
             Check(((DebugScreen)_game.CurrentScreen!).Box("log").BodyText == "", "empty log has text");
         }
 
+        /// <summary>Item 1 of the maps box switches the flight look; a new game leaves it as it was.</summary>
+        void FlightLookLine()
+        {
+            DebugKeys.ForceDebugBuild = true;
+            Tap("debug_overlay");
+            var screen = (DebugScreen)_game.CurrentScreen!;
+            var maps = screen.Box("maps");
+            try
+            {
+                Check(maps.ItemLabels[1] == "Flight look: face you", $"item 1 reads {maps.ItemLabels[1]}");
+                Check(maps.Select(1), "can't select the flight look");
+                screen.Press("accept");
+                Check(_game.FlightLook == FlightLook.Crossed, $"look {_game.FlightLook}");
+                Check(_game.CurrentScreen == screen && maps.ItemLabels[1] == "Flight look: crossed", $"after: {maps.ItemLabels[1]}");
+                _game.NewGame();
+                Check(_game.FlightLook == FlightLook.Crossed, "NewGame reset the flight look");
+            }
+            finally { _game.FlightLook = FlightLook.FaceYou; }
+        }
+
         void WarpListsEveryMap()
         {
             Tap("debug_overlay");
@@ -187,6 +208,7 @@ namespace Saganrpg.Tools
             var maps = screen.Box("maps");
             var expected = MapList.Names.OrderBy(n => n, StringComparer.Ordinal).ToList();
             expected.Insert(0, DebugScreen.FightLabel);              // then the Fight... entry
+            expected.Insert(0, DebugScreen.FlightLookLabel(FlightLook.FaceYou)); // after the flight look
             expected.Insert(0, DebugScreen.RandomFightsLabel(true)); // the switch comes first, then every map
             expected.Add("Power the ship");                          // and the ship's switch last
             Check(expected.Contains("ship"), "ship is not in the map list");
@@ -209,7 +231,7 @@ namespace Saganrpg.Tools
         {
             Tap("debug_overlay");
             screen = (DebugScreen)_game.CurrentScreen!;
-            Check(screen.Box("maps").Select(1), "can't select Fight...");
+            Check(screen.Box("maps").Select(2), "can't select Fight...");
             screen.Press("accept");
         }
 
@@ -309,7 +331,7 @@ namespace Saganrpg.Tools
             var maps = screen.Box("maps");
             screen.Press("cancel");
             Check(_game.CurrentScreen == screen && screen.CurrentBox == maps && maps.Visible && !screen.Box("fights").Visible, "cancel closed the screen instead of going back");
-            Check(maps.ItemLabels.Count == 3 + MapList.Names.Length && maps.ItemLabels[1] == DebugScreen.FightLabel, $"maps after cancel: {string.Join(",", maps.ItemLabels)}");
+            Check(maps.ItemLabels.Count == 4 + MapList.Names.Length && maps.ItemLabels[2] == DebugScreen.FightLabel && maps.SelectedIndex == 2, $"maps after cancel: {string.Join(",", maps.ItemLabels)}");
             screen.Press("cancel");
             Check(_game.CurrentScreen == null, "second cancel did not close");
         }

@@ -238,6 +238,9 @@ namespace Saganrpg.World
         /// <summary>Debug menu switch: false stops walking from starting random fights. A new game leaves it as it was.</summary>
         public bool RandomFights { get; set; } = true;
 
+        /// <summary>How standing things look in Mode 7 flight (debug builds only; releases always face you). A new game leaves it as it was.</summary>
+        public FlightLook FlightLook { get; set; } = FlightLook.FaceYou;
+
         void StartMusic()
         {
             var stream = GD.Load<AudioStreamMP3>(MusicPath);

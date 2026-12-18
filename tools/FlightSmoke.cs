@@ -78,6 +78,9 @@ namespace Saganrpg.Tools
             Run(nameof(TakeoffInsideCanLeave), TakeoffInsideCanLeave);
             Run(nameof(ThingInTheWayTurnsSeeThrough), ThingInTheWayTurnsSeeThrough);
             Run(nameof(CutOutsStandInFlight), CutOutsStandInFlight);
+            Run(nameof(CrossedLookCrossesTreesAndShip), CrossedLookCrossesTreesAndShip);
+            Run(nameof(ToggleLookFlipsAndRebuilds), ToggleLookFlipsAndRebuilds);
+            Run(nameof(ReleaseBuildAlwaysFacesYou), ReleaseBuildAlwaysFacesYou);
         }
 
         static readonly Vector2I Wide169 = new(1920, 1080);
@@ -884,5 +887,88 @@ namespace Saganrpg.Tools
             Check(live.GetChildren().OfType<TileMapLayer>().Any(l => l.GetCellAtlasCoords(new Vector2I(5, 1)) == new Vector2I(2, 0)),
                 "the live map lost its small tree at (5,1)");
         }
+
+        // ---------------------------------------------------------------- look C
+
+        static int Sprites3D(Node node) => node.GetChildren().Sum(c => (c is Sprite3D ? 1 : 0) + Sprites3D(c));
+
+        static StandingThing? BigTree(FlightScreen flight) =>
+            flight.Standing.Things.FirstOrDefault(t => t.Source == null && t.Base == new Vector2(984, 336));
+
+        /// <summary>Runs <paramref name="body"/> with the debug build forced as given and the look set, and puts both back.</summary>
+        void WithLook(bool debugBuild, FlightLook look, Action body)
+        {
+            DebugKeys.ForceDebugBuild = debugBuild;
+            _game.FlightLook = look;
+            try { body(); }
+            finally
+            {
+                DebugKeys.ForceDebugBuild = null;
+                _game.FlightLook = FlightLook.FaceYou;
+            }
+        }
+
+        void CrossedLookCrossesTreesAndShip() => WithLook(true, FlightLook.Crossed, () =>
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            var crossed = flight.Standing.Things.Where(t => t.Source == null || t.Source is ShipObject).ToList();
+            Check(BigTree(flight) != null && crossed.Any(t => t.Source is ShipObject), "no big tree or ship");
+            for (int turn = 0; turn < 10; turn++) flight.SimulateTick(false, false, true, false, false, false);
+            foreach (var t in crossed)
+            {
+                Check(t.Pivots.Count == 3, $"{t.Label}: {t.Pivots.Count} pivots");
+                for (int i = 0; i < t.Pivots.Count; i++)
+                    Check(Mathf.Abs(Mathf.AngleDifference(t.Pivots[i].Rotation.Y, i * Mathf.Pi / 3)) < 1e-4f, $"{t.Label} pivot {i} turned to {t.Pivots[i].Rotation.Y}");
+            }
+            var cam = flight.Camera.Position;
+            foreach (var at in new[] { new Vector2(648, 96), new Vector2(360, 192), new Vector2(360, 288), new Vector2(216, 288) })
+            {
+                var t = ThingAt(flight, at);
+                Check(t != null, $"nothing stands at {at}");
+                if (t == null) continue;
+                float want = Mathf.Atan2(cam.X - t.Base.X, cam.Z - t.Base.Y);
+                Check(t.Pivots.Count == 1 && Mathf.Abs(Mathf.AngleDifference(t.Pivots[0].Rotation.Y, want)) < 1e-3f, $"{t.Label}: {t.Pivots.Count} pivots, faces {t.Pivots[0].Rotation.Y}");
+            }
+            Check(flight.Standing.GetChildren().OfType<Sprite3D>().Count() <= flight.Standing.Things.Count, "more than one shadow for a thing");
+            Check(flight.Standing.Things.All(t => t.Shadow == null || t.Shadow.GetParent() == flight.Standing), "a shadow is not under Standing");
+        });
+
+        void ToggleLookFlipsAndRebuilds() => WithLook(true, FlightLook.FaceYou, () =>
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            int before = Sprites3D(flight.Standing), things = flight.Standing.Things.Count;
+            int shadows = flight.Standing.Things.Count(t => t.Shadow != null);
+            flight.ToggleLook();
+            Check(_game.FlightLook == FlightLook.Crossed, $"first toggle gave {_game.FlightLook}");
+            foreach (var t in flight.Standing.Things)
+                Check(t.Pivots.Count == (t.Source == null || t.Source is ShipObject ? 3 : 1), $"{t.Label}: {t.Pivots.Count} pivots when crossed");
+            var fresh = StandingThings.Create(_game.CurrentMap!, FlightLook.Crossed);
+            try
+            {
+                Check(fresh.Things.Select(t => t.Pivots.Count).SequenceEqual(flight.Standing.Things.Select(t => t.Pivots.Count)), "toggled pivots differ from a fresh crossed build");
+                Check(Sprites3D(fresh) == Sprites3D(flight.Standing), $"sprites {Sprites3D(flight.Standing)} toggled, {Sprites3D(fresh)} fresh");
+            }
+            finally { fresh.Free(); }
+            flight.ToggleLook();
+            Check(_game.FlightLook == FlightLook.FaceYou, $"second toggle gave {_game.FlightLook}");
+            Check(flight.Standing.Things.All(t => t.Pivots.Count == 1), "a thing has several pivots in face-you");
+            Check(Sprites3D(flight.Standing) == before && flight.Standing.Things.Count == things
+                && flight.Standing.Things.Count(t => t.Shadow != null) == shadows && flight.Standing.GetChildCount() == flight.Standing.Things.Sum(t => t.Pivots.Count + (t.Shadow != null ? 1 : 0)),
+                $"sprites {Sprites3D(flight.Standing)} after two toggles, {before} before");
+        });
+
+        void ReleaseBuildAlwaysFacesYou() => WithLook(false, FlightLook.Crossed, () =>
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            var tree = BigTree(flight);
+            Check(tree != null && tree.Pivots.Count == 1, $"the big tree has {tree?.Pivots.Count} pivots in a release build");
+            Check(flight.Standing.Things.All(t => t.Pivots.Count == 1), "a thing is crossed in a release build");
+            flight.ToggleLook();
+            Check(_game.FlightLook == FlightLook.Crossed && flight.Standing.Look == FlightLook.FaceYou && flight.Standing.Things.All(t => t.Pivots.Count == 1),
+                "ToggleLook changed something in a release build");
+        });
     }
 }

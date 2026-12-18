@@ -20,6 +20,8 @@ namespace Saganrpg.World
         public List<Node3D> Pivots { get; } = new();
         public Sprite3D? Shadow { get; set; }
         public bool SeeThrough { get; internal set; }
+        /// <summary>Look C: three pivots that never turn, instead of one that faces the camera.</summary>
+        public bool Crossed { get; internal set; }
     }
 
     /// <summary>The things that stand up in the flight screen's 3D world: the map's tall tiles (trees, the castle), as
@@ -35,18 +37,45 @@ namespace Saganrpg.World
 
         static ImageTexture? _shadowTexture;
 
+        /// <summary>Look C turns each crossed thing into this many cut-outs, this far apart in rotation.y.</summary>
+        public const int CrossedPivots = 3;
+
         FlightLook _look;
+        GameMap _map = null!;
         readonly List<StandingThing> _things = new();
 
         public IReadOnlyList<StandingThing> Things => _things;
 
         public static StandingThings Create(GameMap map, FlightLook look)
         {
-            var node = new StandingThings { Name = "Standing", _look = look };
+            var node = new StandingThings { Name = "Standing", _look = look, _map = map };
             node.AddTallTiles(map);
             node.AddActors(map);
             return node;
         }
+
+        public FlightLook Look => _look;
+
+        /// <summary>Changes the look. The things are built again from the map as it is now, so the pivot and shadow counts
+        /// are those of a fresh build of that look; the old ones are freed at once.</summary>
+        public void SetLook(FlightLook look)
+        {
+            if (look == _look) return;
+            _look = look;
+            foreach (var child in GetChildren())
+            {
+                RemoveChild(child);
+                child.Free();
+            }
+            _things.Clear();
+            AddTallTiles(_map);
+            AddActors(_map);
+        }
+
+        bool Crosses(Node2D? source) => _look == FlightLook.Crossed && (source == null || source is MapObject { Crosses: true });
+
+        /// <summary>The pivots a thing needs in the current look: one that faces the camera, or three crossed cut-outs.</summary>
+        int PivotCount(Node2D? source) => Crosses(source) ? CrossedPivots : 1;
 
         /// <summary>The flight-only picture of a tall tile that was painted to lie on grass. A tile with a file here stands up
         /// as that whole picture instead of its region of the tileset.</summary>
@@ -67,30 +96,34 @@ namespace Saganrpg.World
                     Width = group.Width(Tile),
                     Height = group.Height(Tile),
                 };
-                var pivot = new Node3D { Name = thing.Label, Position = new Vector3(thing.Base.X, 0, thing.Base.Y) };
-                foreach (var t in group.Tiles)
+                thing.Crossed = Crosses(null);
+                for (int i = 0; i < PivotCount(null); i++)
                 {
-                    var cutOut = StandingPicturePath(t.AtlasX, t.AtlasY);
-                    var sprite = new Sprite3D
+                    var pivot = new Node3D { Name = i == 0 ? thing.Label : $"{thing.Label} #{i + 1}", Position = new Vector3(thing.Base.X, 0, thing.Base.Y) };
+                    foreach (var t in group.Tiles)
                     {
-                        PixelSize = 1,
-                        TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
-                        AlphaCut = SpriteBase3D.AlphaCutMode.Discard,
-                        Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
-                        Position = new Vector3(t.CellX * Tile + Tile / 2f - thing.Base.X,
-                            (group.MaxCellY - t.CellY) * Tile + Tile / 2f, t.Layer * LayerStep),
-                    };
-                    if (ResourceLoader.Exists(cutOut)) sprite.Texture = GD.Load<Texture2D>(cutOut);
-                    else
-                    {
-                        sprite.Texture = texture;
-                        sprite.RegionEnabled = true;
-                        sprite.RegionRect = new Rect2(t.AtlasX * Tile, t.AtlasY * Tile, Tile, Tile);
+                        var cutOut = StandingPicturePath(t.AtlasX, t.AtlasY);
+                        var sprite = new Sprite3D
+                        {
+                            PixelSize = 1,
+                            TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
+                            AlphaCut = SpriteBase3D.AlphaCutMode.Discard,
+                            Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
+                            Position = new Vector3(t.CellX * Tile + Tile / 2f - thing.Base.X,
+                                (group.MaxCellY - t.CellY) * Tile + Tile / 2f, t.Layer * LayerStep),
+                        };
+                        if (ResourceLoader.Exists(cutOut)) sprite.Texture = GD.Load<Texture2D>(cutOut);
+                        else
+                        {
+                            sprite.Texture = texture;
+                            sprite.RegionEnabled = true;
+                            sprite.RegionRect = new Rect2(t.AtlasX * Tile, t.AtlasY * Tile, Tile, Tile);
+                        }
+                        pivot.AddChild(sprite);
                     }
-                    pivot.AddChild(sprite);
+                    AddChild(pivot);
+                    thing.Pivots.Add(pivot);
                 }
-                AddChild(pivot);
-                thing.Pivots.Add(pivot);
                 thing.Shadow = AddShadow(thing);
                 _things.Add(thing);
             }
@@ -107,17 +140,21 @@ namespace Saganrpg.World
                 var pic = Picture(actor);
                 if (pic == null) continue;
                 var thing = new StandingThing { Label = actor.Name, Source = actor, Base = pic.Value.Base, Width = pic.Value.Size.X, Height = pic.Value.Size.Y };
-                var pivot = new Node3D { Name = thing.Label };
-                pivot.AddChild(new Sprite3D
+                thing.Crossed = Crosses(actor);
+                for (int i = 0; i < PivotCount(actor); i++)
                 {
-                    Name = "Picture",
-                    PixelSize = 1,
-                    TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
-                    AlphaCut = SpriteBase3D.AlphaCutMode.Discard,
-                    Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
-                });
-                AddChild(pivot);
-                thing.Pivots.Add(pivot);
+                    var pivot = new Node3D { Name = i == 0 ? thing.Label : $"{thing.Label} #{i + 1}" };
+                    pivot.AddChild(new Sprite3D
+                    {
+                        Name = "Picture",
+                        PixelSize = 1,
+                        TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
+                        AlphaCut = SpriteBase3D.AlphaCutMode.Discard,
+                        Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
+                    });
+                    AddChild(pivot);
+                    thing.Pivots.Add(pivot);
+                }
                 if (actor is not MapObject { HasOwnShadow: true }) thing.Shadow = AddShadow(thing);
                 Show(thing, pic.Value);
                 _things.Add(thing);
@@ -179,14 +216,16 @@ namespace Saganrpg.World
             thing.Base = pic.Base;
             thing.Width = pic.Size.X;
             thing.Height = pic.Size.Y;
-            var pivot = thing.Pivots[0];
-            pivot.Position = new Vector3(pic.Base.X, 0, pic.Base.Y);
-            var sprite = (Sprite3D)pivot.GetChild(0);
-            sprite.Texture = pic.Texture;
-            sprite.RegionEnabled = true;
-            sprite.RegionRect = pic.Region;
-            sprite.FlipH = pic.FlipH;
-            sprite.Position = new Vector3(0, pic.Size.Y / 2, 0);
+            foreach (var pivot in thing.Pivots)
+            {
+                pivot.Position = new Vector3(pic.Base.X, 0, pic.Base.Y);
+                var sprite = (Sprite3D)pivot.GetChild(0);
+                sprite.Texture = pic.Texture;
+                sprite.RegionEnabled = true;
+                sprite.RegionRect = pic.Region;
+                sprite.FlipH = pic.FlipH;
+                sprite.Position = new Vector3(0, pic.Size.Y / 2, 0);
+            }
             if (thing.Shadow is { } shadow)
             {
                 float w = 0.9f * pic.Size.X, d = w * 0.5f;
@@ -256,7 +295,7 @@ namespace Saganrpg.World
                     if (child is Sprite3D sprite) { sprite.Modulate = modulate; sprite.AlphaCut = cut; }
         }
 
-        /// <summary>Turns every pivot to face the camera (look A: things never tilt), and makes things between the camera and
+        /// <summary>Turns every pivot to face the camera (look A: things never tilt; look C keeps its crossed ones still), and makes things between the camera and
         /// the airship see-through.</summary>
         public void Sync(Vector3 camera, float shipX, float shipY, float altitude)
         {
@@ -270,8 +309,12 @@ namespace Saganrpg.World
                     if (pic == null) { SetSeeThrough(thing, false); continue; }
                     Show(thing, pic.Value);
                 }
-                foreach (var pivot in thing.Pivots)
-                    pivot.Rotation = new Vector3(0, Mathf.Atan2(camera.X - thing.Base.X, camera.Z - thing.Base.Y), 0);
+                if (thing.Crossed)
+                    for (int i = 0; i < thing.Pivots.Count; i++)
+                        thing.Pivots[i].Rotation = new Vector3(0, i * Mathf.Pi / CrossedPivots, 0);
+                else
+                    foreach (var pivot in thing.Pivots)
+                        pivot.Rotation = new Vector3(0, Mathf.Atan2(camera.X - thing.Base.X, camera.Z - thing.Base.Y), 0);
                 SetSeeThrough(thing, FlightSight.InTheWay(camera.X, camera.Z, shipX, shipY, altitude,
                     new FlightObstacle(thing.Base.X, thing.Base.Y, thing.Width / 2, thing.Height)));
             }

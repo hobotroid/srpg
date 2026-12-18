@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Saganrpg.Core.Ui;
+using Saganrpg.Core.World;
 using Saganrpg.Data;
 using Saganrpg.World;
 
@@ -75,12 +76,13 @@ namespace Saganrpg.Ui
             return choices;
         }
 
-        /// <summary>Fills the maps box: the random-fights switch, Fight..., then every map to warp to.</summary>
+        /// <summary>Fills the maps box: the random-fights switch, the flight look, Fight..., then every map to warp to.</summary>
         void ShowMaps()
         {
             var maps = Box("maps");
             maps.Clear();
             maps.AddMenuText(RandomFightsLabel(Game.Instance?.RandomFights ?? true), ToggleRandomFights, Close);
+            maps.AddMenuText(FlightLookLabel(Game.Instance?.FlightLook ?? FlightLook.FaceYou), ToggleFlightLook, Close);
             maps.AddMenuText(FightLabel, ShowFights, Close);
             foreach (var name in MapNames())
             {
@@ -116,7 +118,7 @@ namespace Saganrpg.Ui
         void BackToMaps()
         {
             ShowOnly("maps");
-            Box("maps").Select(1);
+            Box("maps").Select(2);
         }
 
         void Fight(CharacterData[] enemies)
@@ -161,6 +163,18 @@ namespace Saganrpg.Ui
 
         /// <summary>The first item of the maps box: the random-fights switch.</summary>
         public static string RandomFightsLabel(bool on) => on ? "Random fights: on" : "Random fights: off";
+
+        /// <summary>The second item of the maps box: how things stand in Mode 7 flight.</summary>
+        public static string FlightLookLabel(FlightLook look) => look == FlightLook.Crossed ? "Flight look: crossed" : "Flight look: face you";
+
+        void ToggleFlightLook()
+        {
+            var game = Game.Instance!;
+            game.FlightLook = game.FlightLook == FlightLook.FaceYou ? FlightLook.Crossed : FlightLook.FaceYou;
+            DebugLog.Write($"Flight look {game.FlightLook}");
+            Box("maps").SetItemText(1, FlightLookLabel(game.FlightLook));
+            Refresh();
+        }
 
         void ToggleRandomFights()
         {
