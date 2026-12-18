@@ -65,6 +65,13 @@ namespace Saganrpg.Tools
             Run(nameof(TallTilesStandUp), TallTilesStandUp);
             Run(nameof(GroundHasNoTallTiles), GroundHasNoTallTiles);
             Run(nameof(ThingsFaceTheCamera), ThingsFaceTheCamera);
+            Run(nameof(ShipStandsWhenParkedHere), ShipStandsWhenParkedHere);
+            Run(nameof(PeopleAndChestsStand), PeopleAndChestsStand);
+            Run(nameof(MarkersAndPartyDontStand), MarkersAndPartyDontStand);
+            Run(nameof(OpenedChestShowsOpen), OpenedChestShowsOpen);
+            Run(nameof(MovedThingFollows), MovedThingFollows);
+            Run(nameof(HiddenThingHides), HiddenThingHides);
+            Run(nameof(FlatObjectsStayFlat), FlatObjectsStayFlat);
         }
 
         static readonly Vector2I Wide169 = new(1920, 1080);
@@ -662,6 +669,115 @@ namespace Saganrpg.Tools
                 foreach (var p in t.Pivots)
                     Check(Mathf.Abs(Mathf.AngleDifference(p.Rotation.Y, want)) < 1e-3f, $"{t.Label} faces {p.Rotation.Y}, want {want}");
             }
+        }
+
+        // ---------------------------------------------------------------- map objects standing up
+
+        static StandingThing? ThingAt(FlightScreen flight, Vector2 at) =>
+            flight.Standing.Things.FirstOrDefault(t => t.Source != null && t.Base == at);
+
+        void ShipStandsWhenParkedHere()
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            var ship = flight.Standing.Things.Where(t => t.Source is ShipObject).ToList();
+            Check(ship.Count == 1, $"{ship.Count} ship things on the overworld");
+            if (ship.Count == 1)
+            {
+                var t = ship[0];
+                Check(t.Base == new Vector2(1128, 912) && t.Width == 336 && t.Height == 432, $"ship base {t.Base}, {t.Width}x{t.Height}");
+                Check(t.Shadow == null, "the ship has a shadow of its own");
+            }
+            flight = TakeOff(ShipPlace.Moon);
+            if (flight == null) return;
+            Check(!flight.Standing.Things.Any(t => t.Source is ShipObject), "a ship stands with ShipAt = Moon");
+        }
+
+        void PeopleAndChestsStand()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            foreach (var (name, at, height) in new[]
+            {
+                ("Joshua", new Vector2(648, 96), 48f), ("townsman", new Vector2(747, 515), 48f),
+                ("box", new Vector2(360, 192), 48f), ("box", new Vector2(360, 288), 48f), ("box", new Vector2(216, 288), 48f),
+            })
+            {
+                var t = ThingAt(flight, at);
+                Check(t != null, $"{name}: nothing stands at {at}");
+                if (t == null) continue;
+                Check(t.Height == height, $"{name}: height {t.Height}");
+                Check(t.Shadow != null, $"{name}: no shadow");
+                Check(t.Pivots.Count == 1, $"{name}: {t.Pivots.Count} pivots");
+            }
+        }
+
+        void MarkersAndPartyDontStand()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            foreach (var t in flight.Standing.Things.Where(t => t.Source != null))
+            {
+                Check(t.Source is not (Portal or PlayerStart or NpcSpawn or AirshipObject), $"{t.Label}: a marker stands");
+                Check(t.Source is not MapCharacter c || !_game.PartyActors.Contains(c), $"{t.Label}: a party member stands");
+            }
+        }
+
+        void OpenedChestShowsOpen()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            var box = _game.CurrentMap!.Actors!.GetNode<BoxObject>("Box");
+            var thing = flight.Standing.Things.FirstOrDefault(t => t.Source == box);
+            Check(thing != null, "box not standing");
+            if (thing == null) return;
+            box.SetOpened();
+            flight.SimulateTick(false, false, false, false, false, false);
+            var sprite = (Sprite3D)thing.Pivots[0].GetChild(0);
+            var want = UiGraphics.Tile48(BoxObject.OpenTile).Region;
+            Check(sprite.RegionEnabled && sprite.RegionRect == want, $"box region {sprite.RegionRect}, want {want}");
+        }
+
+        void MovedThingFollows()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            var thing = ThingAt(flight, new Vector2(747, 515));
+            Check(thing != null, "townsman not standing");
+            if (thing == null) return;
+            float before = thing.Pivots[0].Position.X;
+            thing.Source!.Position += new Vector2(96, 0);
+            flight.SimulateTick(false, false, false, false, false, false);
+            Check(Mathf.Abs(thing.Pivots[0].Position.X - (before + 96)) < 1e-3f, $"pivot x {thing.Pivots[0].Position.X}, was {before}");
+            Check(Mathf.Abs(thing.Shadow!.Position.X - (before + 96)) < 1e-3f, $"shadow x {thing.Shadow.Position.X}");
+        }
+
+        void HiddenThingHides()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            var thing = ThingAt(flight, new Vector2(648, 96));
+            Check(thing != null, "Joshua not standing");
+            if (thing == null) return;
+            thing.Source!.Visible = false;
+            flight.SimulateTick(false, false, false, false, false, false);
+            Check(thing.Pivots.All(p => !p.Visible) && thing.Shadow is { Visible: false }, "Joshua still shows");
+            thing.Source.Visible = true;
+            flight.SimulateTick(false, false, false, false, false, false);
+            Check(thing.Pivots.All(p => p.Visible) && thing.Shadow is { Visible: true }, "Joshua doesn't come back");
+        }
+
+        void FlatObjectsStayFlat()
+        {
+            _game.NewGame();
+            _game.ChangeMap("ship");
+            var standing = StandingThings.Create(_game.CurrentMap!, FlightLook.FaceYou);
+            try
+            {
+                Check(!standing.Things.Any(t => t.Source is FloorDisplay), "the floor display stands up");
+                Check(standing.Things.Any(t => t.Source is ConsoleObject), "the console doesn't stand");
+            }
+            finally { standing.Free(); }
         }
     }
 }

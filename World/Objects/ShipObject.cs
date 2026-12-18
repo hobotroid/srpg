@@ -23,6 +23,9 @@ namespace Saganrpg.World.Objects
         /// <summary>The picture's top-left in map pixels.</summary>
         public Vector2I TopLeft => new(Mathf.RoundToInt(Position.X), Mathf.RoundToInt(Position.Y) - BaseY);
 
+        public override bool HasOwnShadow => true;
+        public override bool Crosses => true;
+
         public override BlockerKind? Blocker => BlockerKind.Solid;
         public override RectI BlockerRect => Rect(Body);
     }

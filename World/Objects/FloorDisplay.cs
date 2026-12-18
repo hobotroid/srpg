@@ -18,6 +18,8 @@ namespace Saganrpg.World.Objects
         /// <summary>Showing the lit loop (the ship is powered) rather than the dark frame.</summary>
         public bool Lit { get; private set; }
 
+        public override bool LiesFlat => true;
+
         AnimatedSprite2D? _sprite;
 
         static AtlasTexture Frame(int i) => new()

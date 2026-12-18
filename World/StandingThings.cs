@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Saganrpg.Core.World;
+using Saganrpg.World.Objects;
 
 namespace Saganrpg.World
 {
@@ -13,9 +14,9 @@ namespace Saganrpg.World
         /// <summary>The map actor this stands for; null for a group of tall tiles.</summary>
         public Node2D? Source { get; init; }
         /// <summary>Bottom centre of its picture, in map pixels.</summary>
-        public Vector2 Base { get; init; }
-        public float Width { get; init; }
-        public float Height { get; init; }
+        public Vector2 Base { get; internal set; }
+        public float Width { get; internal set; }
+        public float Height { get; internal set; }
         public List<Node3D> Pivots { get; } = new();
         public Sprite3D? Shadow { get; set; }
         public bool SeeThrough { get; internal set; }
@@ -42,6 +43,7 @@ namespace Saganrpg.World
         {
             var node = new StandingThings { Name = "Standing", _look = look };
             node.AddTallTiles(map);
+            node.AddActors(map);
             return node;
         }
 
@@ -78,6 +80,106 @@ namespace Saganrpg.World
                 thing.Pivots.Add(pivot);
                 thing.Shadow = AddShadow(thing);
                 _things.Add(thing);
+            }
+        }
+
+        /// <summary>One thing per visible actor with a visible picture, except markers, the party and flat objects.</summary>
+        void AddActors(GameMap map)
+        {
+            var party = Game.Instance?.PartyActors;
+            foreach (var actor in map.Actors?.GetChildren().OfType<Node2D>() ?? Enumerable.Empty<Node2D>())
+            {
+                if (!actor.Visible || actor is AirshipObject or MapObject { LiesFlat: true }) continue;
+                if (actor is MapCharacter c && party != null && party.Contains(c)) continue;
+                var pic = Picture(actor);
+                if (pic == null) continue;
+                var thing = new StandingThing { Label = actor.Name, Source = actor, Base = pic.Value.Base, Width = pic.Value.Size.X, Height = pic.Value.Size.Y };
+                var pivot = new Node3D { Name = thing.Label };
+                pivot.AddChild(new Sprite3D
+                {
+                    Name = "Picture",
+                    PixelSize = 1,
+                    TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
+                    AlphaCut = SpriteBase3D.AlphaCutMode.Discard,
+                    Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
+                });
+                AddChild(pivot);
+                thing.Pivots.Add(pivot);
+                if (actor is not MapObject { HasOwnShadow: true }) thing.Shadow = AddShadow(thing);
+                Show(thing, pic.Value);
+                _things.Add(thing);
+            }
+        }
+
+        /// <summary>What an actor's picture is on the map right now.</summary>
+        readonly record struct Pic(Texture2D Texture, Rect2 Region, bool FlipH, Vector2 Size, Vector2 Base);
+
+        /// <summary>The actor's picture: its child "Sprite", else its first visible Sprite2D or AnimatedSprite2D; null when
+        /// there is none to show.</summary>
+        static Pic? Picture(Node2D actor)
+        {
+            Node2D? sprite = actor.GetNodeOrNull<Node2D>("Sprite");
+            if (sprite is not (Sprite2D or AnimatedSprite2D))
+                sprite = actor.GetChildren().OfType<Node2D>().FirstOrDefault(n => n is Sprite2D or AnimatedSprite2D && n.Visible);
+            if (sprite == null || !sprite.Visible) return null;
+
+            Texture2D? texture;
+            Rect2 region;
+            bool flip, centered;
+            Vector2 offset;
+            if (sprite is AnimatedSprite2D a)
+            {
+                if (a.SpriteFrames == null || !a.SpriteFrames.HasAnimation(a.Animation)
+                    || a.Frame >= a.SpriteFrames.GetFrameCount(a.Animation)) return null;
+                texture = a.SpriteFrames.GetFrameTexture(a.Animation, a.Frame);
+                region = default;
+                (flip, centered, offset) = (a.FlipH, a.Centered, a.Offset);
+            }
+            else
+            {
+                var s = (Sprite2D)sprite;
+                texture = s.Texture;
+                region = s.RegionEnabled ? s.RegionRect : default;
+                if (texture != null && (s.Hframes > 1 || s.Vframes > 1))
+                {
+                    var whole = region.Size == Vector2.Zero ? texture.GetSize() : region.Size;
+                    var cell = new Vector2(whole.X / s.Hframes, whole.Y / s.Vframes);
+                    region = new Rect2(region.Position + new Vector2(s.Frame % s.Hframes * cell.X, s.Frame / s.Hframes * cell.Y), cell);
+                }
+                (flip, centered, offset) = (s.FlipH, s.Centered, s.Offset);
+            }
+            if (texture == null) return null;
+            if (texture is AtlasTexture at && at.Atlas != null)
+            {
+                region = region.Size == Vector2.Zero ? at.Region : new Rect2(at.Region.Position + region.Position, region.Size);
+                texture = at.Atlas;
+            }
+            if (region.Size == Vector2.Zero) region = new Rect2(Vector2.Zero, texture.GetSize());
+            var size = region.Size;
+            var topLeft = actor.Position + sprite.Position + (centered ? -size / 2 : Vector2.Zero) + offset;
+            return new Pic(texture, region, flip, size, new Vector2(topLeft.X + size.X / 2, topLeft.Y + size.Y));
+        }
+
+        /// <summary>Puts a thing's pivot, picture and shadow where and as its picture now is.</summary>
+        static void Show(StandingThing thing, Pic pic)
+        {
+            thing.Base = pic.Base;
+            thing.Width = pic.Size.X;
+            thing.Height = pic.Size.Y;
+            var pivot = thing.Pivots[0];
+            pivot.Position = new Vector3(pic.Base.X, 0, pic.Base.Y);
+            var sprite = (Sprite3D)pivot.GetChild(0);
+            sprite.Texture = pic.Texture;
+            sprite.RegionEnabled = true;
+            sprite.RegionRect = pic.Region;
+            sprite.FlipH = pic.FlipH;
+            sprite.Position = new Vector3(0, pic.Size.Y / 2, 0);
+            if (thing.Shadow is { } shadow)
+            {
+                float w = 0.9f * pic.Size.X, d = w * 0.5f;
+                var tex = shadow.Texture;
+                shadow.Position = new Vector3(pic.Base.X, ShadowHeight, pic.Base.Y);
+                shadow.Scale = new Vector3(w / tex.GetWidth(), 1, d / tex.GetHeight());
             }
         }
 
@@ -119,8 +221,18 @@ namespace Saganrpg.World
         public void Sync(Vector3 camera, float shipX, float shipY, float altitude)
         {
             foreach (var thing in _things)
+            {
+                if (thing.Source != null)
+                {
+                    var pic = GodotObject.IsInstanceValid(thing.Source) && thing.Source.Visible ? Picture(thing.Source) : null;
+                    foreach (var pivot in thing.Pivots) pivot.Visible = pic != null;
+                    if (thing.Shadow != null) thing.Shadow.Visible = pic != null;
+                    if (pic == null) continue;
+                    Show(thing, pic.Value);
+                }
                 foreach (var pivot in thing.Pivots)
                     pivot.Rotation = new Vector3(0, Mathf.Atan2(camera.X - thing.Base.X, camera.Z - thing.Base.Y), 0);
+            }
         }
     }
 }
