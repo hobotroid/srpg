@@ -23,11 +23,14 @@ teeth, and its swooshes and his claw slashes are white edged with lavender, fadi
                                the idle; revving up, whirring harder and with a blur, in the attack)
     moon_pig           combat: a fast scuttle back and forth on busily alternating legs
 
-Placement: frames go into 48-px cells that are fully transparent and referenced by nothing (no region in
+Placement: new frames go only into rows below the original sheet. Its 2352 rows (the whole sheet before this
+script) are never written, since things the reference scan can't see use them too (weapon swings in
+data/items, tiles named in code); before it saves, the script checks they are byte for byte as it read them.
+Below them, frames go into 48-px cells that are fully transparent and referenced by nothing (no region in
 data/frames/*.tres or maps/*.tscn, no tile in a map's tile_map_data, no tile index in Ui/UiGraphics.cs), and
 into new rows at the bottom of the sheet when those run out. Cells used only by the combat/attack
 animations this script writes count as its own, so a rerun clears and refills them: running it twice gives
-byte-identical files. Existing pixels never change.
+byte-identical files.
 
 usage (from the repo root): python tools/art/enemy_frames.py
 """
@@ -45,6 +48,8 @@ FRAMES_DIR = 'data/frames'
 PREVIEW_DIR = 'docs/art/enemies'
 T = 48
 COLS = 17                      # 816 / 48
+ORIGINAL_H = 2352              # the sheet before this script, 49 rows: never written, the scan can't see every use
+ORIGINAL_ROWS = ORIGINAL_H // T
 OWN_ANIMS = ('combat', 'attack')
 PREVIEW_BG = (104, 106, 116)
 PREVIEW_SCALE = 2
@@ -1238,20 +1243,22 @@ def referenced_cells(own_ids):
 
 
 def allocate(sheet, used, own, sizes):
-    """Place blocks of (w, h) cells; returns the grown sheet and each block's top-left cell."""
+    """Place blocks of (w, h) cells below the original rows; returns the grown sheet and each block's top-left
+    cell."""
     H = sheet.shape[0]
     rows = H // T
     for r, c in own:
         sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = 0
-    # the sheet may shrink back to the last row anything still uses
+    # the sheet may shrink back to the last row anything still uses, but never into the original rows
     alpha = sheet[..., 3].reshape(rows, T, COLS, T).max(axis=(1, 3)) > 0
-    last = max([r for r in range(rows) if alpha[r].any()] + [r for r, _ in used])
-    free = {(r, c) for r in range(rows) for c in range(COLS) if not alpha[r, c] and (r, c) not in used}
+    last = max([ORIGINAL_ROWS - 1] + [r for r in range(rows) if alpha[r].any()] + [r for r, _ in used])
+    free = {(r, c) for r in range(ORIGINAL_ROWS, rows) for c in range(COLS)
+            if not alpha[r, c] and (r, c) not in used}
     placed = {}
     total_rows = last + 1
     for key, (bw, bh) in sizes:
         spot = None
-        r = 0
+        r = ORIGINAL_ROWS
         while spot is None:
             for c in range(COLS - bw + 1):
                 if all((rr, cc) in free or rr >= total_rows
@@ -1398,11 +1405,11 @@ STILLS = {'tvrtle': TVRTLE, 'chickitten': CHICK, 'chickitten_purple': CHICK_PURP
 
 def main():
     sheet = np.array(Image.open(SHEET).convert('RGBA'))
-    assert sheet.shape[1] == COLS * T
+    assert sheet.shape[1] == COLS * T and sheet.shape[0] >= ORIGINAL_H
+    original = sheet[:ORIGINAL_H].copy()
     used, own = referenced_cells(set(STILLS))
-    # the stills themselves are never this script's to clear
-    for r in STILLS.values():
-        own -= cells_of(r)
+    # the original rows (the stills among them) are never this script's to clear
+    own = {(r, c) for r, c in own if r >= ORIGINAL_ROWS}
     for r, c in own:
         sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = 0
 
@@ -1439,6 +1446,7 @@ def main():
             if f.img is not None:
                 f.rect = rects[f.img.tobytes() + bytes(str(f.img.shape), 'ascii')]
 
+    assert sheet[:ORIGINAL_H].tobytes() == original.tobytes(), 'the original rows of the sheet changed'
     Image.fromarray(sheet, 'RGBA').save(SHEET)
 
     by_id = {}

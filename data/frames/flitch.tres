@@ -14,157 +14,157 @@ filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_combat_0"]
 atlas = ExtResource("1_tiles")
-region = Rect2(288, 1392, 240, 288)
+region = Rect2(576, 2352, 240, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_combat_1"]
 atlas = ExtResource("1_tiles")
-region = Rect2(576, 2352, 240, 288)
+region = Rect2(576, 2640, 240, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_combat_2"]
 atlas = ExtResource("1_tiles")
-region = Rect2(576, 2640, 240, 288)
+region = Rect2(576, 2928, 240, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_combat_3"]
 atlas = ExtResource("1_tiles")
-region = Rect2(576, 2928, 240, 288)
+region = Rect2(576, 3216, 240, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_combat_4"]
 atlas = ExtResource("1_tiles")
-region = Rect2(576, 3216, 240, 288)
+region = Rect2(576, 3504, 240, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_combat_5"]
 atlas = ExtResource("1_tiles")
-region = Rect2(576, 3504, 240, 288)
+region = Rect2(576, 3792, 240, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_combat_6"]
 atlas = ExtResource("1_tiles")
-region = Rect2(576, 3792, 240, 288)
+region = Rect2(576, 4080, 240, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_combat_7"]
 atlas = ExtResource("1_tiles")
-region = Rect2(576, 4080, 240, 288)
+region = Rect2(576, 4368, 240, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_combat_8"]
 atlas = ExtResource("1_tiles")
-region = Rect2(576, 4368, 240, 288)
+region = Rect2(576, 4656, 240, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_combat_9"]
 atlas = ExtResource("1_tiles")
-region = Rect2(576, 4656, 240, 288)
+region = Rect2(288, 4944, 240, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_combat_10"]
 atlas = ExtResource("1_tiles")
-region = Rect2(0, 4944, 240, 288)
+region = Rect2(528, 4944, 240, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_combat_11"]
 atlas = ExtResource("1_tiles")
-region = Rect2(240, 4944, 240, 288)
+region = Rect2(0, 5232, 240, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_0"]
 atlas = ExtResource("1_tiles")
-region = Rect2(0, 1392, 288, 288)
+region = Rect2(0, 2352, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_1"]
 atlas = ExtResource("1_tiles")
-region = Rect2(0, 2352, 288, 288)
+region = Rect2(288, 2352, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_2"]
 atlas = ExtResource("1_tiles")
-region = Rect2(288, 2352, 288, 288)
+region = Rect2(0, 2640, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_3"]
 atlas = ExtResource("1_tiles")
-region = Rect2(0, 2640, 288, 288)
+region = Rect2(288, 2640, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_4"]
 atlas = ExtResource("1_tiles")
-region = Rect2(288, 2640, 288, 288)
+region = Rect2(0, 2928, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_5"]
 atlas = ExtResource("1_tiles")
-region = Rect2(0, 2928, 288, 288)
+region = Rect2(288, 2928, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_6"]
 atlas = ExtResource("1_tiles")
-region = Rect2(288, 2928, 288, 288)
+region = Rect2(0, 3216, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_7"]
 atlas = ExtResource("1_tiles")
-region = Rect2(0, 3216, 288, 288)
+region = Rect2(288, 3216, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_8"]
 atlas = ExtResource("1_tiles")
-region = Rect2(288, 3216, 288, 288)
+region = Rect2(0, 3504, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_9"]
 atlas = ExtResource("1_tiles")
-region = Rect2(0, 3504, 288, 288)
+region = Rect2(288, 3504, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_10"]
 atlas = ExtResource("1_tiles")
-region = Rect2(288, 3504, 288, 288)
+region = Rect2(0, 3792, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_11"]
 atlas = ExtResource("1_tiles")
-region = Rect2(0, 3792, 288, 288)
+region = Rect2(288, 3792, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_12"]
 atlas = ExtResource("1_tiles")
-region = Rect2(288, 3792, 288, 288)
+region = Rect2(0, 4080, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_13"]
 atlas = ExtResource("1_tiles")
-region = Rect2(0, 4080, 288, 288)
+region = Rect2(288, 4080, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_14"]
 atlas = ExtResource("1_tiles")
-region = Rect2(288, 4080, 288, 288)
+region = Rect2(0, 4368, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_15"]
 atlas = ExtResource("1_tiles")
-region = Rect2(0, 4368, 288, 288)
+region = Rect2(288, 4368, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_16"]
 atlas = ExtResource("1_tiles")
-region = Rect2(288, 4368, 288, 288)
+region = Rect2(0, 4656, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_17"]
 atlas = ExtResource("1_tiles")
-region = Rect2(0, 4656, 288, 288)
+region = Rect2(288, 4656, 288, 288)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_flitch_attack_18"]
 atlas = ExtResource("1_tiles")
-region = Rect2(288, 4656, 288, 288)
+region = Rect2(0, 4944, 288, 288)
 filter_clip = true
 
 [resource]
