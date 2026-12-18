@@ -790,16 +790,28 @@ namespace Saganrpg.Tools
             for (int i = 0; i < ticks; i++) flight.SimulateTick(true, false, false, false, false, false);
         }
 
+        /// <summary>Flies forward and returns the closest the airship came to <paramref name="at"/>, and the lowest Y it reached.</summary>
+        static (float Closest, float MinY) FlyAt(FlightScreen flight, Vector2 at, int ticks)
+        {
+            float closest = float.MaxValue, minY = flight.Model.Y;
+            for (int i = 0; i < ticks; i++)
+            {
+                flight.SimulateTick(true, false, false, false, false, false);
+                closest = Mathf.Min(closest, new Vector2(flight.Model.X, flight.Model.Y).DistanceTo(at));
+                minY = Mathf.Min(minY, flight.Model.Y);
+            }
+            return (closest, minY);
+        }
+
         void ShipBlocksTheAirship()
         {
             var flight = TakeOff(ShipPlace.Overworld);
             if (flight == null) return;
             flight.TestPlace(1128, 1200);
-            Forward(flight, 60);
-            var m = flight.Model;
-            Check(m.Y < 1200, $"the airship never moved: {m.X},{m.Y}");
-            float d = new Vector2(m.X, m.Y).DistanceTo(new Vector2(1128, 912));
-            Check(d >= 182, $"the airship got {d} from the ship");
+            var (closest, minY) = FlyAt(flight, new Vector2(1128, 912), 60);
+            Check(flight.Model.Y < 1200, $"the airship never moved: {flight.Model.X},{flight.Model.Y}");
+            Check(closest >= 182, $"the airship got {closest} from the ship");
+            Check(minY >= 912, $"the airship got past the ship, to Y {minY}");
         }
 
         void BigTreeBlocksLowNotHigh()
@@ -807,9 +819,9 @@ namespace Saganrpg.Tools
             var flight = TakeOff(ShipPlace.Overworld);
             if (flight == null) return;
             flight.TestPlace(984, 700);
-            Forward(flight, 60);
-            float d = new Vector2(flight.Model.X, flight.Model.Y).DistanceTo(new Vector2(984, 336));
-            Check(d >= 134, $"low, the airship got {d} from the big tree");
+            var (closest, minY) = FlyAt(flight, new Vector2(984, 336), 60);
+            Check(closest >= 134, $"low, the airship got {closest} from the big tree");
+            Check(minY >= 336, $"low, the airship got past the big tree, to Y {minY}");
             flight.TestPlace(984, 700, 0, 400);
             Forward(flight, 60);
             Check(flight.Model.Y < 336, $"high, the airship stopped at {flight.Model.Y}");
