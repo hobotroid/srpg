@@ -54,7 +54,9 @@ namespace Saganrpg.Tools
             Run(nameof(OverlayShowsLogAndStatus), OverlayShowsLogAndStatus);
             Run(nameof(WarpListsEveryMap), WarpListsEveryMap);
             Run(nameof(FightListHasEveryEnemyAndGroup), FightListHasEveryEnemyAndGroup);
+            Run(nameof(FightLabelsAreDistinct), FightLabelsAreDistinct);
             Run(nameof(FightChoiceStartsThatFight), FightChoiceStartsThatFight);
+            Run(nameof(EveryFightChoiceStartsAndWins), EveryFightChoiceStartsAndWins);
             Run(nameof(FightCancelRestoresTheMaps), FightCancelRestoresTheMaps);
             Run(nameof(MenuFightRemovesNoNpc), MenuFightRemovesNoNpc);
             Run(nameof(SecondRequestWhileTransitionIgnored), SecondRequestWhileTransitionIgnored);
@@ -239,6 +241,54 @@ namespace Saganrpg.Tools
             Check(screen.CurrentBox == screen.Box("fights") && screen.Box("fights").Visible && !screen.Box("maps").Visible, "the fight list is not the box showing");
             Check(screen.Box("fights").ItemLabels.SequenceEqual(labels), $"box shows {string.Join(" | ", screen.Box("fights").ItemLabels)}");
         }
+
+        /// <summary>Two entries can share a name (the two Chickittens), so no two labels may read the same, and a group
+        /// of both says both ids.</summary>
+        void FightLabelsAreDistinct()
+        {
+            var labels = DebugScreen.FightChoices().Select(c => c.Label).ToList();
+            foreach (var dup in labels.GroupBy(l => l).Where(g => g.Count() > 1))
+                Fail($"fight label '{dup.Key}' appears {dup.Count()} times");
+            var both = labels.FirstOrDefault(l => l.StartsWith("mode7: ") && l.Contains("(chickitten)") && l.Contains("(chickitten_purple)"));
+            Check(both != null, $"no mode7 label names both Chickitten ids: {string.Join(" | ", labels.Where(l => l.StartsWith("mode7")))}");
+            Check(labels.Contains("mode7: TVrtle, TVrtle"), "a name that is not shared gained an id");
+        }
+
+        /// <summary>Every entry of the fight list (every enemy alone, every map group) starts a fight of exactly its
+        /// enemies, in order, and "Win now" wins it: the win dialog, then the map with input free and no NPC removed.</summary>
+        void EveryFightChoiceStartsAndWins()
+        {
+            DebugKeys.ForceDebugBuild = true;
+            var choices = DebugScreen.FightChoices();
+            Check(choices.Count >= 8, $"{choices.Count} fight choices");
+            foreach (var (label, enemies) in choices)
+            {
+                OpenFightList(out var list);
+                PickFight(list, label);
+                var s = _game.CurrentScreen as CombatScreen;
+                Check(s != null, $"'{label}': screen {_game.CurrentScreen?.GetType().Name}");
+                if (s == null) return;
+                var ids = Views(s)
+                    .Where(v => v.Combatant.Side == Saganrpg.Core.Combat.Side.Enemy).OrderBy(v => v.Combatant.Slot)
+                    .Select(v => v.Combatant.Id).ToArray();
+                Check(ids.SequenceEqual(enemies.Select(e => e.Id)), $"'{label}': fight is [{string.Join(",", ids)}], expected [{string.Join(",", enemies.Select(e => e.Id))}]");
+                s.Press("debug_overlay");
+                var box = s.Box("debug");
+                Check(box.Select(box.ItemLabels.ToList().IndexOf("Win now")), $"'{label}': no Win now");
+                s.Press("accept");
+                var dialog = _game.CurrentScreen as DialogBox;
+                Check(dialog != null && dialog.Text == "You've done it!", $"'{label}': after Win now: {_game.CurrentScreen?.GetType().Name} {dialog?.Text}");
+                dialog?.Press("accept");
+                (_game.CurrentScreen as DialogBox)?.Press("accept");
+                Check(_game.CurrentScreen == null, $"'{label}': screen after the win: {_game.CurrentScreen?.GetType().Name}");
+                _player.SimulateTick(null);
+                Check(!_game.InputLocked, $"'{label}': input still locked after the win");
+                Check(_game.DefeatedNpcs.Count == 0, $"'{label}': DefeatedNpcs [{string.Join(",", _game.DefeatedNpcs)}]");
+            }
+        }
+
+        static IEnumerable<CombatantView> Views(Node n) =>
+            n.GetChildren().SelectMany(c => c is CombatantView v ? new[] { v } : Views(c));
 
         void FightChoiceStartsThatFight()
         {

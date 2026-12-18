@@ -42,14 +42,20 @@ namespace Saganrpg.Ui
         public static List<(string Label, CharacterData[] Enemies)> FightChoices()
         {
             var singles = new List<(string Label, CharacterData[] Enemies)>();
+            var all = new List<CharacterData>();
             foreach (var file in DirAccess.GetFilesAt("res://data/characters"))
             {
                 var f = file.EndsWith(".remap") ? file[..^".remap".Length] : file;
                 if (!f.EndsWith(".tres")) continue;
                 var c = GD.Load<CharacterData>("res://data/characters/" + f);
-                if (c != null && c.Type is "random" or "boss" or "townsman")
-                    singles.Add(($"{c.FullName} ({c.Id})", new[] { c }));
+                if (c != null) all.Add(c);
             }
+            // A name shared by two characters (the two Chickittens) also shows the id wherever it is used.
+            var shared = all.GroupBy(c => c.FullName).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
+            string Member(CharacterData c) => shared.Contains(c.FullName) ? $"{c.FullName} ({c.Id})" : c.FullName;
+            foreach (var c in all)
+                if (c.Type is "random" or "boss" or "townsman")
+                    singles.Add(($"{c.FullName} ({c.Id})", new[] { c }));
             singles.Sort((a, b) => string.CompareOrdinal(a.Label, b.Label));
 
             var choices = singles;
@@ -62,7 +68,7 @@ namespace Saganrpg.Ui
                 {
                     if (node is GameMap gm)
                         foreach (var group in gm.EncounterGroupsOrSingle())
-                            choices.Add(($"{map}: {string.Join(", ", group.Select(e => e.FullName))}", group.ToArray()));
+                            choices.Add(($"{map}: {string.Join(", ", group.Select(Member))}", group.ToArray()));
                 }
                 finally { node.Free(); }
             }
