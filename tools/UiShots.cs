@@ -58,7 +58,9 @@ namespace Saganrpg.Tools
             await DebugOverlay();
             await Widescreen();
             await Bosses();
+            await BossDepth();
             await Enemies();
+            await Mode7Groups();
         }
 
         static readonly string[] EnemyIds = { "tvrtle", "chickitten", "chickitten_purple", "dogs", "maymum", "flitch", "moon_pig" };
@@ -92,6 +94,66 @@ namespace Saganrpg.Tools
                         await Save($"enemy-{id}-attack.png");
                         await Wait(seconds);
                     }
+                    _game.CloseScreen();
+                }
+            }
+            finally
+            {
+                if (_game.CurrentScreen != null) _game.CloseScreen();
+                _game.NewGame();
+                await AtWindowSize(Game.BaseView);
+                player.SimulateTick(null);
+            }
+        }
+
+        /// <summary>The party just above Flitch's base (partly behind his art) and just below it (in front), 16:9:
+        /// <c>boss-depth-behind.png</c>, <c>boss-depth-front.png</c>.</summary>
+        async Task BossDepth()
+        {
+            var player = _main.GetNode<PlayerController>("PlayerController");
+            try
+            {
+                await AtWindowSize(new Vector2I(1706, 960));
+                _game.NewGame();
+                _game.ChangeMap("test");
+                var spawn = _game.CurrentMap!.Actors!.GetNode<NpcSpawn>("Npc_flitch");
+                var rect = spawn.BlockerRect;
+                var f = _game.Leader!.FeetLocal;
+                int x = rect.X + rect.W / 2 - (f.X + f.W / 2);
+                _game.PlaceParty(new Vector2I(x, rect.Y - (f.Y + f.H) - 2), Saganrpg.Core.Direction.Down);
+                player.SimulateTick(null);
+                await Wait(0.3);
+                await Save("boss-depth-behind.png");
+                _game.PlaceParty(new Vector2I(x, rect.Y + rect.H - f.Y + 2), Saganrpg.Core.Direction.Up);
+                player.SimulateTick(null);
+                await Wait(0.3);
+                await Save("boss-depth-front.png");
+            }
+            finally
+            {
+                _game.NewGame();
+                await AtWindowSize(Game.BaseView);
+                player.SimulateTick(null);
+            }
+        }
+
+        /// <summary>Each of mode7's random groups as a fight at 16:9: <c>mode7-group-&lt;n&gt;.png</c>.</summary>
+        async Task Mode7Groups()
+        {
+            var player = _main.GetNode<PlayerController>("PlayerController");
+            var map = GD.Load<PackedScene>("res://maps/mode7.tscn").Instantiate<GameMap>();
+            System.Collections.Generic.List<System.Collections.Generic.IReadOnlyList<CharacterData>> groups;
+            try { groups = map.EncounterGroupsOrSingle().ToList(); }
+            finally { map.Free(); }
+            try
+            {
+                await AtWindowSize(new Vector2I(1706, 960));
+                for (int g = 0; g < groups.Count; g++)
+                {
+                    _game.NewGame();
+                    OpenFight(groups[g].ToArray());
+                    await Wait(0.3);
+                    await Save($"mode7-group-{g}.png");
                     _game.CloseScreen();
                 }
             }
