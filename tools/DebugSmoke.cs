@@ -211,9 +211,9 @@ namespace Saganrpg.Tools
         /// <summary>Picks the entry labelled <paramref name="label"/> in the open maps box and accepts it.</summary>
         void PickFight(DebugScreen screen, string label)
         {
-            var maps = screen.Box("maps");
-            int i = maps.ItemLabels.ToList().IndexOf(label);
-            Check(i >= 0 && maps.Select(i), $"fight '{label}' in the list");
+            var fights = screen.Box("fights");
+            int i = fights.ItemLabels.ToList().IndexOf(label);
+            Check(i >= 0 && fights.Select(i), $"fight '{label}' in the list");
             screen.Press("accept");
         }
 
@@ -236,7 +236,8 @@ namespace Saganrpg.Tools
             Check(singles.SequenceEqual(singles.OrderBy(l => l, StringComparer.Ordinal)), "single enemies not sorted by label");
             // the screen shows the same list after accepting Fight...
             OpenFightList(out var screen);
-            Check(screen.Box("maps").ItemLabels.SequenceEqual(labels), $"box shows {string.Join(" | ", screen.Box("maps").ItemLabels)}");
+            Check(screen.CurrentBox == screen.Box("fights") && screen.Box("fights").Visible && !screen.Box("maps").Visible, "the fight list is not the box showing");
+            Check(screen.Box("fights").ItemLabels.SequenceEqual(labels), $"box shows {string.Join(" | ", screen.Box("fights").ItemLabels)}");
         }
 
         void FightChoiceStartsThatFight()
@@ -254,7 +255,7 @@ namespace Saganrpg.Tools
             OpenFightList(out var screen);
             var maps = screen.Box("maps");
             screen.Press("cancel");
-            Check(_game.CurrentScreen == screen, "cancel closed the screen instead of going back");
+            Check(_game.CurrentScreen == screen && screen.CurrentBox == maps && maps.Visible && !screen.Box("fights").Visible, "cancel closed the screen instead of going back");
             Check(maps.ItemLabels.Count == 2 + MapList.Names.Length && maps.ItemLabels[1] == DebugScreen.FightLabel, $"maps after cancel: {string.Join(",", maps.ItemLabels)}");
             screen.Press("cancel");
             Check(_game.CurrentScreen == null, "second cancel did not close");

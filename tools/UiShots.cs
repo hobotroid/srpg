@@ -166,6 +166,15 @@ namespace Saganrpg.Tools
                 if (_game.CurrentScreen is not DebugScreen) { Fail("the overlay didn't open"); return; }
                 await Wait(0.5);
                 await Save("debug.png");
+                var screen = (DebugScreen)_game.CurrentScreen!;
+                screen.Box("maps").Select(1);
+                screen.Press("accept");
+                var labels = screen.Box("fights").ItemLabels;
+                int longest = 0;
+                for (int i = 1; i < labels.Count; i++) if (labels[i].Length > labels[longest].Length) longest = i;
+                screen.Box("fights").Select(longest);
+                await Wait(0.5);
+                await Save("debug-fights.png");
             }
             finally
             {

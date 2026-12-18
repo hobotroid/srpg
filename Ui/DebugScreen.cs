@@ -16,6 +16,8 @@ namespace Saganrpg.Ui
         public static readonly Rect2I StatusRect = new(200, 10, 430, 70);
         public static readonly Rect2I LogRect = new(200, 90, 430, 380);
         public const int LogLines = 12;
+        /// <summary>The fight list's own box: wide enough for the longest group label, over the status and log while it shows.</summary>
+        public static readonly Rect2I FightsRect = new(10, 10, 620, 460);
 
         public static DebugScreen Create()
         {
@@ -25,6 +27,7 @@ namespace Saganrpg.Ui
             s.AddBox("log", LogRect, MenuLayout.Vertical);
 
             s.ShowMaps();
+            s.AddBox("fights", FightsRect, MenuLayout.Vertical).Visible = false;
             maps.DefaultCancel = s.Close;
             s.SwitchBox("maps");
             return s;
@@ -83,22 +86,30 @@ namespace Saganrpg.Ui
         /// <summary>Replaces the maps box's items with the fight choices; cancel brings the maps back.</summary>
         void ShowFights()
         {
-            var maps = Box("maps");
-            maps.Clear();
+            var fights = Box("fights");
+            fights.Clear();
             foreach (var (label, enemies) in FightChoices())
             {
                 var e = enemies;
-                maps.AddMenuText(label, () => Fight(e), BackToMaps);
+                fights.AddMenuText(label, () => Fight(e), BackToMaps);
             }
-            maps.DefaultCancel = BackToMaps;
+            fights.DefaultCancel = BackToMaps;
+            ShowOnly("fights");
+        }
+
+        /// <summary>Shows the fight list (hiding the other boxes) or the maps, status and log.</summary>
+        void ShowOnly(string box)
+        {
+            bool fights = box == "fights";
+            Box("fights").Visible = fights;
+            foreach (var n in new[] { "maps", "status", "log" }) Box(n).Visible = !fights;
+            SwitchBox(box);
         }
 
         void BackToMaps()
         {
-            ShowMaps();
-            var maps = Box("maps");
-            maps.DefaultCancel = Close;
-            maps.Select(1);
+            ShowOnly("maps");
+            Box("maps").Select(1);
         }
 
         void Fight(CharacterData[] enemies)
