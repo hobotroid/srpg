@@ -340,7 +340,7 @@ namespace Saganrpg.Tools
                 }
                 GD.Print($"reach {mapName} (arrival {arrival ?? "start"} at {Leader.PixelPos}): {reach.Visited.Count} spots, portals [{string.Join(",", reach.Portals.OfType<Portal>().Select(p => p.Id))}]");
             }
-            var missing = MapList.Names.Where(m => !touched.ContainsKey(m)).ToList();
+            var missing = MapList.Names.Where(m => !touched.ContainsKey(m) && !MapList.DebugOnly.Contains(m)).ToList();
             Check(missing.Count == 0, $"maps not reachable on foot from plane2: [{string.Join(",", missing)}]");
             foreach (var (mapName, ids) in touched)
             {

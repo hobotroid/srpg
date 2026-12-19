@@ -51,6 +51,9 @@ namespace Saganrpg.World
 
         public Node2D? Actors => GetNodeOrNull<Node2D>(ActorsNodeName);
 
+        /// <summary>The pre-rendered world area this map is made of, if it is one (the new overworld).</summary>
+        public WorldArea? Area => GetNodeOrNull<WorldArea>(WorldArea.NodeName);
+
         /// <summary>Runtime collision; filled by <see cref="Activate"/>.</summary>
         public CollisionWorld Collision { get; } = new();
 
@@ -63,12 +66,14 @@ namespace Saganrpg.World
 
         IEnumerable<MapObject> MapObjects => Actors?.GetChildren().OfType<MapObject>() ?? Enumerable.Empty<MapObject>();
 
-        /// <summary>Make the map playable: register blockers (collidable layer cells, the map border, every
-        /// map object), spawn NPC characters and add the background.</summary>
+        /// <summary>Make the map playable: lay out its world area (if any), register blockers (collidable layer cells, the
+        /// map border, every map object), spawn NPC characters and add the background.</summary>
         public void Activate()
         {
             if (_active) return;
             _active = true;
+
+            Area?.Activate(this);
 
             foreach (var name in CollidableLayers)
             {

@@ -42,4 +42,4 @@ dotnet build Saganrpg.csproj
 $GODOT --headless --path . res://tools/VerifyData.tscn
 ```
 
-The other check scenes are `ImportSmoke`, `WalkSmoke`, `UiSmoke`, `CombatSmoke`, `FlightSmoke` and `DebugSmoke`. `ShutdownSmoke` checks that quitting doesn't crash: it can only fail by the process dying, so run it in a loop and check every exit code is 0 (also with `-- --late`). `UiShots` saves screenshots (`-- --out <dir>`) and needs a window, so run it without `--headless`.
+The other check scenes are `ImportSmoke`, `WalkSmoke`, `UiSmoke`, `CombatSmoke`, `FlightSmoke`, `DebugSmoke`, `ShipSmoke` and `WorldSmoke`. `ShutdownSmoke` checks that quitting doesn't crash: it can only fail by the process dying, so run it in a loop and check every exit code is 0 (also with `-- --late`). `UiShots` saves screenshots (`-- --out <dir>`) and needs a window, so run it without `--headless`. `WorldShots` does the same for the new overworld, walking and flying (flat and with raised land).

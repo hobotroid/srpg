@@ -169,7 +169,7 @@ namespace Saganrpg.Tools
             string expected = string.Join("\n", Enumerable.Range(3, 12).Select(i => $"line {i}"));
             Check(screen.Box("log").BodyText == expected, $"log '{screen.Box("log").BodyText}'");
             var p = _game.Leader!.PixelPos;
-            string status = $"map mode7  pos {p.X},{p.Y}  encounter {_game.Encounters.Count}/{_game.Encounters.Threshold}  fights on  locked True";
+            string status = $"map mode7  pos {p.X},{p.Y}  encounter {_game.Encounters.Count}/{_game.Encounters.Threshold}  fights on  raised land off  locked True";
             Check(screen.Box("status").BodyText == status, $"status '{screen.Box("status").BodyText}', expected '{status}'");
             Check(_game.Encounters.Threshold is >= 100 and <= 199, $"threshold {_game.Encounters.Threshold}");
             DebugLog.Clear();
@@ -188,7 +188,8 @@ namespace Saganrpg.Tools
             var expected = MapList.Names.OrderBy(n => n, StringComparer.Ordinal).ToList();
             expected.Insert(0, DebugScreen.FightLabel);              // then the Fight... entry
             expected.Insert(0, DebugScreen.RandomFightsLabel(true)); // the switch comes first, then every map
-            expected.Add("Power the ship");                          // and the ship's switch last
+            expected.Add("Power the ship");                          // then the ship's switch
+            expected.Add(DebugScreen.RaisedLandLabel(false));        // and the raised-land switch last
             Check(expected.Contains("ship"), "ship is not in the map list");
             Check(maps.ItemLabels.SequenceEqual(expected), $"maps {string.Join(",", maps.ItemLabels)}");
             Check(screen.CurrentBox == maps, "maps box is not current");
@@ -309,7 +310,7 @@ namespace Saganrpg.Tools
             var maps = screen.Box("maps");
             screen.Press("cancel");
             Check(_game.CurrentScreen == screen && screen.CurrentBox == maps && maps.Visible && !screen.Box("fights").Visible, "cancel closed the screen instead of going back");
-            Check(maps.ItemLabels.Count == 3 + MapList.Names.Length && maps.ItemLabels[1] == DebugScreen.FightLabel, $"maps after cancel: {string.Join(",", maps.ItemLabels)}");
+            Check(maps.ItemLabels.Count == 4 + MapList.Names.Length && maps.ItemLabels[1] == DebugScreen.FightLabel, $"maps after cancel: {string.Join(",", maps.ItemLabels)}");
             screen.Press("cancel");
             Check(_game.CurrentScreen == null, "second cancel did not close");
         }

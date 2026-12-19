@@ -75,7 +75,8 @@ namespace Saganrpg.Ui
             return choices;
         }
 
-        /// <summary>Fills the maps box: the random-fights switch, Fight..., then every map to warp to.</summary>
+        /// <summary>Fills the maps box: the random-fights switch, Fight..., every map to warp to, then the ship's power and the
+        /// raised-land switch.</summary>
         void ShowMaps()
         {
             var maps = Box("maps");
@@ -88,6 +89,7 @@ namespace Saganrpg.Ui
                 maps.AddMenuText(n, () => Warp(n), Close);
             }
             maps.AddMenuText(PowerShipLabel(Game.Instance?.ShipPowered ?? false), PowerTheShip, Close);
+            maps.AddMenuText(RaisedLandLabel(Game.Instance?.RaisedLand ?? false), ToggleRaisedLand, Close);
         }
 
         /// <summary>Replaces the maps box's items with the fight choices; cancel brings the maps back.</summary>
@@ -156,7 +158,7 @@ namespace Saganrpg.Ui
         {
             var pos = game.Leader?.PixelPos ?? default;
             return $"map {game.CurrentMap?.MapName}  pos {pos.X},{pos.Y}  encounter {game.Encounters.Count}/{game.Encounters.Threshold}"
-                + $"  fights {(game.RandomFights ? "on" : "off")}  locked {game.InputLocked}";
+                + $"  fights {(game.RandomFights ? "on" : "off")}  raised land {(game.RaisedLand ? "on" : "off")}  locked {game.InputLocked}";
         }
 
         /// <summary>The first item of the maps box: the random-fights switch.</summary>
@@ -183,7 +185,21 @@ namespace Saganrpg.Ui
             game.CurrentMap?.ApplyShipLighting();
             DebugLog.Write("Ship powered");
             var maps = Box("maps");
-            maps.SetItemText(maps.ItemLabels.Count - 1, PowerShipLabel(true));
+            maps.SetItemText(maps.ItemLabels.Count - 2, PowerShipLabel(true));
+            Refresh();
+        }
+
+        /// <summary>The last item of the maps box: whether the airship's view raises the new world's land (cliffs, mesas, the
+        /// climb stand up) or lays it flat. Standing things are billboards either way.</summary>
+        public static string RaisedLandLabel(bool on) => on ? "Raised land: on" : "Raised land: off";
+
+        void ToggleRaisedLand()
+        {
+            var game = Game.Instance!;
+            game.RaisedLand = !game.RaisedLand;
+            DebugLog.Write($"Raised land {(game.RaisedLand ? "on" : "off")} (the airship's view of the new world)");
+            var maps = Box("maps");
+            maps.SetItemText(maps.ItemLabels.Count - 1, RaisedLandLabel(game.RaisedLand));
             Refresh();
         }
 

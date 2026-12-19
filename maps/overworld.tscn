@@ -1,0 +1,39 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://World/GameMap.cs" id="1_map"]
+[ext_resource type="Script" path="res://World/WorldArea.cs" id="2_area"]
+[ext_resource type="Resource" path="res://assets/world/lumen/area.tres" id="3_data"]
+[ext_resource type="Script" path="res://World/Objects/AirshipObject.cs" id="4_airship"]
+[ext_resource type="Texture2D" path="res://assets/tileset.png" id="5_tiles"]
+[ext_resource type="Script" path="res://World/Objects/PlayerStart.cs" id="6_start"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_airship"]
+atlas = ExtResource("5_tiles")
+region = Rect2(0, 384, 48, 48)
+filter_clip = true
+
+[node name="overworld" type="Node2D"]
+script = ExtResource("1_map")
+MapName = "overworld"
+PixelSize = Vector2i(4800, 5760)
+
+[node name="WorldArea" type="Node2D" parent="."]
+script = ExtResource("2_area")
+Data = ExtResource("3_data")
+
+[node name="Actors" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="PlayerStart" type="Node2D" parent="Actors"]
+position = Vector2(2276, 4830)
+script = ExtResource("6_start")
+Size = Vector2i(48, 48)
+
+[node name="Airship" type="Node2D" parent="Actors"]
+position = Vector2(2200, 4900)
+script = ExtResource("4_airship")
+Size = Vector2i(48, 48)
+
+[node name="Sprite" type="Sprite2D" parent="Actors/Airship"]
+texture = SubResource("AtlasTexture_airship")
+centered = false

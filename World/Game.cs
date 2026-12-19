@@ -237,6 +237,10 @@ namespace Saganrpg.World
 
         /// <summary>Debug menu switch: false stops walking from starting random fights. A new game leaves it as it was.</summary>
         public bool RandomFights { get; set; } = true;
+        /// <summary>Debug: the airship's view of a pre-rendered world area raises the land by its height map (cliffs, mesas, the
+        /// climb stand up), instead of laying the map flat. Standing things are billboards either way. Off by default; kept
+        /// across NewGame.</summary>
+        public bool RaisedLand { get; set; }
 
         void StartMusic()
         {

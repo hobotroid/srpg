@@ -23,10 +23,12 @@ namespace Saganrpg.Core.World
         public float Heading { get; private set; }
         public float Altitude { get; private set; } = MinAltitude;
 
-        public FlightModel(float x, float y, int mapWidth, int mapHeight)
+        public FlightModel(float x, float y, int mapWidth, int mapHeight, float heading = 0, float altitude = MinAltitude)
         {
             X = x;
             Y = y;
+            Heading = heading;
+            Altitude = altitude;
             _mapWidth = mapWidth;
             _mapHeight = mapHeight;
         }
