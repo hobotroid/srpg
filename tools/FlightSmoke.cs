@@ -77,6 +77,7 @@ namespace Saganrpg.Tools
             Run(nameof(BigTreeBlocksLowNotHigh), BigTreeBlocksLowNotHigh);
             Run(nameof(TakeoffInsideCanLeave), TakeoffInsideCanLeave);
             Run(nameof(ThingInTheWayTurnsSeeThrough), ThingInTheWayTurnsSeeThrough);
+            Run(nameof(ShipPictureBlendsItsShadow), ShipPictureBlendsItsShadow);
             Run(nameof(CutOutsStandInFlight), CutOutsStandInFlight);
             Run(nameof(CrossedLookCrossesTreesAndShip), CrossedLookCrossesTreesAndShip);
             Run(nameof(ToggleLookFlipsAndRebuilds), ToggleLookFlipsAndRebuilds);
@@ -634,10 +635,10 @@ namespace Saganrpg.Tools
             var tiles = flight.Standing.Things.Where(t => t.Source == null).ToList();
             Check(tiles.Count == 16, $"{tiles.Count} tile things, want 16");
             StandingThing? Find(Vector2 at) => tiles.FirstOrDefault(t => t.Base == at);
-            var castle = Find(new Vector2(984, 336));
-            Check(castle != null && castle.Width == 240 && castle.Height == 288, "castle thing wrong or missing");
-            var tree = Find(new Vector2(456, 192));
-            Check(tree != null && tree.Height == 96, "tree thing wrong or missing");
+            var bigTree = Find(new Vector2(984, 336));
+            Check(bigTree != null && bigTree.Width == 240 && bigTree.Height == 288, "big tree thing wrong or missing");
+            var castle = Find(new Vector2(456, 192));
+            Check(castle != null && castle.Height == 96, "castle thing wrong or missing");
             var small = Find(new Vector2(264, 96));
             Check(small != null && small.Height == 48, "single-tile thing wrong or missing");
             foreach (var t in tiles)
@@ -859,6 +860,22 @@ namespace Saganrpg.Tools
             Check(!tree.SeeThrough, "the big tree is still see-through far away");
             Check(Sprites(tree).All(s => s.Modulate.A == 1 && s.AlphaCut == SpriteBase3D.AlphaCutMode.Discard),
                 "the big tree's sprites didn't go back to solid");
+        }
+
+        void ShipPictureBlendsItsShadow()
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            static IEnumerable<Sprite3D> Pics(StandingThing t) => t.Pivots.SelectMany(p => p.GetChildren().OfType<Sprite3D>());
+            var ship = flight.Standing.Things.FirstOrDefault(t => t.Source is ShipObject);
+            Check(ship != null, "no ship thing");
+            if (ship == null) return;
+            var want = SpriteBase3D.AlphaCutMode.OpaquePrepass;
+            Check(ship.SolidCut == want && Pics(ship).All(s => s.AlphaCut == want), "the ship's picture isn't built with OpaquePrepass");
+            StandingThings.SetSeeThrough(ship, true);
+            Check(Pics(ship).All(s => s.AlphaCut == SpriteBase3D.AlphaCutMode.Disabled), "see-through didn't disable the cut");
+            StandingThings.SetSeeThrough(ship, false);
+            Check(Pics(ship).All(s => s.AlphaCut == want), "after see-through the ship isn't back to OpaquePrepass");
         }
 
         /// <summary>Tiles painted on grass stand up as their cut-out pictures; other tall tiles keep the tileset region; the

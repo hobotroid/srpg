@@ -34,7 +34,7 @@ namespace Saganrpg.Core.World
             Altitude = Math.Clamp(altitude, MinAltitude, MaxAltitude);
         }
 
-        /// <summary>Turn, climb, then move. The move is refused whole when it ends within the airship radius of an
+        /// <summary>Turn, climb (refused when it would drop onto a tall thing), then move. The move is refused whole when it ends within the airship radius of an
         /// obstacle that reaches the airship and is closer to it than before; turning and climbing still apply.</summary>
         public void Tick(bool forward, bool back, bool left, bool right, bool up, bool down,
             IReadOnlyList<FlightObstacle>? obstacles = null)
@@ -42,9 +42,18 @@ namespace Saganrpg.Core.World
             if (left) Heading -= TurnRate;
             if (right) Heading += TurnRate;
 
+            float old = Altitude;
             if (up) Altitude += Climb;
             if (down) Altitude -= Climb;
             Altitude = Math.Clamp(Altitude, MinAltitude, MaxAltitude);
+            // Never descend onto a thing: keep the old altitude when it cleared an obstacle the new one would reach.
+            if (obstacles != null && Altitude != old)
+                foreach (var o in obstacles)
+                {
+                    if (o.ReachesAirship(old) || !o.ReachesAirship(Altitude)) continue;
+                    float d = MathF.Sqrt((X - o.X) * (X - o.X) + (Y - o.Y) * (Y - o.Y));
+                    if (d < o.Radius + Half) { Altitude = old; break; }
+                }
 
             float dir = (forward ? 1 : 0) - (back ? 1 : 0);
             float nx = Math.Clamp(X + MathF.Sin(Heading) * Speed * dir, Half, _mapWidth - Half);

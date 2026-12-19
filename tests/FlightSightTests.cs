@@ -19,5 +19,9 @@ namespace Saganrpg.Core.Tests
 
         [Fact]
         public void LowThingIsNot() => Assert.False(Sight(500, 650, 50, 48));
+
+        [Fact]
+        public void CameraInsideAThingSeesItInTheWay() =>
+            Assert.True(FlightSight.InTheWay(500, 800, 500, 500, 100, new FlightObstacle(500, 790, 50, 288)));
     }
 }

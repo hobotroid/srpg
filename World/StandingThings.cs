@@ -22,6 +22,8 @@ namespace Saganrpg.World
         public bool SeeThrough { get; internal set; }
         /// <summary>Look C: three pivots that never turn, instead of one that faces the camera.</summary>
         public bool Crossed { get; internal set; }
+        /// <summary>The alpha mode its sprites are built with, and go back to after being see-through.</summary>
+        public SpriteBase3D.AlphaCutMode SolidCut { get; internal set; } = SpriteBase3D.AlphaCutMode.Discard;
     }
 
     /// <summary>The things that stand up in the flight screen's 3D world: the map's tall tiles (trees, the castle), as
@@ -141,6 +143,8 @@ namespace Saganrpg.World
                 if (pic == null) continue;
                 var thing = new StandingThing { Label = actor.Name, Source = actor, Base = pic.Value.Base, Width = pic.Value.Size.X, Height = pic.Value.Size.Y };
                 thing.Crossed = Crosses(actor);
+                // Painted semi-transparent pixels (the ship's shadow) blend as on the map; opaque ones stay crisp and write depth.
+                thing.SolidCut = SpriteBase3D.AlphaCutMode.OpaquePrepass;
                 for (int i = 0; i < PivotCount(actor); i++)
                 {
                     var pivot = new Node3D { Name = i == 0 ? thing.Label : $"{thing.Label} #{i + 1}" };
@@ -149,7 +153,7 @@ namespace Saganrpg.World
                         Name = "Picture",
                         PixelSize = 1,
                         TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
-                        AlphaCut = SpriteBase3D.AlphaCutMode.Discard,
+                        AlphaCut = thing.SolidCut,
                         Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
                     });
                     AddChild(pivot);
@@ -283,13 +287,13 @@ namespace Saganrpg.World
         }
 
         /// <summary>Blends a thing's sprites at <see cref="SeeThroughAlpha"/>, or makes them solid again. Alpha below 1 only
-        /// shows with AlphaCut disabled (Discard ignores blending), so solid things keep Discard for crisp edges.</summary>
-        static void SetSeeThrough(StandingThing thing, bool seeThrough)
+        /// shows with AlphaCut disabled (Discard ignores blending), so solid things go back to the mode they were built with (thing.SolidCut).</summary>
+        internal static void SetSeeThrough(StandingThing thing, bool seeThrough)
         {
             if (thing.SeeThrough == seeThrough) return;
             thing.SeeThrough = seeThrough;
             var modulate = new Color(1, 1, 1, seeThrough ? SeeThroughAlpha : 1);
-            var cut = seeThrough ? SpriteBase3D.AlphaCutMode.Disabled : SpriteBase3D.AlphaCutMode.Discard;
+            var cut = seeThrough ? SpriteBase3D.AlphaCutMode.Disabled : thing.SolidCut;
             foreach (var pivot in thing.Pivots)
                 foreach (var child in pivot.GetChildren())
                     if (child is Sprite3D sprite) { sprite.Modulate = modulate; sprite.AlphaCut = cut; }

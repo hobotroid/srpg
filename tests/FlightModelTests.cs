@@ -174,5 +174,24 @@ namespace Saganrpg.Core.Tests
             var m = Model(500, 2376);
             Assert.False(m.CanLand(new CollisionWorld(), Feet, 48));
         }
+
+        private static readonly FlightObstacle BigTree = new FlightObstacle(984, 336, 120, 288);
+
+        private static FlightModel Descend(float x, float y, float alt, bool up, int n)
+        {
+            var m = new FlightModel(x, y, 2400, 2400, 0, alt);
+            for (int i = 0; i < n; i++)
+                m.Tick(false, false, false, false, up, !up, new[] { BigTree });
+            return m;
+        }
+
+        [Fact]
+        public void DescendingOntoATallThingIsRefused() => Assert.Equal(320, Descend(984, 396, 320, false, 10).Altitude);
+
+        [Fact]
+        public void DescendingBesideATallThingIsFine() => Assert.Equal(220, Descend(984, 600, 320, false, 10).Altitude);
+
+        [Fact]
+        public void ClimbingOutOfATallThingIsFine() => Assert.Equal(200, Descend(984, 396, 100, true, 10).Altitude);
     }
 }

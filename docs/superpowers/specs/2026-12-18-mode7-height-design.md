@@ -139,10 +139,13 @@ the big tree or the ship.
   - The airship's footprint is a circle of radius 24, its half-size.
 - **A move is refused only if it brings the airship deeper into a footprint.** So an airship that takes off
   overlapping one can always fly out.
+- **Descending is refused onto a thing:** you can't descend onto a thing that would then reach the airship; you climb
+  out freely.
 - **In practice,** with the altitude between 100 and 400:
-  - only the big tree (288, blocking below altitude 312) and the ship (432, always) can be bumped;
+  - only the big tree (288, blocking below altitude 312), the ship (432, always) and the castle (96, blocking below
+    altitude 120) can be bumped;
   - you always fly around the ship;
-  - people, chests, small trees and the castle are all lower than the airship can fly.
+  - people, chests and small trees are all lower than the airship can fly.
 
 ## How a tile is known to be tall
 
