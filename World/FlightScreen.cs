@@ -335,6 +335,8 @@ namespace Saganrpg.World
         void Step(bool forward, bool back, bool left, bool right, bool up, bool down)
         {
             if (Game.Instance?.CurrentScreen != this || !InputEnabled || Model == null) return;
+            var look = DebugKeys.DebugBuild ? Game.FlightLook : FlightLook.FaceYou;
+            if (Standing.Look != look) Standing.SetLook(look);   // switched in the debug menu over the flight
             Model.Tick(forward, back, left, right, up, down, Standing.Obstacles());
             Refresh();
         }
@@ -346,6 +348,7 @@ namespace Saganrpg.World
             var ship = new Vector3(x, Model.Altitude, y);
             AirshipSprite.Position = ship;
             Shadow.Position = new Vector3(x, ShadowHeight, y);
+            Shadow.Rotation = new Vector3(0, -h, 0);   // turns with the camera, so it looks the same on screen as the airship
             float back = CameraBehind + Model.Altitude, pitch = Mathf.DegToRad(CameraPitch);
             Camera.Position = new Vector3(x - back * Mathf.Sin(h), Model.Altitude + CameraAbove, y + back * Mathf.Cos(h));
             var look = new Vector3(Mathf.Sin(h) * Mathf.Cos(pitch), -Mathf.Sin(pitch), -Mathf.Cos(h) * Mathf.Cos(pitch));
@@ -360,6 +363,7 @@ namespace Saganrpg.World
         protected override bool OnPress(StringName action)
         {
             if (action == "accept" && !LandingBlocked) Land();
+            else if (action == "debug_overlay" && DebugKeys.DebugBuild) Game.OpenOnTop(DebugScreen.Create());
             return true;   // no boxes; cancel and the arrows do nothing here
         }
 

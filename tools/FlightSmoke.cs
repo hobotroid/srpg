@@ -82,6 +82,10 @@ namespace Saganrpg.Tools
             Run(nameof(CrossedLookCrossesTreesAndShip), CrossedLookCrossesTreesAndShip);
             Run(nameof(ToggleLookFlipsAndRebuilds), ToggleLookFlipsAndRebuilds);
             Run(nameof(ReleaseBuildAlwaysFacesYou), ReleaseBuildAlwaysFacesYou);
+            Run(nameof(DebugMenuOpensOverFlight), DebugMenuOpensOverFlight);
+            Run(nameof(DebugWarpEndsTheFlight), DebugWarpEndsTheFlight);
+            Run(nameof(ReleaseBuildHasNoDebugMenuInFlight), ReleaseBuildHasNoDebugMenuInFlight);
+            Run(nameof(ShadowTurnsWithTheCamera), ShadowTurnsWithTheCamera);
         }
 
         static readonly Vector2I Wide169 = new(1920, 1080);
@@ -913,6 +917,74 @@ namespace Saganrpg.Tools
             flight.Standing.Things.FirstOrDefault(t => t.Source == null && t.Base == new Vector2(984, 336));
 
         /// <summary>Runs <paramref name="body"/> with the debug build forced as given and the look set, and puts both back.</summary>
+        /// <summary>D in flight (debug build) opens the debug menu over the flight, which stays in the tree and doesn't
+        /// move while the menu is up; closing the menu gives the flight back, and a look switched there is taken up.</summary>
+        void DebugMenuOpensOverFlight() => WithLook(true, FlightLook.FaceYou, () =>
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            flight.Press("debug_overlay");
+            var menu = _game.CurrentScreen as DebugScreen;
+            Check(menu != null, $"D gave {_game.CurrentScreen?.GetType().Name}, not the debug menu");
+            Check(_game.ScreenUnder == flight && IsInstanceValid(flight) && flight.IsInsideTree(), "the flight isn't kept under the menu");
+            float x = flight.Model.X, y = flight.Model.Y;
+            flight.SimulateTick(true, false, false, false, false, false);
+            Check(flight.Model.X == x && flight.Model.Y == y, "the airship moved under the debug menu");
+            menu?.Box("maps").Select(1);
+            menu?.Press("accept");   // Flight look: crossed
+            Check(_game.FlightLook == FlightLook.Crossed, $"look {_game.FlightLook} after the menu's switch");
+            menu?.Press("cancel");
+            Check(_game.CurrentScreen == flight && _game.ScreenUnder == null, $"after closing the menu the screen is {_game.CurrentScreen?.GetType().Name}");
+            Check(_game.InputLocked, "map input unlocked under the flight");
+            flight.SimulateTick(true, false, false, false, false, false);
+            Check(flight.Model.X != x || flight.Model.Y != y, "the airship doesn't fly after the menu closed");
+            Check(flight.Standing.Look == FlightLook.Crossed, $"the flight still stands things {flight.Standing.Look}");
+        });
+
+        /// <summary>A warp from the debug menu over the flight ends the flight (the airship back on its spot) and changes map.</summary>
+        void DebugWarpEndsTheFlight() => WithLook(true, FlightLook.FaceYou, () =>
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            var airship = Airship;
+            var spot = airship.Position;
+            flight.Press("debug_overlay");
+            var menu = _game.CurrentScreen as DebugScreen;
+            if (menu == null) { Fail("no debug menu"); return; }
+            var maps = menu.Box("maps");
+            int castle = maps.ItemLabels.ToList().IndexOf("castle");
+            Check(castle >= 0, "no castle item");
+            if (castle < 0) return;
+            maps.Select(castle);
+            menu.Press("accept");
+            Check(_game.CurrentScreen == null && _game.ScreenUnder == null, $"screen {_game.CurrentScreen?.GetType().Name} after the warp");
+            Check(_game.CurrentMap?.MapName == "castle", $"map {_game.CurrentMap?.MapName}");
+            Check(_game.MapHost is Node2D { Visible: true }, "MapHost hidden after the warp");
+            Check(_game.AirshipSpot == null || _game.AirshipSpot.Value.TopLeft == new Vector2I((int)spot.X, (int)spot.Y), $"spot {_game.AirshipSpot}");
+        });
+
+        /// <summary>Release builds: D in flight does nothing.</summary>
+        void ReleaseBuildHasNoDebugMenuInFlight() => WithLook(false, FlightLook.FaceYou, () =>
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            flight.Press("debug_overlay");
+            Check(_game.CurrentScreen == flight, $"D in a release build gave {_game.CurrentScreen?.GetType().Name}");
+        });
+
+        /// <summary>The shadow lies on the ground turned with the heading, so on screen it never turns.</summary>
+        void ShadowTurnsWithTheCamera()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            for (int t = 0; t < 20; t++) flight.SimulateTick(false, false, true, false, false, false);
+            var h = flight.Model.Heading;
+            Check(Mathf.Abs(h) > 0.5f, $"heading {h} after turning");
+            Check(Mathf.IsEqualApprox(flight.Shadow.Rotation.Y, -h), $"shadow turned {flight.Shadow.Rotation.Y}, heading {h}");
+            var camYaw = flight.Camera.GlobalBasis.GetEuler().Y;
+            Check(Mathf.Abs(Mathf.AngleDifference(camYaw, flight.Shadow.Rotation.Y)) < 0.001f, $"shadow {flight.Shadow.Rotation.Y}, camera yaw {camYaw}");
+        }
+
         void WithLook(bool debugBuild, FlightLook look, Action body)
         {
             DebugKeys.ForceDebugBuild = debugBuild;

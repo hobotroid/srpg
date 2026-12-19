@@ -10,7 +10,8 @@ using Saganrpg.World;
 namespace Saganrpg.Ui
 {
     /// <summary>Debug overlay (D): the last log lines, a status line and a list of every map to warp to.
-    /// Z closes it; X on a map closes it and changes to that map at its default arrival.</summary>
+    /// Z closes it; X on a map closes it and changes to that map at its default arrival. Opened in flight it sits over
+    /// the flight, which carries on when it closes; a warp or a fight ends the flight first.</summary>
     public partial class DebugScreen : Screen
     {
         public static readonly Rect2I MapsRect = new(10, 10, 180, 460);
@@ -124,7 +125,7 @@ namespace Saganrpg.Ui
         void Fight(CharacterData[] enemies)
         {
             var game = Game.Instance!;
-            game.CloseScreen();
+            game.CloseAllScreens();   // over a flight: the flight ends too, the airship back where it took off
             game.RequestDebugFight(enemies);
         }
 
@@ -206,7 +207,7 @@ namespace Saganrpg.Ui
         void Warp(string map)
         {
             var game = Game.Instance!;
-            game.CloseScreen();
+            game.CloseAllScreens();
             game.ChangeMap(map);
         }
     }
