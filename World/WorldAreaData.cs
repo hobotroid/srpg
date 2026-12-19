@@ -9,8 +9,13 @@ namespace Saganrpg.World
     [GlobalClass]
     public partial class WorldAreaData : Resource
     {
-        /// <summary>The ground: everything lying flat, with every shadow; standing things are separate objects.</summary>
-        [Export] public Texture2D? Ground { get; set; }
+        /// <summary>The ground (everything lying flat, with every shadow; standing things are separate objects) in
+        /// <see cref="ChunkCount"/> pieces of <see cref="ChunkSize"/> px, row by row (the last row and column may be smaller).</summary>
+        [Export] public Godot.Collections.Array<Texture2D> Chunks { get; set; } = new();
+        [Export] public Vector2I ChunkCount { get; set; }
+        [Export] public Vector2I ChunkSize { get; set; }
+        /// <summary>The whole ground at a smaller size in one texture, for the airship's view.</summary>
+        [Export] public Texture2D? Flight { get; set; }
         /// <summary>The ground picture's size in map pixels.</summary>
         [Export] public Vector2I Size { get; set; }
 

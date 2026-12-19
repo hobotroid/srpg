@@ -27,8 +27,19 @@ namespace Saganrpg.World
         {
             var d = Data;
             if (d == null) { GD.PushError($"{map.MapName}: WorldArea has no data"); return; }
-            if (d.Ground != null)
-                AddChild(new Sprite2D { Name = "Ground", Texture = d.Ground, Centered = false });
+            for (int j = 0; j < d.ChunkCount.Y; j++)
+                for (int i = 0; i < d.ChunkCount.X; i++)
+                {
+                    int k = j * d.ChunkCount.X + i;
+                    if (k >= d.Chunks.Count) break;
+                    AddChild(new Sprite2D
+                    {
+                        Name = $"Ground_{i}_{j}",
+                        Texture = d.Chunks[k],
+                        Centered = false,
+                        Position = new Vector2(i * d.ChunkSize.X, j * d.ChunkSize.Y),
+                    });
+                }
 
             var solid = new bool[d.WalkSize.X * d.WalkSize.Y];
             for (int i = 0; i < solid.Length && i < d.Walk.Length; i++) solid[i] = d.Walk[i] != 0;
@@ -36,14 +47,25 @@ namespace Saganrpg.World
 
             var actors = map.Actors;
             if (actors == null) { GD.PushError($"{map.MapName}: no Actors for the world's things"); return; }
+            // the things go in buckets (y-sorted with the party, as if they were Actors' own children); only the buckets
+            // near the view are shown, so a whole world of things costs no more than a screenful
+            _bucketsX = Mathf.Max(1, Mathf.CeilToInt(d.Size.X / (float)BucketSize));
+            _bucketsY = Mathf.Max(1, Mathf.CeilToInt(d.Size.Y / (float)BucketSize));
+            _buckets = new Node2D[_bucketsX * _bucketsY];
+            for (int k = 0; k < _buckets.Length; k++)
+            {
+                _buckets[k] = new Node2D { Name = $"Things_{k % _bucketsX}_{k / _bucketsX}", YSortEnabled = true };
+                actors.AddChild(_buckets[k]);
+            }
             for (int i = 0; i < d.ObjectCount; i++)
             {
                 var (si, x, y, _) = Object(d, i);
                 if (si < 0 || si >= d.Sprites.Count) continue;
                 var (ax, ay, _, _, _, _) = Meta(d, si);
+                int bx = Mathf.Clamp(x / BucketSize, 0, _bucketsX - 1), by = Mathf.Clamp(y / BucketSize, 0, _bucketsY - 1);
                 // Actors y-sorts by position and a character's position is its top-left (feet 48 px lower): sit the
                 // picture 48 px above its anchor so it sorts against the party by where it touches the ground.
-                actors.AddChild(new Sprite2D
+                _buckets[by * _bucketsX + bx].AddChild(new Sprite2D
                 {
                     Name = $"Thing{i}",
                     Texture = d.Sprites[si],
@@ -52,6 +74,42 @@ namespace Saganrpg.World
                     Offset = new Vector2(-ax, 48 - ay),
                 });
                 if (BlockerOf(d, i) is { } r) map.Collision.SetGridRect(r);
+            }
+            ShowNearView();
+        }
+
+        /// <summary>Things are bucketed in squares of this many px; a bucket shows while it is within one bucket of the view
+        /// (pictures reach up to a bucket beyond their anchor's square).</summary>
+        public const int BucketSize = 960;
+        Node2D[] _buckets = System.Array.Empty<Node2D>();
+        int _bucketsX, _bucketsY;
+
+        /// <summary>The thing buckets, row by row.</summary>
+        public System.Collections.Generic.IReadOnlyList<Node2D> Buckets => _buckets;
+
+        /// <summary>Thing <paramref name="i"/>'s picture on the map, or null.</summary>
+        public Sprite2D? ThingNode(int i)
+        {
+            if (Data == null || i < 0 || i >= Data.ObjectCount) return null;
+            var (_, x, y, _) = Object(Data, i);
+            int bx = Mathf.Clamp(x / BucketSize, 0, _bucketsX - 1), by = Mathf.Clamp(y / BucketSize, 0, _bucketsY - 1);
+            return _buckets.Length == 0 ? null : _buckets[by * _bucketsX + bx].GetNodeOrNull<Sprite2D>($"Thing{i}");
+        }
+
+        public override void _Process(double delta) => ShowNearView();
+
+        /// <summary>Shows the buckets within one bucket of what the view shows of the map, hides the rest.</summary>
+        public void ShowNearView()
+        {
+            if (_buckets.Length == 0 || !IsInsideTree()) return;
+            var view = GetGlobalTransformWithCanvas().AffineInverse() * GetViewportRect();
+            int x0 = Mathf.FloorToInt(view.Position.X / BucketSize) - 1, x1 = Mathf.FloorToInt(view.End.X / BucketSize) + 1;
+            int y0 = Mathf.FloorToInt(view.Position.Y / BucketSize) - 1, y1 = Mathf.FloorToInt(view.End.Y / BucketSize) + 1;
+            for (int k = 0; k < _buckets.Length; k++)
+            {
+                int bx = k % _bucketsX, by = k / _bucketsX;
+                bool on = bx >= x0 && bx <= x1 && by >= y0 && by <= y1;
+                if (_buckets[k].Visible != on) _buckets[k].Visible = on;
             }
         }
 

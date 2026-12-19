@@ -8,10 +8,12 @@ world_full_info.npz. Run with that prototype's src folder importable (it holds o
 
   python -I tools/art/world_export.py [NAME X0 X1 Y1] [--proto=DIR] [--out=DIR]
 
-NAME: the area's name (default lumen); X0, X1: its columns in cells; Y1: its last screen row in cells (it always
-starts at screen row 0). Default: lumen 112 212 120 (Lumen, the climb, the falls). --proto: the prototype folder
+NAME: the area's name (default world); X0, X1: its columns in cells; Y1: its last screen row in cells (it always
+starts at screen row 0). Default: world 0 356 200, the whole world. --hstep: the height map's step (default 16). --proto: the prototype folder
 (default D:/dev/saganrpg/docs/art/world). --previews=DIR also writes walk.png and height.png there. Writes into --out (default assets/world/NAME): area.tres (the game's
-WorldAreaData), ground.png and sprites/*.png.
+WorldAreaData), ground_I_J.png (the ground in 8 x 4 pieces), flight.png (the
+ground at half size, for the airship) and sprites/*.png. New pngs import without mipmaps: switch mipmaps on in their
+.import files (sprites, flight.png) and reimport.
 """
 import json
 import os
@@ -34,11 +36,13 @@ Image.MAX_IMAGE_PIXELS = None
 T = 48
 SRC = f"{PROTO}/out/world"
 CELL = 8          # walk grid cell, px
-HSTEP = 8         # height map step, px (world space)
+HSTEP = int(opts.get("hstep", 16))   # height map step, px (world space)
+CHUNKS = (8, 4)   # the ground picture in 8 x 4 pieces (a Godot texture is at most 16384 px across)
+FLIGHT_SCALE = 2  # the airship's view uses the ground at half size, in one texture
 HEIGHT_SCALE = 10  # height.png stores level * 10
 
-name = args[0] if args else "lumen"
-cx0, cx1, cy1 = (int(a) for a in args[1:4]) if len(args) >= 4 else (112, 212, 120)
+name = args[0] if args else "world"
+cx0, cx1, cy1 = (int(a) for a in args[1:4]) if len(args) >= 4 else (0, 356, 200)
 OUT = opts.get("out", os.path.join(HERE, "..", "..", "assets", "world", name))
 X0, X1, Y0, Y1 = cx0 * T, cx1 * T, 0, cy1 * T
 W, H = X1 - X0, Y1 - Y0
@@ -47,9 +51,16 @@ t0 = time.time()
 
 # ---------------------------------------------------------------- ground
 g = Image.open(f"{SRC}/world_ground.png").convert("RGB").crop((X0, Y0, X1, Y1))
-g.save(f"{OUT}/ground.png")
+CW, CH = -(-W // CHUNKS[0]), -(-H // CHUNKS[1])
+for f in os.listdir(OUT):
+    if f.startswith("ground") and f.endswith(".png"):
+        os.remove(f"{OUT}/{f}")
+for j in range(CHUNKS[1]):
+    for i in range(CHUNKS[0]):
+        g.crop((i * CW, j * CH, min(W, (i + 1) * CW), min(H, (j + 1) * CH))).save(f"{OUT}/ground_{i}_{j}.png")
+g.resize((W // FLIGHT_SCALE, H // FLIGHT_SCALE), Image.BOX).save(f"{OUT}/flight.png")
 del g
-print(f"ground {W}x{H}: {time.time() - t0:.0f}s")
+print(f"ground {W}x{H} in {CHUNKS[0]}x{CHUNKS[1]} chunks of {CW}x{CH}: {time.time() - t0:.0f}s")
 
 info = np.load(f"{SRC}/world_full_info.npz")
 L = info["level"][Y0:Y1, X0:X1].astype(np.int16)
@@ -163,7 +174,10 @@ import base64  # noqa: E402
 res = f"res://assets/world/{name}"
 lines = ['[gd_resource type="Resource" script_class="WorldAreaData" format=4]', "",
          '[ext_resource type="Script" path="res://World/WorldAreaData.cs" id="1_script"]',
-         f'[ext_resource type="Texture2D" path="{res}/ground.png" id="2_ground"]']
+         f'[ext_resource type="Texture2D" path="{res}/flight.png" id="2_flight"]']
+for j in range(CHUNKS[1]):
+    for i in range(CHUNKS[0]):
+        lines.append(f'[ext_resource type="Texture2D" path="{res}/ground_{i}_{j}.png" id="g{i}_{j}"]')
 for i, s_ in enumerate(sprites):
     lines.append(f'[ext_resource type="Texture2D" path="{res}/sprites/{s_["file"]}" id="s{i}"]')
 meta = []
@@ -179,7 +193,9 @@ def b64(a):
     return 'PackedByteArray("' + base64.b64encode(np.ascontiguousarray(a, np.uint8).tobytes()).decode() + '")'
 
 
-lines += ["", "[resource]", 'script = ExtResource("1_script")', 'Ground = ExtResource("2_ground")',
+lines += ["", "[resource]", 'script = ExtResource("1_script")', 'Flight = ExtResource("2_flight")',
+          "Chunks = Array[Texture2D]([" + ", ".join(f'ExtResource("g{i}_{j}")' for j in range(CHUNKS[1]) for i in range(CHUNKS[0])) + "])",
+          f"ChunkCount = Vector2i({CHUNKS[0]}, {CHUNKS[1]})", f"ChunkSize = Vector2i({CW}, {CH})",
           f"Size = Vector2i({W}, {H})", f"Cell = {CELL}", f"WalkSize = Vector2i({gw}, {gh})",
           "Walk = " + b64(np.where(blocked, 1, 0)), f"HStep = {HSTEP}", f"HeightSize = Vector2i({hm.shape[1]}, {hm.shape[0]})",
           "Height = " + b64(hm * HEIGHT_SCALE), f"HeightScale = {HEIGHT_SCALE}", f"LevelPx = {T}",

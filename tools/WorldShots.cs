@@ -22,18 +22,29 @@ namespace Saganrpg.Tools
         /// <summary>Map points to stand on, and airship views: map point, heading (degrees, 0 = north), altitude.</summary>
         static readonly (string Name, Vector2I At)[] Walks =
         {
-            ("lumen", new Vector2I(2276, 4830)),
-            ("trailhead", new Vector2I(2420, 3700)),
-            ("falls", new Vector2I(3950, 2900)),
-            ("summit", new Vector2I(2600, 700)),
+            ("lumen", new Vector2I(7652, 4830)),
+            ("trailhead", new Vector2I(7796, 3700)),
+            ("falls", new Vector2I(9326, 2900)),
+            ("summit", new Vector2I(7976, 700)),
+            ("cosmopolis", new Vector2I(10656, 7330)),
+            ("halcyon", new Vector2I(2400, 6080)),
+            ("sabaa", new Vector2I(13776, 5310)),
+            ("hoarfrost", new Vector2I(3936, 560)),
+            ("mire", new Vector2I(8016, 9000)),
         };
         static readonly (string Name, Vector2 At, float Heading, float Altitude)[] Views =
         {
-            ("lumen-north", new Vector2(2300, 5100), 0, 100),
-            ("climb-north", new Vector2(2600, 3600), 0, 160),
-            ("falls-northwest", new Vector2(4300, 3300), -35, 140),
-            ("climb-east", new Vector2(1200, 2400), 75, 220),
-            ("high-south", new Vector2(2400, 1200), 180, 400),
+            ("lumen-north", new Vector2(7676, 5100), 0, 100),
+            ("climb-north", new Vector2(7976, 3600), 0, 160),
+            ("falls-northwest", new Vector2(9676, 3300), -35, 140),
+            ("climb-east", new Vector2(6576, 2400), 75, 220),
+            ("high-south", new Vector2(7776, 1200), 180, 400),
+            ("cosmopolis-north", new Vector2(10680, 7900), 0, 220),
+            ("sabaa-north", new Vector2(13800, 5900), 0, 220),
+            ("halcyon-west", new Vector2(3100, 6072), -90, 220),
+            ("volcano-east", new Vector2(13300, 8100), 90, 300),
+            ("hoarfrost-north", new Vector2(3960, 1300), 0, 260),
+            ("whole-north", new Vector2(8544, 9400), 0, 400),
         };
 
         public override async void _Ready()
@@ -79,6 +90,8 @@ namespace Saganrpg.Tools
                 _game.EmitSignal(Game.SignalName.FlightRequested, _game.CurrentMap!.Actors!.GetNode<AirshipObject>("Airship"));
                 if (_game.CurrentScreen is not FlightScreen flight) { Fail("Fly opened no flight screen"); return; }
                 if (flight.RaisedLand != raised) Fail($"raised land is {flight.RaisedLand}, asked {raised}");
+                for (int i = 0; i < 50; i++)   // the batches hold what PlaceThings meant (only a real renderer keeps them)
+                    if (flight.DrawnThingPosition(i) != flight.ThingPosition(i)) { Fail($"billboard {i} drawn at {flight.DrawnThingPosition(i)}"); break; }
                 foreach (var (name, at, heading, alt) in Views)
                 {
                     flight.TestPlace(at.X, at.Y);
@@ -87,6 +100,28 @@ namespace Saganrpg.Tools
                     await Wait(0.4);
                     await Save($"fly-{name}-{(raised ? "raised" : "flat")}.png");
                 }
+            }
+            // frame rate: walking in Lumen, flying over the whole world with raised land
+            _game.RaisedLand = false;
+            _game.NewGame();
+            _game.ChangeMap("overworld");
+            player.SimulateTick(null);
+            await Wait(4);
+            GD.Print($"fps walking: {Engine.GetFramesPerSecond()}");
+            _game.ChangeMap("mode7");
+            player.SimulateTick(null);
+            await Wait(4);
+            GD.Print($"fps walking on mode7, for comparison: {Engine.GetFramesPerSecond()}");
+            _game.ChangeMap("overworld");
+            player.SimulateTick(null);
+            _game.RaisedLand = true;
+            _game.EmitSignal(Game.SignalName.FlightRequested, _game.CurrentMap!.Actors!.GetNode<AirshipObject>("Airship"));
+            if (_game.CurrentScreen is FlightScreen f)
+            {
+                f.TestPlace(8544, 9400);
+                f.TestAim(0, 400);
+                await Wait(2);
+                GD.Print($"fps flying (raised, whole world in view): {Engine.GetFramesPerSecond()}");
             }
             _game.RaisedLand = false;
             _game.NewGame();

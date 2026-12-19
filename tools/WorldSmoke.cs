@@ -14,6 +14,9 @@ namespace Saganrpg.Tools
     /// view of it, flat and with raised land. Prints VERIFY OK and exits 0, else exits 1.</summary>
     public partial class WorldSmoke : Node
     {
+        /// <summary>Where the first exported area (Lumen and the climb) sat in the world: its coordinates in these checks are relative to it.</summary>
+        static readonly Vector2I Lumen = new(5376, 0);
+
         int _failures;
         Game _game = null!;
         PlayerController _player = null!;
@@ -83,14 +86,16 @@ namespace Saganrpg.Tools
             Check(data != null, "overworld has no world area");
             if (data == null) return;
             Check(map.PixelSize == data.Size, $"map size {map.PixelSize}, ground {data.Size}");
-            Check(data.Ground != null && data.Ground.GetWidth() == data.Size.X, "ground picture missing or the wrong size");
+            Check(data.Chunks.Count == data.ChunkCount.X * data.ChunkCount.Y && data.Chunks.Count > 1, $"{data.Chunks.Count} ground chunks");
+            Check(data.ChunkSize.X * data.ChunkCount.X >= data.Size.X && data.ChunkSize.Y * data.ChunkCount.Y >= data.Size.Y, "the chunks don't cover the map");
+            Check(data.Flight != null && data.Flight.GetWidth() * 2 == data.Size.X, "no half-size flight ground");
             Check(map.Collision.GridCell == data.Cell && map.Collision.GridWidth == data.WalkSize.X && map.Collision.GridHeight == data.WalkSize.Y,
                 $"grid {map.Collision.GridWidth}x{map.Collision.GridHeight} of {map.Collision.GridCell}");
-            int things = map.Actors!.GetChildren().Count(n => n.Name.ToString().StartsWith("Thing"));
-            Check(data.ObjectCount > 1000 && things == data.ObjectCount, $"{things} things on the map, {data.ObjectCount} in the data");
+            int things = map.Area!.Buckets.Sum(b => b.GetChildCount());
+            Check(data.ObjectCount > 10000 && things == data.ObjectCount, $"{things} things on the map, {data.ObjectCount} in the data");
             Check(data.Height.Length == data.HeightSize.X * data.HeightSize.Y && data.Height.Max() > 0, "no height map");
             var leader = _game.Leader!;
-            Check(leader.PixelPos == new Vector2I(2276, 4830), $"leader at {leader.PixelPos}, not Lumen's start");
+            Check(leader.PixelPos == Lumen + new Vector2I(2276, 4830), $"leader at {leader.PixelPos}, not Lumen's start");
             Check(!map.Collision.Hits(leader.FeetRect).Any(h => h.Tag is not MapCharacter), "the start is blocked");
         }
 
@@ -103,7 +108,7 @@ namespace Saganrpg.Tools
             var feet = leader.FeetLocal;
             // a column under Lumen's first terrace: solid above, at least 6 free cells below across the feet's width
             for (int cy = 200; cy < c.GridHeight - 10; cy++)
-                for (int cx = 100; cx < c.GridWidth - 10; cx += 7)
+                for (int cx = 672 + 100; cx < 672 + 590; cx += 7)
                 {
                     bool wall = Enumerable.Range(0, 3).All(k => c.GridSolid(cx + k, cy));
                     bool open = Enumerable.Range(1, 6).All(r => Enumerable.Range(0, 3).All(k => !c.GridSolid(cx + k, cy + r)));
@@ -135,8 +140,11 @@ namespace Saganrpg.Tools
             Check(r != null && map.Collision.Hits(new RectI(r.Value.X + r.Value.W / 2, r.Value.Y + r.Value.H / 2, 1, 1)).Any(),
                 "a building's footprint is not solid");
             var (_, x, y, _) = WorldArea.Object(d, building);
-            var node = map.Actors!.GetNode<Sprite2D>($"Thing{building}");
-            Check(node.Position == new Vector2(x, y - 48), $"building picture at {node.Position}, anchor ({x}, {y})");
+            var node = map.Area!.ThingNode(building);
+            Check(node != null && node.Position == new Vector2(x, y - 48), $"building picture at {node?.Position}, anchor ({x}, {y})");
+            // only the buckets near the view show: Lumen's, not the far corners'
+            var shown = map.Area.Buckets.Where(b => b.Visible).ToList();
+            Check(shown.Count > 0 && shown.Count < map.Area.Buckets.Count / 4, $"{shown.Count} of {map.Area.Buckets.Count} buckets shown");
             for (int i = 0; i < d.ObjectCount; i++)
             {
                 int si = WorldArea.Object(d, i).Sprite;
@@ -163,12 +171,11 @@ namespace Saganrpg.Tools
             if (TakeOff(false) is not { } flight) return;
             var d = _game.CurrentMap!.Area!.Data!;
             Check(!flight.RaisedLand, "raised land is on by default");
-            Check(flight.Things != null && flight.Things.GetChildCount() == d.ObjectCount, $"{flight.Things?.GetChildCount()} billboards");
-            var first = flight.Things!.GetChild<Node3D>(0);
+            Check(flight.ThingCount == d.ObjectCount, $"{flight.ThingCount} billboards for {d.ObjectCount} things");
             var (_, x, y, _) = WorldArea.Object(d, 0);
-            Check(first.Position == new Vector3(x, 0, y), $"flat billboard at {first.Position}, anchor ({x}, {y})");
-            Check(flight.Ground.MaterialOverride is StandardMaterial3D { AlbedoTexture: var t } && t == d.Ground, "the ground isn't the area's picture");
-            Check(flight.MapPoint == new Vector2(2224, 4924), $"airship over {flight.MapPoint}, not its spot");
+            Check(flight.ThingPosition(0) == new Vector3(x, 0, y), $"flat billboard at {flight.ThingPosition(0)}, anchor ({x}, {y})");
+            Check(flight.Ground.MaterialOverride is StandardMaterial3D { AlbedoTexture: var t } && t == d.Flight, "the ground isn't the area's flight picture");
+            Check(flight.MapPoint == Lumen + new Vector2(2224, 4924), $"airship over {flight.MapPoint}, not its spot");
         }
 
         void RaisedLandKeepsTheSpot()
@@ -178,9 +185,9 @@ namespace Saganrpg.Tools
             Check(flight.RaisedLand, "raised land is off");
             Check(flight.Ground.Mesh is ArrayMesh, "the raised ground is not a height mesh");
             Check(flight.Ground.MaterialOverride is ShaderMaterial, "the raised ground has no relief shader");
-            Check(flight.MapPoint.DistanceTo(new Vector2(2224, 4924)) <= 2, $"raised: over {flight.MapPoint}");
+            Check(flight.MapPoint.DistanceTo(Lumen + new Vector2(2224, 4924)) <= 2, $"raised: over {flight.MapPoint}");
             // over the climb: up on a terrace, the map point stays put through a switch each way
-            flight.TestPlace(2600, 1500);
+            flight.TestPlace(Lumen.X + 2600, 1500);
             var at = flight.MapPoint;
             Check(Mathf.Abs(at.Y - 1500) <= 4 && flight.Model.Y > 1500 + 200, $"over the climb: map {at}, world y {flight.Model.Y}");
             Check(flight.AirshipSprite.Position.Y > d.HeightAt(flight.Model.X, flight.Model.Y), "the airship is under the ground");
@@ -188,15 +195,14 @@ namespace Saganrpg.Tools
             Check(!flight.RaisedLand && flight.MapPoint.DistanceTo(at) <= 4 && flight.Ground.Mesh is PlaneMesh, $"flat again: {flight.MapPoint}");
             flight.SetRaisedLand(true);
             Check(flight.RaisedLand && flight.MapPoint.DistanceTo(at) <= 4, $"raised again: {flight.MapPoint}");
-            var thing = flight.Things!.GetChild<Node3D>(0);
             var (_, x, y, depth) = WorldArea.Object(d, 0);
-            Check(thing.Position == new Vector3(x, depth - y, depth), $"raised billboard at {thing.Position}");
+            Check(flight.ThingPosition(0) == new Vector3(x, depth - y, depth), $"raised billboard at {flight.ThingPosition(0)}");
         }
 
         void RaisedLandingLandsOnTheMapPoint()
         {
             if (TakeOff(true) is not { } flight) return;
-            flight.TestPlace(2500, 4950);                       // Lumen's south road
+            flight.TestPlace(Lumen.X + 2500, 4950);                       // Lumen's south road
             var at = flight.MapPoint;
             Check(!flight.LandingBlocked, $"can't land on the road at {at}");
             flight.Press("accept");

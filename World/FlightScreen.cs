@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Saganrpg.Core;
@@ -104,7 +105,7 @@ namespace Saganrpg.World
             BuildView();
             _shipBase = GroundUnderShip();
             Refresh();
-            if (_area?.Ground != null) SetGround(_area.Ground);
+            if (_area?.Flight != null) SetGround(_area.Flight);
             else if (GroundCache.TryGetValue(_map.MapName, out var ground)) SetGround(ground);
             else _ = RenderGround();
         }
@@ -274,7 +275,7 @@ namespace Saganrpg.World
             int w = _map.PixelSize.X, h = _map.PixelSize.Y;
             var picture = (Ground.MaterialOverride as StandardMaterial3D)?.AlbedoTexture
                 ?? (Ground.MaterialOverride as ShaderMaterial)?.GetShaderParameter("ground").As<Texture2D>()
-                ?? _area?.Ground ?? Placeholder();
+                ?? _area?.Flight ?? Placeholder();
             if (_raised && _area != null)
             {
                 Ground.Mesh = ReliefMesh(_area);
@@ -411,16 +412,29 @@ void fragment() {
         (QuadMesh Mesh, StandardMaterial3D Material)[]? _billboards;
         float _fadeFor = -1;
 
+        /// <summary>Per thing: its picture's batch and its instance there.</summary>
+        (int Batch, int Instance)[]? _thingSlots;
+        MultiMesh[]? _batches;
+
         /// <summary>Stands every thing of the world area up as a billboard at its anchor: on the flat map at its map point, in
-        /// raised land at its world point and height.</summary>
+        /// raised land at its world point and height. Things that share a picture are drawn as one batch (a MultiMesh).</summary>
         void PlaceThings()
         {
             if (Things == null || _area == null) return;
             var d = _area;
             if (_billboards == null)
             {
-                _billboards = new (QuadMesh, StandardMaterial3D)[d.Sprites.Count];
-                for (int si = 0; si < d.Sprites.Count; si++)
+                int n = d.Sprites.Count;
+                _billboards = new (QuadMesh, StandardMaterial3D)[n];
+                var counts = new int[n];
+                _thingSlots = new (int, int)[d.ObjectCount];
+                for (int i = 0; i < d.ObjectCount; i++)
+                {
+                    int si = WorldArea.Object(d, i).Sprite;
+                    _thingSlots[i] = si >= 0 && si < n ? (si, counts[si]++) : (-1, -1);
+                }
+                _batches = new MultiMesh[n];
+                for (int si = 0; si < n; si++)
                 {
                     var tex = d.Sprites[si];
                     var (ax, ay, _, _, _, _) = WorldArea.Meta(d, si);
@@ -436,24 +450,35 @@ void fragment() {
                         CullMode = BaseMaterial3D.CullModeEnum.Disabled,
                         DistanceFadeMode = BaseMaterial3D.DistanceFadeModeEnum.PixelDither,
                     };
-                    _billboards[si] = (new QuadMesh { Size = new Vector2(w, h), CenterOffset = new Vector3(w / 2 - ax, ay - h / 2, 0) }, material);
-                }
-                for (int i = 0; i < d.ObjectCount; i++)
-                {
-                    var (si, _, _, _) = WorldArea.Object(d, i);
-                    if (si < 0 || si >= d.Sprites.Count) continue;
-                    var thing = new MeshInstance3D { Name = $"Thing{i}", Mesh = _billboards[si].Mesh, MaterialOverride = _billboards[si].Material };
-                    thing.SetMeta("index", i);
-                    Things.AddChild(thing);
+                    var quad = new QuadMesh { Size = new Vector2(w, h), CenterOffset = new Vector3(w / 2 - ax, ay - h / 2, 0), Material = material };
+                    _billboards[si] = (quad, material);
+                    if (counts[si] == 0) continue;
+                    var batch = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = quad, InstanceCount = counts[si] };
+                    _batches[si] = batch;
+                    Things.AddChild(new MultiMeshInstance3D { Name = $"Things{si}", Multimesh = batch });
                 }
             }
-            foreach (var node in Things.GetChildren())
+            for (int i = 0; i < d.ObjectCount; i++)
             {
-                if (node is not Node3D thing) continue;
-                var (_, x, y, depth) = WorldArea.Object(d, (int)thing.GetMeta("index"));
-                thing.Position = _raised ? new Vector3(x, depth - y, depth) : new Vector3(x, 0, y);
+                var (batch, instance) = _thingSlots![i];
+                if (batch < 0) continue;
+                _batches![batch].SetInstanceTransform(instance, new Transform3D(Basis.Identity, ThingPosition(i)));
             }
         }
+
+        /// <summary>Where thing <paramref name="i"/> of the world area stands in the view now (its anchor).</summary>
+        public Vector3 ThingPosition(int i)
+        {
+            var (_, x, y, depth) = WorldArea.Object(_area!, i);
+            return _raised ? new Vector3(x, depth - y, depth) : new Vector3(x, 0, y);
+        }
+
+        /// <summary>Tests: the anchor thing <paramref name="i"/>'s billboard is drawn at, read back from its batch.</summary>
+        public Vector3? DrawnThingPosition(int i) =>
+            _thingSlots is { } slots && slots[i].Batch >= 0 ? _batches![slots[i].Batch].GetInstanceTransform(slots[i].Instance).Origin : null;
+
+        /// <summary>How many billboards the view draws.</summary>
+        public int ThingCount => _batches?.Where(b => b != null).Sum(b => b.InstanceCount) ?? 0;
 
         /// <summary>Things between the camera and the airship fade out (dithered), so a forest under the camera doesn't fill the
         /// view: hidden nearer than <see cref="FadeNear"/> of the camera's distance to the airship, whole beyond <see cref="FadeFar"/>.</summary>
