@@ -39,17 +39,21 @@ namespace Saganrpg.World
         /// <summary>The Ship of the Imagination's bridge: its tiles are lit or dim by <see cref="Game.ShipPowered"/>, a starfield
         /// drifts behind the window, and its random fights stop once the ship is powered.</summary>
         [Export] public bool IsShipBridge { get; set; }
-        /// <summary>Ground the airship may never land on (the ship's footprint and its doorstep); size 0 = none.</summary>
-        [Export] public Rect2I NoLandZone { get; set; }
+        /// <summary>Ground the airship may never land on, whether or not the ship is there: rects that follow the ship's
+        /// picture (head, stalk, base) where it stands on the map, and its doorstep. Empty = none.</summary>
+        [Export] public Godot.Collections.Array<Rect2I> NoLandZones { get; set; } = new();
 
-        /// <summary><see cref="NoLandZone"/> as a rect, or null when the map has none.</summary>
-        public RectI? NoLanding => NoLandZone.Size == Vector2I.Zero ? null : new RectI(NoLandZone.Position.X, NoLandZone.Position.Y, NoLandZone.Size.X, NoLandZone.Size.Y);
+        /// <summary><see cref="NoLandZones"/> as rects.</summary>
+        public IReadOnlyList<RectI> NoLanding => NoLandZones.Select(z => new RectI(z.Position.X, z.Position.Y, z.Size.X, z.Size.Y)).ToList();
 
         /// <summary>Random fights can start here now: the map has groups, and it isn't the powered ship (the ship is yours then).</summary>
         public bool RandomFightsActive() =>
             EncounterGroupsOrSingle().Count > 0 && !(IsShipBridge && Game.Instance?.ShipPowered == true);
 
         public Node2D? Actors => GetNodeOrNull<Node2D>(ActorsNodeName);
+
+        /// <summary>The pre-rendered world area this map is made of, if it is one (the new overworld).</summary>
+        public WorldArea? Area => GetNodeOrNull<WorldArea>(WorldArea.NodeName);
 
         /// <summary>Runtime collision; filled by <see cref="Activate"/>.</summary>
         public CollisionWorld Collision { get; } = new();
@@ -63,12 +67,14 @@ namespace Saganrpg.World
 
         IEnumerable<MapObject> MapObjects => Actors?.GetChildren().OfType<MapObject>() ?? Enumerable.Empty<MapObject>();
 
-        /// <summary>Make the map playable: register blockers (collidable layer cells, the map border, every
-        /// map object), spawn NPC characters and add the background.</summary>
+        /// <summary>Make the map playable: lay out its world area (if any), register blockers (collidable layer cells, the
+        /// map border, every map object), spawn NPC characters and add the background.</summary>
         public void Activate()
         {
             if (_active) return;
             _active = true;
+
+            Area?.Activate(this);
 
             foreach (var name in CollidableLayers)
             {

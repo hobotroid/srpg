@@ -58,7 +58,7 @@ filter_clip = true
 script = ExtResource("1_p8pal")
 MapName = "mode7"
 PixelSize = Vector2i(2400, 2400)
-NoLandZone = Rect2i(912, 432, 432, 576)
+NoLandZones = Array[Rect2i]([Rect2i(1032, 480, 208, 48), Rect2i(992, 528, 272, 128), Rect2i(1000, 656, 264, 64), Rect2i(1112, 720, 40, 48), Rect2i(1064, 768, 128, 96), Rect2i(1024, 864, 208, 48), Rect2i(1064, 912, 128, 96)])
 CollidableLayers = Array[String](["collidable layer"])
 EncounterParty = Array[ExtResource("98_chdata")]([ExtResource("99_ghost"), ExtResource("99_ghost"), ExtResource("99_ghost")])
 EncounterGroups = Array[ExtResource("97_group")]([SubResource("EncounterGroup_1"), SubResource("EncounterGroup_2"), SubResource("EncounterGroup_3"), SubResource("EncounterGroup_4"), SubResource("EncounterGroup_5"), SubResource("EncounterGroup_6")])
@@ -68,7 +68,7 @@ tile_map_data = PackedByteArray("AAAAAAAAAQABAAAAAAABAAAAAQABAAAAAAACAAAAAQABAAA
 tile_set = ExtResource("2_ret6l")
 
 [node name="above ground" type="TileMapLayer" parent="." unique_id=1668005748]
-tile_map_data = PackedByteArray("AAAFAAMAAQAEAAMAAAAPAAMAAQAEAAMAAAATAAYAAQAHABwAAAAVAAYAAQAJABwAAAA=")
+tile_map_data = PackedByteArray("AAAFAAMAAQAEAAMAAAAPAAMAAQAEAAMAAAATAAYAAQAHABwAAAAVAAYAAQAJABwAAAAUAAYAAQAIABwAAAA=")
 tile_set = ExtResource("2_ret6l")
 
 [node name="collidable layer" type="TileMapLayer" parent="." unique_id=500460862]

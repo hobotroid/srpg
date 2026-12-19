@@ -3,13 +3,15 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Saganrpg.Core.Ui;
+using Saganrpg.Core.World;
 using Saganrpg.Data;
 using Saganrpg.World;
 
 namespace Saganrpg.Ui
 {
     /// <summary>Debug overlay (D): the last log lines, a status line and a list of every map to warp to.
-    /// Z closes it; X on a map closes it and changes to that map at its default arrival.</summary>
+    /// Z closes it; X on a map closes it and changes to that map at its default arrival. Opened in flight it sits over
+    /// the flight, which carries on when it closes; a warp or a fight ends the flight first.</summary>
     public partial class DebugScreen : Screen
     {
         public static readonly Rect2I MapsRect = new(10, 10, 180, 460);
@@ -75,12 +77,14 @@ namespace Saganrpg.Ui
             return choices;
         }
 
-        /// <summary>Fills the maps box: the random-fights switch, Fight..., then every map to warp to.</summary>
+        /// <summary>Fills the maps box: the random-fights switch, the flight look, Fight..., every map to warp to, then the ship's
+        /// power and the raised-land switch.</summary>
         void ShowMaps()
         {
             var maps = Box("maps");
             maps.Clear();
             maps.AddMenuText(RandomFightsLabel(Game.Instance?.RandomFights ?? true), ToggleRandomFights, Close);
+            maps.AddMenuText(FlightLookLabel(Game.Instance?.FlightLook ?? FlightLook.FaceYou), ToggleFlightLook, Close);
             maps.AddMenuText(FightLabel, ShowFights, Close);
             foreach (var name in MapNames())
             {
@@ -88,6 +92,7 @@ namespace Saganrpg.Ui
                 maps.AddMenuText(n, () => Warp(n), Close);
             }
             maps.AddMenuText(PowerShipLabel(Game.Instance?.ShipPowered ?? false), PowerTheShip, Close);
+            maps.AddMenuText(RaisedLandLabel(Game.Instance?.RaisedLand ?? false), ToggleRaisedLand, Close);
         }
 
         /// <summary>Replaces the maps box's items with the fight choices; cancel brings the maps back.</summary>
@@ -116,13 +121,13 @@ namespace Saganrpg.Ui
         void BackToMaps()
         {
             ShowOnly("maps");
-            Box("maps").Select(1);
+            Box("maps").Select(2);
         }
 
         void Fight(CharacterData[] enemies)
         {
             var game = Game.Instance!;
-            game.CloseScreen();
+            game.CloseAllScreens();   // over a flight: the flight ends too, the airship back where it took off
             game.RequestDebugFight(enemies);
         }
 
@@ -156,11 +161,23 @@ namespace Saganrpg.Ui
         {
             var pos = game.Leader?.PixelPos ?? default;
             return $"map {game.CurrentMap?.MapName}  pos {pos.X},{pos.Y}  encounter {game.Encounters.Count}/{game.Encounters.Threshold}"
-                + $"  fights {(game.RandomFights ? "on" : "off")}  locked {game.InputLocked}";
+                + $"  fights {(game.RandomFights ? "on" : "off")}  raised land {(game.RaisedLand ? "on" : "off")}  locked {game.InputLocked}";
         }
 
         /// <summary>The first item of the maps box: the random-fights switch.</summary>
         public static string RandomFightsLabel(bool on) => on ? "Random fights: on" : "Random fights: off";
+
+        /// <summary>The second item of the maps box: how things stand in Mode 7 flight.</summary>
+        public static string FlightLookLabel(FlightLook look) => look == FlightLook.Crossed ? "Flight look: crossed" : "Flight look: face you";
+
+        void ToggleFlightLook()
+        {
+            var game = Game.Instance!;
+            game.FlightLook = game.FlightLook == FlightLook.FaceYou ? FlightLook.Crossed : FlightLook.FaceYou;
+            DebugLog.Write($"Flight look {game.FlightLook}");
+            Box("maps").SetItemText(1, FlightLookLabel(game.FlightLook));
+            Refresh();
+        }
 
         void ToggleRandomFights()
         {
@@ -183,7 +200,21 @@ namespace Saganrpg.Ui
             game.CurrentMap?.ApplyShipLighting();
             DebugLog.Write("Ship powered");
             var maps = Box("maps");
-            maps.SetItemText(maps.ItemLabels.Count - 1, PowerShipLabel(true));
+            maps.SetItemText(maps.ItemLabels.Count - 2, PowerShipLabel(true));
+            Refresh();
+        }
+
+        /// <summary>The last item of the maps box: whether the airship's view raises the new world's land (cliffs, mesas, the
+        /// climb stand up) or lays it flat. Standing things are billboards either way.</summary>
+        public static string RaisedLandLabel(bool on) => on ? "Raised land: on" : "Raised land: off";
+
+        void ToggleRaisedLand()
+        {
+            var game = Game.Instance!;
+            game.RaisedLand = !game.RaisedLand;
+            DebugLog.Write($"Raised land {(game.RaisedLand ? "on" : "off")} (the airship's view of the new world)");
+            var maps = Box("maps");
+            maps.SetItemText(maps.ItemLabels.Count - 1, RaisedLandLabel(game.RaisedLand));
             Refresh();
         }
 
@@ -192,7 +223,7 @@ namespace Saganrpg.Ui
         void Warp(string map)
         {
             var game = Game.Instance!;
-            game.CloseScreen();
+            game.CloseAllScreens();
             game.ChangeMap(map);
         }
     }
