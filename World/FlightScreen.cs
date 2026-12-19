@@ -12,8 +12,9 @@ namespace Saganrpg.World
 {
     /// <summary>The Mode 7 flight (master's startMode7 / Awesome.as, plus the landing master never wrote): the current
     /// map as a textured ground plane in its own 3D world, the airship and its shadow as sprites, a perspective camera
-    /// behind the airship. Up/Down fly forward and back, Left/Right turn, PageUp/PageDown climb and descend. X lands
-    /// the airship at the spot under it, if the airship and the leader's feet just below it are clear; otherwise the
+    /// behind the airship. It opens with the airship on its spot, rising for a second before the keys work. Up/Down fly
+    /// forward and back, Left/Right turn, PageUp/PageDown climb and descend. X sinks the airship onto the spot under it
+    /// (a second, keys ignored) and then lands it there, if the airship and the leader's feet just below it are clear; otherwise the
     /// shadow is red and nothing happens. Landing is the only way out.</summary>
     public partial class FlightScreen : Screen
     {
@@ -84,7 +85,7 @@ namespace Saganrpg.World
             _airship.Visible = false;
 
             var rect = _airship.BlockerRect;
-            Model = new FlightModel(rect.X + FlightModel.Half, rect.Y + FlightModel.Half, _map.PixelSize.X, _map.PixelSize.Y);
+            Model = FlightModel.OnTheGround(rect.X + FlightModel.Half, rect.Y + FlightModel.Half, _map.PixelSize.X, _map.PixelSize.Y);
             BuildView();
             Refresh();
             if (GroundCache.TryGetValue(_map.MapName, out var ground)) SetGround(ground);
@@ -339,13 +340,16 @@ namespace Saganrpg.World
             if (Standing.Look != look) Standing.SetLook(look);   // switched in the debug menu over the flight
             Model.Tick(forward, back, left, right, up, down, Standing.Obstacles());
             Refresh();
+            if (Model.Phase == FlightPhase.Landed) Land();
         }
 
         /// <summary>Moves the sprites and the camera to the model and re-checks the spot under the airship.</summary>
         void Refresh()
         {
             float x = Model.X, y = Model.Y, h = Model.Heading;
-            var ship = new Vector3(x, Model.Altitude, y);
+            // On the ground the sprite's bottom sits on the ground; by MinAltitude it is centred on the altitude, as in flight.
+            float lift = FlightModel.Half * Mathf.Clamp(1 - Model.Altitude / FlightModel.MinAltitude, 0, 1);
+            var ship = new Vector3(x, Model.Altitude + lift, y);
             AirshipSprite.Position = ship;
             Shadow.Position = new Vector3(x, ShadowHeight, y);
             Shadow.Rotation = new Vector3(0, -h, 0);   // turns with the camera, so it looks the same on screen as the airship
@@ -362,7 +366,7 @@ namespace Saganrpg.World
 
         protected override bool OnPress(StringName action)
         {
-            if (action == "accept" && !LandingBlocked) Land();
+            if (action == "accept" && !LandingBlocked) Model.StartLanding();   // sinks, then Step lands
             else if (action == "debug_overlay" && DebugKeys.DebugBuild) Game.OpenOnTop(DebugScreen.Create());
             return true;   // no boxes; cancel and the arrows do nothing here
         }

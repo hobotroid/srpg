@@ -18,6 +18,75 @@ namespace Saganrpg.Core.Tests
         }
 
         [Fact]
+        public void OnTheGroundRisesToMinAltitudeIgnoringKeys()
+        {
+            var m = FlightModel.OnTheGround(500, 500, 2400, 2400);
+            Assert.Equal(FlightPhase.TakingOff, m.Phase);
+            Assert.Equal(0, m.Altitude);
+            float last = 0;
+            for (int i = 0; i < FlightModel.TakeOffTicks - 1; i++)
+            {
+                m.Tick(true, false, true, false, false, true);
+                Assert.Equal(FlightPhase.TakingOff, m.Phase);
+                Assert.True(m.Altitude > last && m.Altitude < FlightModel.MinAltitude, $"tick {i}: {m.Altitude}");
+                last = m.Altitude;
+            }
+            m.Tick(true, false, true, false, false, true);
+            Assert.Equal(FlightPhase.Flying, m.Phase);
+            Assert.Equal(FlightModel.MinAltitude, m.Altitude);
+            Assert.Equal(500, m.X);
+            Assert.Equal(500, m.Y);
+            Assert.Equal(0, m.Heading);
+        }
+
+        [Fact]
+        public void LandingSinksToTheGroundSlowingDown()
+        {
+            var m = new FlightModel(500, 500, 2400, 2400, 0, 400);
+            Assert.True(m.StartLanding());
+            Assert.Equal(FlightPhase.Landing, m.Phase);
+            float last = 400, lastDrop = float.MaxValue;
+            for (int i = 0; i < FlightModel.LandTicks - 1; i++)
+            {
+                m.Tick(true, false, false, true, true, false);
+                float drop = last - m.Altitude;
+                Assert.True(drop > 0 && drop <= lastDrop, $"tick {i}: drop {drop} after {lastDrop}");
+                Assert.Equal(FlightPhase.Landing, m.Phase);
+                last = m.Altitude;
+                lastDrop = drop;
+            }
+            m.Tick(false, false, false, false, false, false);
+            Assert.Equal(FlightPhase.Landed, m.Phase);
+            Assert.Equal(0, m.Altitude);
+            Assert.Equal(500, m.X);
+            Assert.Equal(500, m.Y);
+            Assert.Equal(0, m.Heading);
+        }
+
+        [Fact]
+        public void LandingTakesTheSameTimeFromAnyHeight()
+        {
+            foreach (var alt in new[] { FlightModel.MinAltitude, FlightModel.MaxAltitude })
+            {
+                var m = new FlightModel(500, 500, 2400, 2400, 0, alt);
+                m.StartLanding();
+                for (int i = 0; i < FlightModel.LandTicks; i++) m.Tick(false, false, false, false, false, false);
+                Assert.Equal(FlightPhase.Landed, m.Phase);
+            }
+        }
+
+        [Fact]
+        public void LandingStartsOnlyWhileFlying()
+        {
+            var m = FlightModel.OnTheGround(500, 500, 2400, 2400);
+            Assert.False(m.StartLanding());
+            Assert.Equal(FlightPhase.TakingOff, m.Phase);
+            for (int i = 0; i < FlightModel.TakeOffTicks; i++) m.Tick(false, false, false, false, false, false);
+            Assert.True(m.StartLanding());
+            Assert.False(m.StartLanding());
+        }
+
+        [Fact]
         public void ForwardMovesNorthAtSpeed()
         {
             var m = Model();

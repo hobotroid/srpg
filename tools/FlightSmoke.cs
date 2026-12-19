@@ -86,6 +86,8 @@ namespace Saganrpg.Tools
             Run(nameof(DebugWarpEndsTheFlight), DebugWarpEndsTheFlight);
             Run(nameof(ReleaseBuildHasNoDebugMenuInFlight), ReleaseBuildHasNoDebugMenuInFlight);
             Run(nameof(ShadowTurnsWithTheCamera), ShadowTurnsWithTheCamera);
+            Run(nameof(TakeOffRisesFromTheGround), TakeOffRisesFromTheGround);
+            Run(nameof(LandingSinksBeforeTheMapComesBack), LandingSinksBeforeTheMapComesBack);
         }
 
         static readonly Vector2I Wide169 = new(1920, 1080);
@@ -289,15 +291,29 @@ namespace Saganrpg.Tools
 
         FlightScreen? Flight => _game.CurrentScreen as FlightScreen;
 
-        /// <summary>A fresh game on mode7, Fly chosen and "Hold on tight!" read: the flight screen should be open.</summary>
-        FlightScreen? TakeOff(ShipPlace shipAt = ShipPlace.Moon)
+        /// <summary>A fresh game on mode7, Fly chosen and "Hold on tight!" read: the flight screen should be open. With
+        /// <paramref name="rise"/>, ticked (no keys) until the airship is up and flying.</summary>
+        FlightScreen? TakeOff(ShipPlace shipAt = ShipPlace.Moon, bool rise = true)
         {
             TalkToAirship(shipAt);
             Dialog?.Press("accept");   // Fly
             Dialog?.Press("accept");   // Hold on tight!
             var f = Flight;
             Check(f != null, $"flight screen opens (screen {_game.CurrentScreen?.GetType().Name})");
+            if (f != null && rise)
+            {
+                for (int t = 0; t < FlightModel.TakeOffTicks; t++) f.SimulateTick(false, false, false, false, false, false);
+                Check(f.Model.Phase == FlightPhase.Flying, $"still {f.Model.Phase} after {FlightModel.TakeOffTicks} ticks");
+            }
             return f;
+        }
+
+        /// <summary>X, then ticks (no keys) while the airship sinks, until the flight screen closes (at most LandTicks).</summary>
+        void PressLand(FlightScreen flight)
+        {
+            flight.Press("accept");
+            for (int t = 0; t < FlightModel.LandTicks && _game.CurrentScreen == flight; t++)
+                flight.SimulateTick(false, false, false, false, false, false);
         }
 
         static bool HasBlocker(GameMap map, object tag) => map.Collision.All().Any(b => b.Tag == tag);
@@ -390,7 +406,7 @@ namespace Saganrpg.Tools
             Check(new Vector2(Mathf.Round(flight.Model.X), Mathf.Round(flight.Model.Y)) == ClearSpot, $"at {flight.Model.X},{flight.Model.Y}");
             Check(!flight.LandingBlocked, "landing blocked on open grass");
             var rect = flight.Model.AirshipRect;
-            flight.Press("accept");
+            PressLand(flight);
             Check(_game.CurrentScreen == null, $"screen {_game.CurrentScreen?.GetType().Name} still open after landing");
             Check(airship.Visible && airship.Position == new Vector2(rect.X, rect.Y), $"airship node at {airship.Position}, visible {airship.Visible}");
             Check(airship.BlockerRect == rect, $"airship blocker rect {airship.BlockerRect}");
@@ -458,7 +474,7 @@ namespace Saganrpg.Tools
             if (flight == null) return;
             flight.TestPlace(ClearSpot.X, ClearSpot.Y);
             var rect = flight.Model.AirshipRect;
-            flight.Press("accept");
+            PressLand(flight);
             Check(_game.CurrentScreen == null, "didn't land");
             _player.SimulateTick(null);
             _game.ChangeMap("moon", "to_mode7");
@@ -506,7 +522,7 @@ namespace Saganrpg.Tools
             flight.TestPlace(sp.X + FlightModel.Half, sp.Y + FlightModel.Half);
             Check(flight.Model.AirshipRect.X == sp.X && flight.Model.AirshipRect.Y == sp.Y, $"airship rect {flight.Model.AirshipRect}, start {sp}");
             Check(!flight.LandingBlocked, "landing on the PlayerStart is blocked");
-            flight.Press("accept");
+            PressLand(flight);
             Check(_game.CurrentScreen == null, "didn't land");
             _player.SimulateTick(null);
             var feetAtStart = _game.Leader!.FeetLocal.Offset(sp.X, sp.Y);
@@ -539,10 +555,13 @@ namespace Saganrpg.Tools
             Check(!flight.LandingBlocked, "the airship's own spot is blocked");
             // ... and that X's release reaches the flight screen: it began elsewhere, so it doesn't land
             flight._UnhandledInput(new InputEventAction { Action = "accept", Pressed = false });
-            Check(Flight == flight, "the dialog's X landed the airship");
+            Check(Flight == flight && flight.Model.Phase == FlightPhase.TakingOff, $"the dialog's X landed the airship ({flight.Model.Phase})");
+            for (int t = 0; t < FlightModel.TakeOffTicks; t++) flight.SimulateTick(false, false, false, false, false, false);
             // a fresh X, pressed and released while flying, does land
             flight._UnhandledInput(new InputEventAction { Action = "accept", Pressed = true });
             flight._UnhandledInput(new InputEventAction { Action = "accept", Pressed = false });
+            Check(flight.Model.Phase == FlightPhase.Landing, $"a fresh X gave {flight.Model.Phase}");
+            for (int t = 0; t < FlightModel.LandTicks; t++) flight.SimulateTick(false, false, false, false, false, false);
             Check(_game.CurrentScreen == null, "a fresh X didn't land");
         }
 
@@ -590,7 +609,7 @@ namespace Saganrpg.Tools
                 flight.TestPlace(ClearSpot.X, ClearSpot.Y);
                 Check(!flight.LandingBlocked, "landing blocked on open grass at 16:9");
                 var rect = flight.Model.AirshipRect;
-                flight.Press("accept");
+                PressLand(flight);
                 Check(_game.CurrentScreen == null, $"screen {_game.CurrentScreen?.GetType().Name} still open after landing at 16:9");
                 Check(Airship.Visible && Airship.Position == new Vector2(rect.X, rect.Y), $"airship at {Airship.Position}, landed at {rect}");
                 Check(_game.MapHost is Node2D { Visible: true }, "MapHost hidden after landing at 16:9");
@@ -983,6 +1002,53 @@ namespace Saganrpg.Tools
             Check(Mathf.IsEqualApprox(flight.Shadow.Rotation.Y, -h), $"shadow turned {flight.Shadow.Rotation.Y}, heading {h}");
             var camYaw = flight.Camera.GlobalBasis.GetEuler().Y;
             Check(Mathf.Abs(Mathf.AngleDifference(camYaw, flight.Shadow.Rotation.Y)) < 0.001f, $"shadow {flight.Shadow.Rotation.Y}, camera yaw {camYaw}");
+        }
+
+        /// <summary>The flight opens with the airship on its spot, its picture's bottom on the ground; it rises for
+        /// TakeOffTicks with the keys (X too) doing nothing, then flies at MinAltitude.</summary>
+        void TakeOffRisesFromTheGround()
+        {
+            var flight = TakeOff(rise: false);
+            if (flight == null) return;
+            Check(flight.Model.Phase == FlightPhase.TakingOff && flight.Model.Altitude == 0, $"opens {flight.Model.Phase} at {flight.Model.Altitude}");
+            Check(Mathf.IsEqualApprox(flight.AirshipSprite.Position.Y, FlightModel.Half), $"on the ground the sprite is at {flight.AirshipSprite.Position.Y}");
+            float x = flight.Model.X, y = flight.Model.Y, last = 0;
+            flight.Press("accept");
+            Check(flight.Model.Phase == FlightPhase.TakingOff, $"X while taking off gave {flight.Model.Phase}");
+            for (int t = 0; t < FlightModel.TakeOffTicks; t++)
+            {
+                flight.SimulateTick(true, false, true, false, false, true);
+                Check(flight.AirshipSprite.Position.Y > last, $"tick {t}: sprite at {flight.AirshipSprite.Position.Y}, was {last}");
+                last = flight.AirshipSprite.Position.Y;
+            }
+            Check(flight.Model.Phase == FlightPhase.Flying && flight.Model.Altitude == FlightModel.MinAltitude, $"{flight.Model.Phase} at {flight.Model.Altitude}");
+            Check(flight.Model.X == x && flight.Model.Y == y && flight.Model.Heading == 0, "the keys moved the airship while it rose");
+            Check(Mathf.IsEqualApprox(flight.AirshipSprite.Position.Y, FlightModel.MinAltitude), $"flying sprite at {flight.AirshipSprite.Position.Y}");
+        }
+
+        /// <summary>X on clear ground sinks the airship for LandTicks (the flight still open, keys ignored), then the map is back.</summary>
+        void LandingSinksBeforeTheMapComesBack()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            flight.TestPlace(ClearSpot.X, ClearSpot.Y, 0, FlightModel.MaxAltitude);
+            Check(!flight.LandingBlocked, "landing blocked on open grass");
+            var rect = flight.Model.AirshipRect;
+            flight.Press("accept");
+            Check(Flight == flight && flight.Model.Phase == FlightPhase.Landing, $"X gave {flight.Model.Phase}, screen {_game.CurrentScreen?.GetType().Name}");
+            float last = flight.Model.Altitude;
+            for (int t = 0; t < FlightModel.LandTicks - 1; t++)
+            {
+                flight.SimulateTick(true, false, true, false, true, false);
+                Check(Flight == flight, $"tick {t}: the map came back before the airship was down");
+                Check(flight.Model.Altitude < last, $"tick {t}: altitude {flight.Model.Altitude}, was {last}");
+                last = flight.Model.Altitude;
+            }
+            Check(flight.Model.AirshipRect == rect, $"the keys moved the airship while it sank: {flight.Model.AirshipRect}");
+            flight.SimulateTick(false, false, false, false, false, false);
+            Check(_game.CurrentScreen == null, $"screen {_game.CurrentScreen?.GetType().Name} still open after landing");
+            Check(Airship.Visible && Airship.Position == new Vector2(rect.X, rect.Y), $"airship at {Airship.Position}, landed at {rect}");
+            Check(_game.MapHost is Node2D { Visible: true }, "MapHost hidden after landing");
         }
 
         void WithLook(bool debugBuild, FlightLook look, Action body)

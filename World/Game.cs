@@ -263,8 +263,8 @@ namespace Saganrpg.World
         /// commented out; the 2009 game played it, once, from beside the swf. Here it loops.</summary>
         public AudioStreamPlayer? Music { get; private set; }
 
-        /// <summary>The M switch: false pauses the music where it is. A new game leaves it as it was.</summary>
-        public bool MusicOn { get; private set; } = true;
+        /// <summary>The M switch: false pauses the music where it is. Off when the game starts; a new game leaves it as it was.</summary>
+        public bool MusicOn { get; private set; }
 
         public void ToggleMusic()
         {
@@ -286,6 +286,7 @@ namespace Saganrpg.World
             Music = new AudioStreamPlayer { Name = "Music", Stream = stream, Autoplay = false };
             AddChild(Music);
             Music.Play();
+            Music.StreamPaused = !MusicOn;
         }
 
         void OnViewportSizeChanged()

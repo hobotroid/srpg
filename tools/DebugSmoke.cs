@@ -115,9 +115,11 @@ namespace Saganrpg.Tools
             Check(_player.CameraFree, "camera not free after a pan");
             _game.EmitSignal(Game.SignalName.FlightRequested, _game.CurrentMap!.Actors!.GetNode<AirshipObject>("Airship"));
             if (_game.CurrentScreen is not FlightScreen flight) { Fail("flight didn't open"); return; }
+            for (int t = 0; t < FlightModel.TakeOffTicks; t++) flight.SimulateTick(false, false, false, false, false, false);
             for (int t = 0; t < 10; t++) flight.SimulateTick(true, false, false, false, false, false);
             Check(!flight.LandingBlocked, "landing blocked");
             flight.Press("accept");
+            for (int t = 0; t < FlightModel.LandTicks && _game.CurrentScreen == flight; t++) flight.SimulateTick(false, false, false, false, false, false);
             Check(_game.CurrentScreen == null, "didn't land");
             _player.SimulateTick(null);
             Check(!_player.CameraFree, "camera still free after landing");
@@ -377,23 +379,24 @@ namespace Saganrpg.Tools
 
         static InputEventKey KeyUp(Key k) => new() { Keycode = k, Pressed = false };
 
-        /// <summary>M (on key-up, like F) pauses the music and resumes it, in any build and over any screen.</summary>
+        /// <summary>The music starts off (loaded and paused); M (on key-up, like F) resumes and pauses it, in any build
+        /// and over any screen.</summary>
         void MTogglesMusic()
         {
             var music = _game.Music;
-            Check(music != null && music.Playing && !music.StreamPaused && _game.MusicOn, "music not playing at the start");
+            Check(music != null && music.StreamPaused && !_game.MusicOn, $"music not off at the start: paused {music?.StreamPaused} on {_game.MusicOn}");
             if (music == null) return;
             _main._UnhandledInput(KeyUp(Key.M));
-            Check(!_game.MusicOn && music.StreamPaused, $"after M: on {_game.MusicOn} paused {music.StreamPaused}");
+            Check(_game.MusicOn && !music.StreamPaused && music.Playing, $"after M: on {_game.MusicOn} paused {music.StreamPaused} playing {music.Playing}");
             Tap("debug_overlay");
             Check(_game.CurrentScreen is DebugScreen, "no overlay");
             _main._UnhandledInput(KeyUp(Key.M));
-            Check(_game.MusicOn && !music.StreamPaused, "M over a screen did not turn it back on");
+            Check(!_game.MusicOn && music.StreamPaused, "M over a screen did not turn it off");
             _game.NewGame();
-            Check(_game.MusicOn && !music.StreamPaused, "a new game changed the music switch");
+            Check(!_game.MusicOn && music.StreamPaused, "a new game changed the music switch");
             _main._UnhandledInput(KeyUp(Key.M));
             _game.NewGame();
-            Check(!_game.MusicOn && music.StreamPaused, "a new game turned the music back on");
+            Check(_game.MusicOn && !music.StreamPaused, "a new game turned the music off");
             _main._UnhandledInput(KeyUp(Key.M));
         }
 

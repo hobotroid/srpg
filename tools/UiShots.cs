@@ -380,7 +380,11 @@ namespace Saganrpg.Tools
             _game.ShipAt = shipAt;
             _game.ChangeMap("mode7");
             _game.EmitSignal(Game.SignalName.FlightRequested, _game.CurrentMap!.Actors!.GetNode<AirshipObject>("Airship"));
-            if (_game.CurrentScreen is FlightScreen flight) return flight;
+            if (_game.CurrentScreen is FlightScreen flight)
+            {
+                for (int t = 0; t < FlightModel.TakeOffTicks; t++) flight.SimulateTick(false, false, false, false, false, false);
+                return flight;
+            }
             Fail("Fly opened no flight screen");
             return null;
         }
@@ -448,6 +452,13 @@ namespace Saganrpg.Tools
                 if (_game.CurrentScreen is not FlightScreen again) { Fail("cached flight didn't open"); return; }
                 if ((again.Ground.MaterialOverride as StandardMaterial3D)?.AlbedoTexture is not { } cached || cached.GetWidth() <= 1)
                     Fail("second takeoff did not use the cached ground");
+                again.SetPhysicsProcess(false);   // hold the hop where the test puts it while the shots are taken
+                await Wait(0.3);
+                await Save("flight-takeoff-0.png");   // on the ground, about to rise
+                for (int t = 0; t < FlightModel.TakeOffTicks / 2; t++) again.SimulateTick(false, false, false, false, false, false);
+                await Wait(0.3);
+                await Save("flight-takeoff-1.png");   // halfway up
+                again.SetPhysicsProcess(true);
                 if (again.GetNodeOrNull("GroundCapture") != null) Fail("second takeoff rendered the ground again");
 
                 // closed (by a new game) before its ground is drawn: the pending render must just give up
