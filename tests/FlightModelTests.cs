@@ -237,6 +237,16 @@ namespace Saganrpg.Core.Tests
         }
 
         [Fact]
+        public void NoLandingZonesBlockOnlyWhereTheyAre()
+        {
+            var zones = new[] { new RectI(400, 400, 100, 100), new RectI(600, 400, 40, 40) };
+            Assert.False(Model(450, 450).CanLand(new CollisionWorld(), Feet, 48, zones));
+            Assert.False(Model(620, 380).CanLand(new CollisionWorld(), Feet, 48, zones));   // the second zone, under the corner
+            Assert.True(Model(375, 450).CanLand(new CollisionWorld(), Feet, 48, zones));    // right beside the first, not touching
+            Assert.True(Model(550, 450).CanLand(new CollisionWorld(), Feet, 48, zones));    // between the two
+        }
+
+        [Fact]
         public void CannotLandPastTheMapEdge()
         {
             // Airship fits (bottom at 2400) but the feet rect lands below the map bottom.

@@ -104,7 +104,8 @@ namespace Saganrpg.Tools
             finally { GetTree().Root.Size = Game.BaseView; }
         }
 
-        /// <summary>The ship's overworld spot is never landable for the airship, with the ship there or away.</summary>
+        /// <summary>The ship's overworld spot is never landable for the airship, with the ship there or away: inside any of
+        /// its no-landing rects (head, stalk, base, doorstep) is blocked, but ground right beside the ship is not.</summary>
         void AirshipCannotLandOnShipSpot()
         {
             foreach (var at in new[] { ShipPlace.Overworld, ShipPlace.Moon })
@@ -114,25 +115,21 @@ namespace Saganrpg.Tools
                 var map = _game.CurrentMap!;
                 Check((map.Actors!.GetChildren().OfType<ShipObject>().Any() == (at == ShipPlace.Overworld)),
                     $"ship presence wrong with ShipAt={at}");
-                var zone = map.NoLanding;
-                Check(zone != null, "mode7 has no ship no-landing zone");
-                if (zone is not { } z) return;
+                var zones = map.NoLanding;
+                Check(zones.Count == 7, $"mode7 has {zones.Count} no-landing rects");
                 var leader = _game.Leader!;
-                var spots = new[]
-                {
-                    new Vector2(z.X + z.W / 2f, z.Y + z.H / 2f),          // the middle of the ship
-                    new Vector2(z.X + 24, z.Y + 24),                       // the zone's corners
-                    new Vector2(z.X + z.W - 24, z.Y + 24),
-                    new Vector2(z.X + 24, z.Y + z.H - 24),
-                    new Vector2(z.X + z.W - 24, z.Y + z.H - 24),
-                    new Vector2(z.X + z.W / 2f, z.Y + z.H - 24),           // the foot of the ramp
-                };
-                foreach (var spot in spots)
+                foreach (var z in zones)
+                    foreach (var spot in new[] { new Vector2(z.X + z.W / 2f, z.Y + z.H / 2f), new Vector2(z.X + 1, z.Y + 1), new Vector2(z.X + z.W - 1, z.Y + z.H - 1) })
+                    {
+                        flight.TestPlace(spot.X, spot.Y);
+                        Check(!flight.Model.CanLand(map.Collision, leader.FeetLocal, leader.Data.Width, zones), $"ShipAt={at}: CanLand true at {spot}");
+                        Check(flight.LandingBlocked, $"ShipAt={at}: LandingBlocked false at {spot}");
+                    }
+                // Right beside the ship: the zones alone don't block (the map's own blockers aside).
+                foreach (var spot in new[] { new Vector2(999, 840), new Vector2(1257, 840), new Vector2(1040, 744), new Vector2(1290, 600) })
                 {
                     flight.TestPlace(spot.X, spot.Y);
-                    Check(!flight.Model.CanLand(map.Collision, leader.FeetLocal, leader.Data.Width, map.NoLanding),
-                        $"ShipAt={at}: CanLand true at {spot}");
-                    Check(flight.LandingBlocked, $"ShipAt={at}: LandingBlocked false at {spot}");
+                    Check(flight.Model.CanLand(new CollisionWorld(), leader.FeetLocal, leader.Data.Width, zones), $"ShipAt={at}: the zones block {spot}, beside the ship");
                 }
                 flight.TestPlace(ClearSpot.X, ClearSpot.Y);
                 Check(!flight.LandingBlocked, $"ShipAt={at}: clear grass is blocked");
