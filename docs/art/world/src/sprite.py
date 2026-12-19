@@ -7,6 +7,7 @@ shadow from the Sprite's meta, so the whole world shares one light: shadows fall
 Colours are authored "pre-tone", like the ow / mtn palettes: the world's last pass, ow.tone(), adds a little
 saturation and darkens slightly. sheet() applies it, so a contact sheet shows the final look.
 """
+import os
 import sys
 
 sys.path.insert(0, ".")
@@ -21,7 +22,8 @@ T = 48
 SV = (0.45, 0.22)            # a shadow's offset per px of height: to the right and down (light from the upper left)
 SHADOW = (84, 92, 120)       # the shadow tint: the cool violet grey of the cliff feet
 SHADOW_A = 0.30              # its strength where it is fully in shadow
-CARL = "D:/dev/saganrpg/.claude/worktrees/godot-port/assets/characters/carl.png"
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../.."))  # the repo root
+CARL = os.path.join(REPO, "assets/characters/carl.png")
 
 
 @dataclass

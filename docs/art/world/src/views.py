@@ -283,7 +283,8 @@ FOV, PITCH, BEHIND, ABOVE = 60.0, 20.0, 200.0, 40.0        # the game's flight c
 PW, PH = 853, 480                                   # the game's view, shown at 1.5x (1280 x 720)
 SKY_TOP, SKY_LOW = np.array((128, 170, 216.0)), np.array((214, 228, 236.0))
 SEA = np.array((112, 158, 206.0))
-TILESET = "D:/dev/saganrpg/assets/tileset.png"
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../.."))  # the repo root
+TILESET = os.path.join(REPO, "assets/tileset.png")
 
 # name, ship at world cell (x, y), heading in degrees (0 north, 90 east), altitude (game: 100 to 400)
 POSTCARDS = [

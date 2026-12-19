@@ -10,7 +10,7 @@ out/world/world.pkl, world_ground.png and world_full_info.npz. Run with that pro
 
 NAME: the area's name (default world); X0, X1: its columns in cells; Y1: its last screen row in cells (it always
 starts at screen row 0). Default: world 0 356 200, the whole world. --hstep: the height map's step (default 16). --proto: the prototype folder
-(default D:/dev/saganrpg/docs/art/world). --previews=DIR also writes walk.png and height.png there. Writes into --out (default assets/world/NAME): area.tres (the game's
+(default docs/art/world in this repo). --previews=DIR also writes walk.png and height.png there. Writes into --out (default assets/world/NAME): area.tres (the game's
 WorldAreaData), ground_I_J.png (the ground in 8 x 4 pieces), flight.png (the
 ground at half size, for the airship) and sprites/*.png. New pngs import without mipmaps: switch mipmaps on in their
 .import files (sprites, flight.png) and reimport.
@@ -27,7 +27,8 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 opts = {a.split("=")[0][2:]: a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--")}
-PROTO = opts.get("proto", "D:/dev/saganrpg/docs/art/world")
+REPO = os.path.dirname(os.path.dirname(HERE))   # the repo root (this file is tools/art/world_export.py)
+PROTO = opts.get("proto", os.path.join(REPO, "docs/art/world"))
 sys.path.insert(0, f"{PROTO}/src")
 os.chdir(f"{PROTO}/src")                      # the prototype's modules read files relative to their own folder
 import ow  # noqa: E402

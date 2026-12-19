@@ -3,6 +3,7 @@ earth banks, a tall rock wall with a ladder, a buttress split by a river gorge w
 tiers, a cave through the mountain, and a summit with an observatory. The river runs from a summit lake down a
 chain of waterfalls to the foothills."""
 import heapq
+import os
 import sys
 import time
 
@@ -360,7 +361,8 @@ t0 = time.time()
 img = m.render()
 print("render", round(time.time() - t0, 1), "s", img.shape)
 
-carl = np.array(Image.open("D:/dev/saganrpg/.claude/worktrees/godot-port/assets/characters/carl.png").convert("RGBA"))
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../.."))  # the repo root
+carl = np.array(Image.open(os.path.join(REPO, "assets/characters/carl.png")).convert("RGBA"))
 fr = carl[:, 0:48]
 spots = {"trailhead": (46, H - 4), "wall": (passages["D"][1], passages["D"][3] + 2), "bridge": (85, RB + 3),
          "summit": (obs_x + 3, obs_y + 2)}

@@ -3,3 +3,8 @@ bin/
 obj/
 *.user
 build/
+__pycache__/
+# Claude Code's worktrees and personal settings, and the superpowers skills' scratch
+.claude/worktrees/
+.claude/settings.local.json
+.superpowers/

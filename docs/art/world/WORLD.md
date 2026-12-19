@@ -126,8 +126,8 @@ From `docs/art/world/src`, with Python 3, numpy and Pillow, always `python -I`:
 - The first versions of the world layout are kept as `out/world/world_terrain_v1.py.bak` and `world_v1.py.bak`.
 - To drop the whole night's work, delete everything in `docs/art/world/` except `ref/` and the files copied in from
   earlier sessions (`src/ow.py`, `mtn.py`, `bridge.py`, `climb.py`, `climb_layout.py`, `climb_views.py`). Outside
-  that folder there is one new file, `.claude/launch.json` (untracked; it only holds the `world-viewer` preview for
-  the app's browser pane): delete it too.
+  that folder there is one more file, `.claude/launch.json`, which only holds the `world-viewer` preview for the
+  app's browser pane: delete it too.
 
 ## Not done, and known weak spots
 

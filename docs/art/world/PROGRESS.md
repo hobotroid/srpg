@@ -59,7 +59,7 @@ committed on 19 December, without the big renders, pickles and viewer tiles: see
   + `viewer.html`, 12 Mode 7 postcards flat + relief with contact sheets. Relief = a world-space height map from the
   render's per-pixel level, ray-marched; east/west/north sides borrow the south face's rock at the same depth.
   (`viewer.html` needs a normal browser or http; the app's browser pane needs the `world-viewer` preview in
-  `D:\dev\saganrpg\.claude\launch.json`.) Earlier crops and extra logs are in `out/world/old/`.
+  `.claude/launch.json`.) Earlier crops and extra logs are in `out/world/old/`.
 - [x] write-up for the morning: `WORLD.md` (what is where, how it's made, rollback, weak spots, questions)
 
 ## Resume notes
