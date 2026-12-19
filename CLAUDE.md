@@ -9,6 +9,8 @@ ported to Godot 4.8 .NET (C#), and they are now developing it further. This file
 - **They play the exported build, not the editor.** After any change they can test by playing (gameplay, visuals,
   audio, UI), run `sh tools/export.sh` without being asked. It writes a debug build to `build/windows/Saganrpg.exe`
   and checks that it starts. Then tell them it's ready. It's a debug build so the debug keys work.
+  - The user looks for the build in the main checkout. From a worktree, pass its path:
+    `sh tools/export.sh D:/dev/saganrpg/build/windows/Saganrpg.exe` on the original machine.
 - **New art waits for their approval.** Show every new sprite, tile, object or background before it goes into the
   game, and don't move on until they approve it.
   - Send small samples as soon as each is ready, with Carl in the picture for scale.
@@ -18,7 +20,8 @@ ported to Godot 4.8 .NET (C#), and they are now developing it further. This file
     questions yourself and keep every choice easy to roll back: new files beside the old ones, nothing merged.
 - **Features start with a design.** First a brainstorm, then a design doc in `docs/superpowers/specs/`, then a plan
   in `docs/superpowers/plans/` (the superpowers skills). They choose how a plan runs, usually "Subagent-driven".
-- **Branches and pushing.** Work on a branch, in a worktree.
+- **Branches and pushing.** Work on a branch, in a worktree, unless they ask you to commit something straight to
+  `master` (as they did for these docs).
   - Merge into `master` only when they say so ("Merge into master"), then make a build.
   - Push only when they ask, each time. The repo is public: <https://github.com/hobotroid/srpg>.
 - **Game windows go on their second monitor.** Pass `--position 3200,360` to Godot or `Saganrpg.exe`, before any
@@ -102,6 +105,10 @@ sh tools/check.sh       # everything: build, unit tests, import, every check sce
 sh tools/export.sh      # the debug build the user plays: build/windows/Saganrpg.exe
 ```
 
+In a new checkout or worktree, start with `sh tools/check.sh`. It also does the first import, which every Godot
+scene needs. On a machine other than the original one, set `GODOT` and install the export templates (see
+"Gotchas"). The other gotchas come from the original machine and may not apply.
+
 The pieces, to run one at a time:
 
 ```sh
@@ -133,8 +140,10 @@ X at the airship offers Fly, Rest and Leave. In flight:
 - X lands, wherever the shadow isn't red.
 
 Debug builds (the editor, and `tools/export.sh` builds) add:
-- **D** opens the debug menu. It switches random fights, the flight look and raised land, starts any fight
-  (`Fight…`), warps to any map, and powers the Ship of the Imagination. D also opens it during fights and in flight.
+- **D** opens the debug menu, in flight too. It switches random fights, the flight look and raised land, starts any
+  fight (`Fight…`), warps to any map, and powers the Ship of the Imagination.
+- **D in a fight** opens the combat debug menu instead, while you choose actions. It shows every fighter's numbers
+  and can end the fight, heal the party or set up a last hit.
 - **C** shows collision.
 - **1** to **9** toggle a map's layers, and **0** shows them all.
 - **Numpad 4, 6, 8 and 5** pan a free camera.

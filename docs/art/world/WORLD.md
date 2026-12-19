@@ -131,13 +131,15 @@ From `docs/art/world/src`, with Python 3, numpy and Pillow, always `python -I`:
 
 ## Not done, and known weak spots
 
-- **The game's Mode 7 is still flat.** Today it lays the map picture on a flat plane, so cliffs and the climb
+- **The game's Mode 7 is still flat.** (Since 19 December the game can raise the land, as a debug option: see the
+  note at the top.) Today it lays the map picture on a flat plane, so cliffs and the climb
   become paintings on the ground (`sheet_flat.png`). The relief postcards are made outside the game: a height map
   from the level map, ray-marched per pixel. Doing that in Godot is real work (a height-mapped ground mesh or a
   shader). Also, the map art only draws cliff faces that face south (it is a 3/4 view), so in relief the east,
   west and north sides borrow the rock of the south face. That is fine from most angles, not all.
 - **Nothing is in the game, and there is no tile set yet.** The renderer draws per pixel; that is how the corners
-  stopped being square. How it gets into Godot is open (question 1 below).
+  stopped being square. How it gets into Godot is open (question 1 below). (Since then it is in
+  the game, by option (a): see the note at the top.)
 - **Cliffs facing east or west** are drawn edge-on in a 3/4 view, so a long one shows as a clean vertical line. I
   kept those short with meanders and diagonals, but a few remain: the Chankillo ridge, bits of the desert edge.
 - **Rock faces** still read a little like stacked blocks in places, mostly the lilac grassy rock.
@@ -156,7 +158,7 @@ From `docs/art/world/src`, with Python 3, numpy and Pillow, always `python -I`:
 
 ## Questions for you
 
-1. **How should this get into the game?** My recommendation is (a).
+1. **How should this get into the game?** My recommendation is (a). (Answered: it went in by (a).)
    - (a) Keep the level map and sprite lists as the editable source. The game loads pre-rendered ground in chunks,
      makes collision from the level map, and places the sprites as real objects, so they sort with the player and
      become Mode 7 billboards.
