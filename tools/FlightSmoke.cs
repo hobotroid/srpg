@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Saganrpg.Combat;
@@ -60,6 +61,33 @@ namespace Saganrpg.Tools
             Run(nameof(FlightFillsWideView), FlightFillsWideView);
             Run(nameof(ResizeWhileFlying), ResizeWhileFlying);
             Run(nameof(AirshipCannotLandOnShipSpot), AirshipCannotLandOnShipSpot);
+            Run(nameof(TallTilesAreMarked), TallTilesAreMarked);
+            Run(nameof(TrunkTileIsPlaced), TrunkTileIsPlaced);
+            Run(nameof(TallTilesStandUp), TallTilesStandUp);
+            Run(nameof(GroundHasNoTallTiles), GroundHasNoTallTiles);
+            Run(nameof(ThingsFaceTheCamera), ThingsFaceTheCamera);
+            Run(nameof(ShipStandsWhenParkedHere), ShipStandsWhenParkedHere);
+            Run(nameof(PeopleAndChestsStand), PeopleAndChestsStand);
+            Run(nameof(MarkersAndPartyDontStand), MarkersAndPartyDontStand);
+            Run(nameof(OpenedChestShowsOpen), OpenedChestShowsOpen);
+            Run(nameof(MovedThingFollows), MovedThingFollows);
+            Run(nameof(HiddenThingHides), HiddenThingHides);
+            Run(nameof(FlatObjectsStayFlat), FlatObjectsStayFlat);
+            Run(nameof(ShipBlocksTheAirship), ShipBlocksTheAirship);
+            Run(nameof(BigTreeBlocksLowNotHigh), BigTreeBlocksLowNotHigh);
+            Run(nameof(TakeoffInsideCanLeave), TakeoffInsideCanLeave);
+            Run(nameof(ThingInTheWayTurnsSeeThrough), ThingInTheWayTurnsSeeThrough);
+            Run(nameof(ShipPictureBlendsItsShadow), ShipPictureBlendsItsShadow);
+            Run(nameof(CutOutsStandInFlight), CutOutsStandInFlight);
+            Run(nameof(CrossedLookCrossesTreesAndShip), CrossedLookCrossesTreesAndShip);
+            Run(nameof(ToggleLookFlipsAndRebuilds), ToggleLookFlipsAndRebuilds);
+            Run(nameof(ReleaseBuildAlwaysFacesYou), ReleaseBuildAlwaysFacesYou);
+            Run(nameof(DebugMenuOpensOverFlight), DebugMenuOpensOverFlight);
+            Run(nameof(DebugWarpEndsTheFlight), DebugWarpEndsTheFlight);
+            Run(nameof(ReleaseBuildHasNoDebugMenuInFlight), ReleaseBuildHasNoDebugMenuInFlight);
+            Run(nameof(ShadowTurnsWithTheCamera), ShadowTurnsWithTheCamera);
+            Run(nameof(TakeOffRisesFromTheGround), TakeOffRisesFromTheGround);
+            Run(nameof(LandingSinksBeforeTheMapComesBack), LandingSinksBeforeTheMapComesBack);
         }
 
         static readonly Vector2I Wide169 = new(1920, 1080);
@@ -76,7 +104,8 @@ namespace Saganrpg.Tools
             finally { GetTree().Root.Size = Game.BaseView; }
         }
 
-        /// <summary>The ship's overworld spot is never landable for the airship, with the ship there or away.</summary>
+        /// <summary>The ship's overworld spot is never landable for the airship, with the ship there or away: inside any of
+        /// its no-landing rects (head, stalk, base, doorstep) is blocked, but ground right beside the ship is not.</summary>
         void AirshipCannotLandOnShipSpot()
         {
             foreach (var at in new[] { ShipPlace.Overworld, ShipPlace.Moon })
@@ -86,25 +115,21 @@ namespace Saganrpg.Tools
                 var map = _game.CurrentMap!;
                 Check((map.Actors!.GetChildren().OfType<ShipObject>().Any() == (at == ShipPlace.Overworld)),
                     $"ship presence wrong with ShipAt={at}");
-                var zone = map.NoLanding;
-                Check(zone != null, "mode7 has no ship no-landing zone");
-                if (zone is not { } z) return;
+                var zones = map.NoLanding;
+                Check(zones.Count == 7, $"mode7 has {zones.Count} no-landing rects");
                 var leader = _game.Leader!;
-                var spots = new[]
-                {
-                    new Vector2(z.X + z.W / 2f, z.Y + z.H / 2f),          // the middle of the ship
-                    new Vector2(z.X + 24, z.Y + 24),                       // the zone's corners
-                    new Vector2(z.X + z.W - 24, z.Y + 24),
-                    new Vector2(z.X + 24, z.Y + z.H - 24),
-                    new Vector2(z.X + z.W - 24, z.Y + z.H - 24),
-                    new Vector2(z.X + z.W / 2f, z.Y + z.H - 24),           // the foot of the ramp
-                };
-                foreach (var spot in spots)
+                foreach (var z in zones)
+                    foreach (var spot in new[] { new Vector2(z.X + z.W / 2f, z.Y + z.H / 2f), new Vector2(z.X + 1, z.Y + 1), new Vector2(z.X + z.W - 1, z.Y + z.H - 1) })
+                    {
+                        flight.TestPlace(spot.X, spot.Y);
+                        Check(!flight.Model.CanLand(map.Collision, leader.FeetLocal, leader.Data.Width, zones), $"ShipAt={at}: CanLand true at {spot}");
+                        Check(flight.LandingBlocked, $"ShipAt={at}: LandingBlocked false at {spot}");
+                    }
+                // Right beside the ship: the zones alone don't block (the map's own blockers aside).
+                foreach (var spot in new[] { new Vector2(999, 840), new Vector2(1257, 840), new Vector2(1040, 744), new Vector2(1290, 600) })
                 {
                     flight.TestPlace(spot.X, spot.Y);
-                    Check(!flight.Model.CanLand(map.Collision, leader.FeetLocal, leader.Data.Width, map.NoLanding),
-                        $"ShipAt={at}: CanLand true at {spot}");
-                    Check(flight.LandingBlocked, $"ShipAt={at}: LandingBlocked false at {spot}");
+                    Check(flight.Model.CanLand(new CollisionWorld(), leader.FeetLocal, leader.Data.Width, zones), $"ShipAt={at}: the zones block {spot}, beside the ship");
                 }
                 flight.TestPlace(ClearSpot.X, ClearSpot.Y);
                 Check(!flight.LandingBlocked, $"ShipAt={at}: clear grass is blocked");
@@ -263,15 +288,29 @@ namespace Saganrpg.Tools
 
         FlightScreen? Flight => _game.CurrentScreen as FlightScreen;
 
-        /// <summary>A fresh game on mode7, Fly chosen and "Hold on tight!" read: the flight screen should be open.</summary>
-        FlightScreen? TakeOff(ShipPlace shipAt = ShipPlace.Moon)
+        /// <summary>A fresh game on mode7, Fly chosen and "Hold on tight!" read: the flight screen should be open. With
+        /// <paramref name="rise"/>, ticked (no keys) until the airship is up and flying.</summary>
+        FlightScreen? TakeOff(ShipPlace shipAt = ShipPlace.Moon, bool rise = true)
         {
             TalkToAirship(shipAt);
             Dialog?.Press("accept");   // Fly
             Dialog?.Press("accept");   // Hold on tight!
             var f = Flight;
             Check(f != null, $"flight screen opens (screen {_game.CurrentScreen?.GetType().Name})");
+            if (f != null && rise)
+            {
+                for (int t = 0; t < FlightModel.TakeOffTicks; t++) f.SimulateTick(false, false, false, false, false, false);
+                Check(f.Model.Phase == FlightPhase.Flying, $"still {f.Model.Phase} after {FlightModel.TakeOffTicks} ticks");
+            }
             return f;
+        }
+
+        /// <summary>X, then ticks (no keys) while the airship sinks, until the flight screen closes (at most LandTicks).</summary>
+        void PressLand(FlightScreen flight)
+        {
+            flight.Press("accept");
+            for (int t = 0; t < FlightModel.LandTicks && _game.CurrentScreen == flight; t++)
+                flight.SimulateTick(false, false, false, false, false, false);
         }
 
         static bool HasBlocker(GameMap map, object tag) => map.Collision.All().Any(b => b.Tag == tag);
@@ -364,7 +403,7 @@ namespace Saganrpg.Tools
             Check(new Vector2(Mathf.Round(flight.Model.X), Mathf.Round(flight.Model.Y)) == ClearSpot, $"at {flight.Model.X},{flight.Model.Y}");
             Check(!flight.LandingBlocked, "landing blocked on open grass");
             var rect = flight.Model.AirshipRect;
-            flight.Press("accept");
+            PressLand(flight);
             Check(_game.CurrentScreen == null, $"screen {_game.CurrentScreen?.GetType().Name} still open after landing");
             Check(airship.Visible && airship.Position == new Vector2(rect.X, rect.Y), $"airship node at {airship.Position}, visible {airship.Visible}");
             Check(airship.BlockerRect == rect, $"airship blocker rect {airship.BlockerRect}");
@@ -432,7 +471,7 @@ namespace Saganrpg.Tools
             if (flight == null) return;
             flight.TestPlace(ClearSpot.X, ClearSpot.Y);
             var rect = flight.Model.AirshipRect;
-            flight.Press("accept");
+            PressLand(flight);
             Check(_game.CurrentScreen == null, "didn't land");
             _player.SimulateTick(null);
             _game.ChangeMap("moon", "to_mode7");
@@ -480,7 +519,7 @@ namespace Saganrpg.Tools
             flight.TestPlace(sp.X + FlightModel.Half, sp.Y + FlightModel.Half);
             Check(flight.Model.AirshipRect.X == sp.X && flight.Model.AirshipRect.Y == sp.Y, $"airship rect {flight.Model.AirshipRect}, start {sp}");
             Check(!flight.LandingBlocked, "landing on the PlayerStart is blocked");
-            flight.Press("accept");
+            PressLand(flight);
             Check(_game.CurrentScreen == null, "didn't land");
             _player.SimulateTick(null);
             var feetAtStart = _game.Leader!.FeetLocal.Offset(sp.X, sp.Y);
@@ -513,10 +552,13 @@ namespace Saganrpg.Tools
             Check(!flight.LandingBlocked, "the airship's own spot is blocked");
             // ... and that X's release reaches the flight screen: it began elsewhere, so it doesn't land
             flight._UnhandledInput(new InputEventAction { Action = "accept", Pressed = false });
-            Check(Flight == flight, "the dialog's X landed the airship");
+            Check(Flight == flight && flight.Model.Phase == FlightPhase.TakingOff, $"the dialog's X landed the airship ({flight.Model.Phase})");
+            for (int t = 0; t < FlightModel.TakeOffTicks; t++) flight.SimulateTick(false, false, false, false, false, false);
             // a fresh X, pressed and released while flying, does land
             flight._UnhandledInput(new InputEventAction { Action = "accept", Pressed = true });
             flight._UnhandledInput(new InputEventAction { Action = "accept", Pressed = false });
+            Check(flight.Model.Phase == FlightPhase.Landing, $"a fresh X gave {flight.Model.Phase}");
+            for (int t = 0; t < FlightModel.LandTicks; t++) flight.SimulateTick(false, false, false, false, false, false);
             Check(_game.CurrentScreen == null, "a fresh X didn't land");
         }
 
@@ -564,11 +606,521 @@ namespace Saganrpg.Tools
                 flight.TestPlace(ClearSpot.X, ClearSpot.Y);
                 Check(!flight.LandingBlocked, "landing blocked on open grass at 16:9");
                 var rect = flight.Model.AirshipRect;
-                flight.Press("accept");
+                PressLand(flight);
                 Check(_game.CurrentScreen == null, $"screen {_game.CurrentScreen?.GetType().Name} still open after landing at 16:9");
                 Check(Airship.Visible && Airship.Position == new Vector2(rect.X, rect.Y), $"airship at {Airship.Position}, landed at {rect}");
                 Check(_game.MapHost is Node2D { Visible: true }, "MapHost hidden after landing at 16:9");
             });
         }
+
+        // ---------------------------------------------------------------- tall tiles standing up
+
+        static GameMap FreshMode7() => GD.Load<PackedScene>("res://maps/mode7.tscn").Instantiate<GameMap>();
+
+        /// <summary>The tileset's <c>tall</c> mark is on exactly the tiles it should be on.</summary>
+        void TallTilesAreMarked()
+        {
+            var map = FreshMode7();
+            try
+            {
+                var source = (TileSetAtlasSource)map.GetNode<TileMapLayer>("Floor").TileSet.GetSource(1);
+                var marked = new System.Collections.Generic.List<Vector2I> { new(2, 0), new(16, 0), new(16, 1) };
+                for (int x = 6; x <= 10; x++)
+                    for (int y = 23; y <= 28; y++) marked.Add(new Vector2I(x, y));
+                foreach (var atlas in marked)
+                    Check(source.GetTileData(atlas, 0).GetCustomData("tall").AsBool(), $"tile {atlas} not marked tall");
+                foreach (var atlas in new[] { new Vector2I(1, 0), new Vector2I(14, 0) })
+                    Check(!source.GetTileData(atlas, 0).GetCustomData("tall").AsBool(), $"tile {atlas} marked tall");
+            }
+            finally { map.Free(); }
+        }
+
+        /// <summary>The big tree's trunk is on mode7's "above ground" layer.</summary>
+        void TrunkTileIsPlaced()
+        {
+            var map = FreshMode7();
+            try
+            {
+                var layer = map.GetNode<TileMapLayer>("above ground");
+                Check(layer.GetCellAtlasCoords(new Vector2I(20, 6)) == new Vector2I(8, 28),
+                    $"trunk cell is {layer.GetCellAtlasCoords(new Vector2I(20, 6))}");
+            }
+            finally { map.Free(); }
+        }
+
+        void TallTilesStandUp()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            var tiles = flight.Standing.Things.Where(t => t.Source == null).ToList();
+            Check(tiles.Count == 16, $"{tiles.Count} tile things, want 16");
+            StandingThing? Find(Vector2 at) => tiles.FirstOrDefault(t => t.Base == at);
+            var bigTree = Find(new Vector2(984, 336));
+            Check(bigTree != null && bigTree.Width == 240 && bigTree.Height == 288, "big tree thing wrong or missing");
+            var castle = Find(new Vector2(456, 192));
+            Check(castle != null && castle.Height == 96, "castle thing wrong or missing");
+            var small = Find(new Vector2(264, 96));
+            Check(small != null && small.Height == 48, "single-tile thing wrong or missing");
+            foreach (var t in tiles)
+            {
+                Check(t.Pivots.Count == 1, $"{t.Label}: {t.Pivots.Count} pivots");
+                Check(t.Shadow != null, $"{t.Label}: no shadow");
+            }
+        }
+
+        void GroundHasNoTallTiles()
+        {
+            var map = FreshMode7();
+            try
+            {
+                Check(TallTileScan.Entries(map).Count > 0, "no tall tiles to lift");
+                TallTileScan.LiftFromGround(map);
+                Check(TallTileScan.Entries(map).Count == 0, "tall tiles left on the ground");
+                var floor = map.GetNode<TileMapLayer>("Floor");
+                foreach (var cell in new[] { new Vector2I(9, 2), new Vector2I(9, 3), new Vector2I(5, 1), new Vector2I(20, 3) })
+                    Check(floor.GetCellAtlasCoords(cell) == new Vector2I(1, 0) && floor.GetCellSourceId(cell) == 1,
+                        $"floor at {cell} is {floor.GetCellAtlasCoords(cell)}, want grass");
+                var water = new Vector2I(3, 3);
+                Check(map.GetNode<TileMapLayer>("collidable layer").GetCellAtlasCoords(water) == new Vector2I(14, 0), "water at (3,3) lost");
+                Check(floor.GetCellSourceId(water) < 0, "floor filled under water at (3,3)");
+            }
+            finally { map.Free(); }
+        }
+
+        void ThingsFaceTheCamera()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            flight.SimulateTick(false, false, true, false, false, false);
+            var cam = flight.Camera.Position;
+            foreach (var t in flight.Standing.Things.Where(t => t.Source == null))
+            {
+                float want = Mathf.Atan2(cam.X - t.Base.X, cam.Z - t.Base.Y);
+                foreach (var p in t.Pivots)
+                    Check(Mathf.Abs(Mathf.AngleDifference(p.Rotation.Y, want)) < 1e-3f, $"{t.Label} faces {p.Rotation.Y}, want {want}");
+            }
+        }
+
+        // ---------------------------------------------------------------- map objects standing up
+
+        static StandingThing? ThingAt(FlightScreen flight, Vector2 at) =>
+            flight.Standing.Things.FirstOrDefault(t => t.Source != null && t.Base == at);
+
+        void ShipStandsWhenParkedHere()
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            var ship = flight.Standing.Things.Where(t => t.Source is ShipObject).ToList();
+            Check(ship.Count == 1, $"{ship.Count} ship things on the overworld");
+            if (ship.Count == 1)
+            {
+                var t = ship[0];
+                Check(t.Base == new Vector2(1128, 912) && t.Width == 336 && t.Height == 432, $"ship base {t.Base}, {t.Width}x{t.Height}");
+                Check(t.Shadow == null, "the ship has a shadow of its own");
+            }
+            flight = TakeOff(ShipPlace.Moon);
+            if (flight == null) return;
+            Check(!flight.Standing.Things.Any(t => t.Source is ShipObject), "a ship stands with ShipAt = Moon");
+        }
+
+        void PeopleAndChestsStand()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            foreach (var (name, at, height) in new[]
+            {
+                ("Joshua", new Vector2(648, 96), 48f), ("townsman", new Vector2(747, 515), 48f),
+                ("box", new Vector2(360, 192), 48f), ("box", new Vector2(360, 288), 48f), ("box", new Vector2(216, 288), 48f),
+            })
+            {
+                var t = ThingAt(flight, at);
+                Check(t != null, $"{name}: nothing stands at {at}");
+                if (t == null) continue;
+                Check(t.Height == height, $"{name}: height {t.Height}");
+                Check(t.Shadow != null, $"{name}: no shadow");
+                Check(t.Pivots.Count == 1, $"{name}: {t.Pivots.Count} pivots");
+            }
+        }
+
+        void MarkersAndPartyDontStand()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            foreach (var t in flight.Standing.Things.Where(t => t.Source != null))
+            {
+                Check(t.Source is not (Portal or PlayerStart or NpcSpawn or AirshipObject), $"{t.Label}: a marker stands");
+                Check(t.Source is not MapCharacter c || !_game.PartyActors.Contains(c), $"{t.Label}: a party member stands");
+            }
+        }
+
+        void OpenedChestShowsOpen()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            var box = _game.CurrentMap!.Actors!.GetNode<BoxObject>("Box");
+            var thing = flight.Standing.Things.FirstOrDefault(t => t.Source == box);
+            Check(thing != null, "box not standing");
+            if (thing == null) return;
+            box.SetOpened();
+            flight.SimulateTick(false, false, false, false, false, false);
+            var sprite = (Sprite3D)thing.Pivots[0].GetChild(0);
+            var want = UiGraphics.Tile48(BoxObject.OpenTile).Region;
+            Check(sprite.RegionEnabled && sprite.RegionRect == want, $"box region {sprite.RegionRect}, want {want}");
+        }
+
+        void MovedThingFollows()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            var thing = ThingAt(flight, new Vector2(747, 515));
+            Check(thing != null, "townsman not standing");
+            if (thing == null) return;
+            float before = thing.Pivots[0].Position.X;
+            thing.Source!.Position += new Vector2(96, 0);
+            flight.SimulateTick(false, false, false, false, false, false);
+            Check(Mathf.Abs(thing.Pivots[0].Position.X - (before + 96)) < 1e-3f, $"pivot x {thing.Pivots[0].Position.X}, was {before}");
+            Check(Mathf.Abs(thing.Shadow!.Position.X - (before + 96)) < 1e-3f, $"shadow x {thing.Shadow.Position.X}");
+        }
+
+        void HiddenThingHides()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            var thing = ThingAt(flight, new Vector2(648, 96));
+            Check(thing != null, "Joshua not standing");
+            if (thing == null) return;
+            thing.Source!.Visible = false;
+            flight.SimulateTick(false, false, false, false, false, false);
+            Check(thing.Pivots.All(p => !p.Visible) && thing.Shadow is { Visible: false }, "Joshua still shows");
+            thing.Source.Visible = true;
+            flight.SimulateTick(false, false, false, false, false, false);
+            Check(thing.Pivots.All(p => p.Visible) && thing.Shadow is { Visible: true }, "Joshua doesn't come back");
+        }
+
+        void FlatObjectsStayFlat()
+        {
+            _game.NewGame();
+            _game.ChangeMap("ship");
+            var standing = StandingThings.Create(_game.CurrentMap!, FlightLook.FaceYou);
+            try
+            {
+                Check(!standing.Things.Any(t => t.Source is FloorDisplay), "the floor display stands up");
+                Check(standing.Things.Any(t => t.Source is ConsoleObject), "the console doesn't stand");
+            }
+            finally { standing.Free(); }
+        }
+
+        static void Forward(FlightScreen flight, int ticks)
+        {
+            for (int i = 0; i < ticks; i++) flight.SimulateTick(true, false, false, false, false, false);
+        }
+
+        /// <summary>Flies forward and returns the closest the airship came to <paramref name="at"/>, and the lowest Y it reached.</summary>
+        static (float Closest, float MinY) FlyAt(FlightScreen flight, Vector2 at, int ticks)
+        {
+            float closest = float.MaxValue, minY = flight.Model.Y;
+            for (int i = 0; i < ticks; i++)
+            {
+                flight.SimulateTick(true, false, false, false, false, false);
+                closest = Mathf.Min(closest, new Vector2(flight.Model.X, flight.Model.Y).DistanceTo(at));
+                minY = Mathf.Min(minY, flight.Model.Y);
+            }
+            return (closest, minY);
+        }
+
+        void ShipBlocksTheAirship()
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            flight.TestPlace(1128, 1200);
+            var (closest, minY) = FlyAt(flight, new Vector2(1128, 912), 60);
+            Check(flight.Model.Y < 1200, $"the airship never moved: {flight.Model.X},{flight.Model.Y}");
+            Check(closest >= 182, $"the airship got {closest} from the ship");
+            Check(minY >= 912, $"the airship got past the ship, to Y {minY}");
+        }
+
+        void BigTreeBlocksLowNotHigh()
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            flight.TestPlace(984, 700);
+            var (closest, minY) = FlyAt(flight, new Vector2(984, 336), 60);
+            Check(closest >= 134, $"low, the airship got {closest} from the big tree");
+            Check(minY >= 336, $"low, the airship got past the big tree, to Y {minY}");
+            flight.TestPlace(984, 700, 0, 400);
+            Forward(flight, 60);
+            Check(flight.Model.Y < 336, $"high, the airship stopped at {flight.Model.Y}");
+        }
+
+        void TakeoffInsideCanLeave()
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            flight.TestPlace(1128, 950);
+            flight.SimulateTick(false, true, false, false, false, false);
+            float y = flight.Model.Y;
+            Check(y > 950, $"backing out didn't move: {y}");
+            flight.SimulateTick(true, false, false, false, false, false);
+            Check(flight.Model.Y == y, $"going deeper moved to {flight.Model.Y}");
+        }
+
+        void ThingInTheWayTurnsSeeThrough()
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            var tree = flight.Standing.Things.FirstOrDefault(t => t.Source == null && t.Base == new Vector2(984, 336));
+            Check(tree != null, "no big tree");
+            if (tree == null) return;
+            static IEnumerable<Sprite3D> Sprites(StandingThing t) => t.Pivots.SelectMany(p => p.GetChildren().OfType<Sprite3D>());
+            flight.TestPlace(984, 150);
+            Check(tree.SeeThrough, "the big tree isn't see-through with the airship behind it");
+            Check(Sprites(tree).All(s => Mathf.IsEqualApprox(s.Modulate.A, StandingThings.SeeThroughAlpha)
+                && s.AlphaCut == SpriteBase3D.AlphaCutMode.Disabled), "the big tree's sprites aren't blended at 0.35");
+            flight.TestPlace(1800, 1800);
+            Check(!tree.SeeThrough, "the big tree is still see-through far away");
+            Check(Sprites(tree).All(s => s.Modulate.A == 1 && s.AlphaCut == SpriteBase3D.AlphaCutMode.Discard),
+                "the big tree's sprites didn't go back to solid");
+        }
+
+        void ShipPictureBlendsItsShadow()
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            static IEnumerable<Sprite3D> Pics(StandingThing t) => t.Pivots.SelectMany(p => p.GetChildren().OfType<Sprite3D>());
+            var ship = flight.Standing.Things.FirstOrDefault(t => t.Source is ShipObject);
+            Check(ship != null, "no ship thing");
+            if (ship == null) return;
+            var want = SpriteBase3D.AlphaCutMode.OpaquePrepass;
+            Check(ship.SolidCut == want && Pics(ship).All(s => s.AlphaCut == want), "the ship's picture isn't built with OpaquePrepass");
+            StandingThings.SetSeeThrough(ship, true);
+            Check(Pics(ship).All(s => s.AlphaCut == SpriteBase3D.AlphaCutMode.Disabled), "see-through didn't disable the cut");
+            StandingThings.SetSeeThrough(ship, false);
+            Check(Pics(ship).All(s => s.AlphaCut == want), "after see-through the ship isn't back to OpaquePrepass");
+        }
+
+        /// <summary>Tiles painted on grass stand up as their cut-out pictures; other tall tiles keep the tileset region; the
+        /// live map is untouched.</summary>
+        void CutOutsStandInFlight()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            static List<Sprite3D> Sprites(StandingThing? t) =>
+                t == null ? new() : t.Pivots.SelectMany(p => p.GetChildren().OfType<Sprite3D>()).ToList();
+            StandingThing? At(float x, float y) => flight.Standing.Things.FirstOrDefault(t => t.Source == null && t.Base == new Vector2(x, y));
+            string Path(Sprite3D s) => s.Texture?.ResourcePath ?? "";
+
+            var small = Sprites(At(264, 96));
+            Check(small.Count > 0 && small.All(s => Path(s) == "res://assets/standing/tile_2_0.png" && !s.RegionEnabled),
+                "the small tree doesn't use its cut-out");
+            var castle = Sprites(At(456, 192));
+            Check(castle.Count == 2 && castle.Select(Path).OrderBy(p => p).SequenceEqual(
+                new[] { "res://assets/standing/tile_16_0.png", "res://assets/standing/tile_16_1.png" }) && castle.All(s => !s.RegionEnabled),
+                "the castle doesn't use its cut-outs");
+            var big = Sprites(At(984, 336));
+            Check(big.Count > 0 && big.All(s => s.RegionEnabled && Path(s) == "res://assets/tileset.png"),
+                "the big tree doesn't keep the tileset region");
+
+            var live = _game.CurrentMap!;
+            Check(live.GetChildren().OfType<TileMapLayer>().Any(l => l.GetCellAtlasCoords(new Vector2I(5, 1)) == new Vector2I(2, 0)),
+                "the live map lost its small tree at (5,1)");
+        }
+
+        // ---------------------------------------------------------------- look C
+
+        static int Sprites3D(Node node) => node.GetChildren().Sum(c => (c is Sprite3D ? 1 : 0) + Sprites3D(c));
+
+        static StandingThing? BigTree(FlightScreen flight) =>
+            flight.Standing.Things.FirstOrDefault(t => t.Source == null && t.Base == new Vector2(984, 336));
+
+        /// <summary>Runs <paramref name="body"/> with the debug build forced as given and the look set, and puts both back.</summary>
+        /// <summary>D in flight (debug build) opens the debug menu over the flight, which stays in the tree and doesn't
+        /// move while the menu is up; closing the menu gives the flight back, and a look switched there is taken up.</summary>
+        void DebugMenuOpensOverFlight() => WithLook(true, FlightLook.FaceYou, () =>
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            flight.Press("debug_overlay");
+            var menu = _game.CurrentScreen as DebugScreen;
+            Check(menu != null, $"D gave {_game.CurrentScreen?.GetType().Name}, not the debug menu");
+            Check(_game.ScreenUnder == flight && IsInstanceValid(flight) && flight.IsInsideTree(), "the flight isn't kept under the menu");
+            float x = flight.Model.X, y = flight.Model.Y;
+            flight.SimulateTick(true, false, false, false, false, false);
+            Check(flight.Model.X == x && flight.Model.Y == y, "the airship moved under the debug menu");
+            menu?.Box("maps").Select(1);
+            menu?.Press("accept");   // Flight look: crossed
+            Check(_game.FlightLook == FlightLook.Crossed, $"look {_game.FlightLook} after the menu's switch");
+            menu?.Press("cancel");
+            Check(_game.CurrentScreen == flight && _game.ScreenUnder == null, $"after closing the menu the screen is {_game.CurrentScreen?.GetType().Name}");
+            Check(_game.InputLocked, "map input unlocked under the flight");
+            flight.SimulateTick(true, false, false, false, false, false);
+            Check(flight.Model.X != x || flight.Model.Y != y, "the airship doesn't fly after the menu closed");
+            Check(flight.Standing.Look == FlightLook.Crossed, $"the flight still stands things {flight.Standing.Look}");
+        });
+
+        /// <summary>A warp from the debug menu over the flight ends the flight (the airship back on its spot) and changes map.</summary>
+        void DebugWarpEndsTheFlight() => WithLook(true, FlightLook.FaceYou, () =>
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            var airship = Airship;
+            var spot = airship.Position;
+            flight.Press("debug_overlay");
+            var menu = _game.CurrentScreen as DebugScreen;
+            if (menu == null) { Fail("no debug menu"); return; }
+            var maps = menu.Box("maps");
+            int castle = maps.ItemLabels.ToList().IndexOf("castle");
+            Check(castle >= 0, "no castle item");
+            if (castle < 0) return;
+            maps.Select(castle);
+            menu.Press("accept");
+            Check(_game.CurrentScreen == null && _game.ScreenUnder == null, $"screen {_game.CurrentScreen?.GetType().Name} after the warp");
+            Check(_game.CurrentMap?.MapName == "castle", $"map {_game.CurrentMap?.MapName}");
+            Check(_game.MapHost is Node2D { Visible: true }, "MapHost hidden after the warp");
+            Check(_game.AirshipSpot == null || _game.AirshipSpot.Value.TopLeft == new Vector2I((int)spot.X, (int)spot.Y), $"spot {_game.AirshipSpot}");
+        });
+
+        /// <summary>Release builds: D in flight does nothing.</summary>
+        void ReleaseBuildHasNoDebugMenuInFlight() => WithLook(false, FlightLook.FaceYou, () =>
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            flight.Press("debug_overlay");
+            Check(_game.CurrentScreen == flight, $"D in a release build gave {_game.CurrentScreen?.GetType().Name}");
+        });
+
+        /// <summary>The shadow lies on the ground turned with the heading, so on screen it never turns.</summary>
+        void ShadowTurnsWithTheCamera()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            for (int t = 0; t < 20; t++) flight.SimulateTick(false, false, true, false, false, false);
+            var h = flight.Model.Heading;
+            Check(Mathf.Abs(h) > 0.5f, $"heading {h} after turning");
+            Check(Mathf.IsEqualApprox(flight.Shadow.Rotation.Y, -h), $"shadow turned {flight.Shadow.Rotation.Y}, heading {h}");
+            var camYaw = flight.Camera.GlobalBasis.GetEuler().Y;
+            Check(Mathf.Abs(Mathf.AngleDifference(camYaw, flight.Shadow.Rotation.Y)) < 0.001f, $"shadow {flight.Shadow.Rotation.Y}, camera yaw {camYaw}");
+        }
+
+        /// <summary>The flight opens with the airship on its spot, its picture's bottom on the ground; it rises for
+        /// TakeOffTicks with the keys (X too) doing nothing, then flies at MinAltitude.</summary>
+        void TakeOffRisesFromTheGround()
+        {
+            var flight = TakeOff(rise: false);
+            if (flight == null) return;
+            Check(flight.Model.Phase == FlightPhase.TakingOff && flight.Model.Altitude == 0, $"opens {flight.Model.Phase} at {flight.Model.Altitude}");
+            Check(Mathf.IsEqualApprox(flight.AirshipSprite.Position.Y, FlightModel.Half), $"on the ground the sprite is at {flight.AirshipSprite.Position.Y}");
+            float x = flight.Model.X, y = flight.Model.Y, last = 0;
+            flight.Press("accept");
+            Check(flight.Model.Phase == FlightPhase.TakingOff, $"X while taking off gave {flight.Model.Phase}");
+            for (int t = 0; t < FlightModel.TakeOffTicks; t++)
+            {
+                flight.SimulateTick(true, false, true, false, false, true);
+                Check(flight.AirshipSprite.Position.Y > last, $"tick {t}: sprite at {flight.AirshipSprite.Position.Y}, was {last}");
+                last = flight.AirshipSprite.Position.Y;
+            }
+            Check(flight.Model.Phase == FlightPhase.Flying && flight.Model.Altitude == FlightModel.MinAltitude, $"{flight.Model.Phase} at {flight.Model.Altitude}");
+            Check(flight.Model.X == x && flight.Model.Y == y && flight.Model.Heading == 0, "the keys moved the airship while it rose");
+            Check(Mathf.IsEqualApprox(flight.AirshipSprite.Position.Y, FlightModel.MinAltitude), $"flying sprite at {flight.AirshipSprite.Position.Y}");
+        }
+
+        /// <summary>X on clear ground sinks the airship for LandTicks (the flight still open, keys ignored), then the map is back.</summary>
+        void LandingSinksBeforeTheMapComesBack()
+        {
+            var flight = TakeOff();
+            if (flight == null) return;
+            flight.TestPlace(ClearSpot.X, ClearSpot.Y, 0, FlightModel.MaxAltitude);
+            Check(!flight.LandingBlocked, "landing blocked on open grass");
+            var rect = flight.Model.AirshipRect;
+            flight.Press("accept");
+            Check(Flight == flight && flight.Model.Phase == FlightPhase.Landing, $"X gave {flight.Model.Phase}, screen {_game.CurrentScreen?.GetType().Name}");
+            float last = flight.Model.Altitude;
+            for (int t = 0; t < FlightModel.LandTicks - 1; t++)
+            {
+                flight.SimulateTick(true, false, true, false, true, false);
+                Check(Flight == flight, $"tick {t}: the map came back before the airship was down");
+                Check(flight.Model.Altitude < last, $"tick {t}: altitude {flight.Model.Altitude}, was {last}");
+                last = flight.Model.Altitude;
+            }
+            Check(flight.Model.AirshipRect == rect, $"the keys moved the airship while it sank: {flight.Model.AirshipRect}");
+            flight.SimulateTick(false, false, false, false, false, false);
+            Check(_game.CurrentScreen == null, $"screen {_game.CurrentScreen?.GetType().Name} still open after landing");
+            Check(Airship.Visible && Airship.Position == new Vector2(rect.X, rect.Y), $"airship at {Airship.Position}, landed at {rect}");
+            Check(_game.MapHost is Node2D { Visible: true }, "MapHost hidden after landing");
+        }
+
+        void WithLook(bool debugBuild, FlightLook look, Action body)
+        {
+            DebugKeys.ForceDebugBuild = debugBuild;
+            _game.FlightLook = look;
+            try { body(); }
+            finally
+            {
+                DebugKeys.ForceDebugBuild = null;
+                _game.FlightLook = FlightLook.FaceYou;
+            }
+        }
+
+        void CrossedLookCrossesTreesAndShip() => WithLook(true, FlightLook.Crossed, () =>
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            var crossed = flight.Standing.Things.Where(t => t.Source == null || t.Source is ShipObject).ToList();
+            Check(BigTree(flight) != null && crossed.Any(t => t.Source is ShipObject), "no big tree or ship");
+            for (int turn = 0; turn < 10; turn++) flight.SimulateTick(false, false, true, false, false, false);
+            foreach (var t in crossed)
+            {
+                Check(t.Pivots.Count == 3, $"{t.Label}: {t.Pivots.Count} pivots");
+                for (int i = 0; i < t.Pivots.Count; i++)
+                    Check(Mathf.Abs(Mathf.AngleDifference(t.Pivots[i].Rotation.Y, i * Mathf.Pi / 3)) < 1e-4f, $"{t.Label} pivot {i} turned to {t.Pivots[i].Rotation.Y}");
+            }
+            var cam = flight.Camera.Position;
+            foreach (var at in new[] { new Vector2(648, 96), new Vector2(360, 192), new Vector2(360, 288), new Vector2(216, 288) })
+            {
+                var t = ThingAt(flight, at);
+                Check(t != null, $"nothing stands at {at}");
+                if (t == null) continue;
+                float want = Mathf.Atan2(cam.X - t.Base.X, cam.Z - t.Base.Y);
+                Check(t.Pivots.Count == 1 && Mathf.Abs(Mathf.AngleDifference(t.Pivots[0].Rotation.Y, want)) < 1e-3f, $"{t.Label}: {t.Pivots.Count} pivots, faces {t.Pivots[0].Rotation.Y}");
+            }
+            Check(flight.Standing.GetChildren().OfType<Sprite3D>().Count() <= flight.Standing.Things.Count, "more than one shadow for a thing");
+            Check(flight.Standing.Things.All(t => t.Shadow == null || t.Shadow.GetParent() == flight.Standing), "a shadow is not under Standing");
+        });
+
+        void ToggleLookFlipsAndRebuilds() => WithLook(true, FlightLook.FaceYou, () =>
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            int before = Sprites3D(flight.Standing), things = flight.Standing.Things.Count;
+            int shadows = flight.Standing.Things.Count(t => t.Shadow != null);
+            flight.ToggleLook();
+            Check(_game.FlightLook == FlightLook.Crossed, $"first toggle gave {_game.FlightLook}");
+            foreach (var t in flight.Standing.Things)
+                Check(t.Pivots.Count == (t.Source == null || t.Source is ShipObject ? 3 : 1), $"{t.Label}: {t.Pivots.Count} pivots when crossed");
+            var fresh = StandingThings.Create(_game.CurrentMap!, FlightLook.Crossed);
+            try
+            {
+                Check(fresh.Things.Select(t => t.Pivots.Count).SequenceEqual(flight.Standing.Things.Select(t => t.Pivots.Count)), "toggled pivots differ from a fresh crossed build");
+                Check(Sprites3D(fresh) == Sprites3D(flight.Standing), $"sprites {Sprites3D(flight.Standing)} toggled, {Sprites3D(fresh)} fresh");
+            }
+            finally { fresh.Free(); }
+            flight.ToggleLook();
+            Check(_game.FlightLook == FlightLook.FaceYou, $"second toggle gave {_game.FlightLook}");
+            Check(flight.Standing.Things.All(t => t.Pivots.Count == 1), "a thing has several pivots in face-you");
+            Check(Sprites3D(flight.Standing) == before && flight.Standing.Things.Count == things
+                && flight.Standing.Things.Count(t => t.Shadow != null) == shadows && flight.Standing.GetChildCount() == flight.Standing.Things.Sum(t => t.Pivots.Count + (t.Shadow != null ? 1 : 0)),
+                $"sprites {Sprites3D(flight.Standing)} after two toggles, {before} before");
+        });
+
+        void ReleaseBuildAlwaysFacesYou() => WithLook(false, FlightLook.Crossed, () =>
+        {
+            var flight = TakeOff(ShipPlace.Overworld);
+            if (flight == null) return;
+            var tree = BigTree(flight);
+            Check(tree != null && tree.Pivots.Count == 1, $"the big tree has {tree?.Pivots.Count} pivots in a release build");
+            Check(flight.Standing.Things.All(t => t.Pivots.Count == 1), "a thing is crossed in a release build");
+            flight.ToggleLook();
+            Check(_game.FlightLook == FlightLook.Crossed && flight.Standing.Look == FlightLook.FaceYou && flight.Standing.Things.All(t => t.Pivots.Count == 1),
+                "ToggleLook changed something in a release build");
+        });
     }
 }

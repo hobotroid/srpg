@@ -13,12 +13,13 @@ namespace Saganrpg.World
 {
     /// <summary>The Mode 7 flight (master's startMode7 / Awesome.as, plus the landing master never wrote): the current
     /// map as a textured ground plane in its own 3D world, the airship and its shadow as sprites, a perspective camera
-    /// behind the airship. Up/Down fly forward and back, Left/Right turn, PageUp/PageDown climb and descend. X lands
-    /// the airship at the spot under it, if the airship and the leader's feet just below it are clear; otherwise the
+    /// behind the airship. It opens with the airship on its spot, rising for a second before the keys work. Up/Down fly
+    /// forward and back, Left/Right turn, PageUp/PageDown climb and descend. X sinks the airship onto the spot under it
+    /// (a second, keys ignored) and then lands it there, if the airship and the leader's feet just below it are clear; otherwise the
     /// shadow is red and nothing happens. Landing is the only way out.
     /// On a pre-rendered world area (<see cref="WorldArea"/>) the ground is the area's picture and every standing thing is a
-    /// billboard; with <see cref="Game.RaisedLand"/> the land itself rises by the area's height map (D toggles it in flight,
-    /// in a debug build), and the airship flies in world space (the map point under it is found through the height map).</summary>
+    /// billboard; with <see cref="Game.RaisedLand"/> (the debug menu, also open over the flight) the land itself rises by the
+    /// area's height map, and the airship flies in world space (the map point under it is found through the height map).</summary>
     public partial class FlightScreen : Screen
     {
         public const string SkyPath = "res://assets/gfx/blue_sky_with_clouds.jpg";
@@ -78,6 +79,8 @@ namespace Saganrpg.World
         public bool RaisedLand => _raised;
         /// <summary>The map point under the airship's centre (in raised land, found through the height map).</summary>
         public Vector2 MapPoint => _raised && _area != null ? new Vector2(Model.X, _area.MapYOf(Model.X, Model.Y)) : new Vector2(Model.X, Model.Y);
+        /// <summary>The map's tall tiles standing up in the 3D world.</summary>
+        public StandingThings Standing { get; private set; } = null!;
 
         public static FlightScreen Create(AirshipObject airship) =>
             new() { Name = "FlightScreen", _airship = airship };
@@ -101,7 +104,7 @@ namespace Saganrpg.World
             _area = _map.Area?.Data;
             _raised = _area != null && _area.Height.Length > 0 && Game.RaisedLand;
             var rect = _airship.BlockerRect;
-            Model = ModelAt(rect.X + FlightModel.Half, rect.Y + FlightModel.Half, 0, FlightModel.MinAltitude);
+            Model = ModelAt(rect.X + FlightModel.Half, rect.Y + FlightModel.Half, 0, 0, onTheGround: true);
             BuildView();
             _shipBase = GroundUnderShip();
             Refresh();
@@ -112,14 +115,15 @@ namespace Saganrpg.World
 
         /// <summary>A flight model over map point (<paramref name="x"/>, <paramref name="y"/>): in raised land its y is the world y
         /// the map shows there, and it ranges over the height map's world.</summary>
-        FlightModel ModelAt(float x, float y, float heading, float altitude)
+        FlightModel ModelAt(float x, float y, float heading, float altitude, bool onTheGround = false)
         {
+            int w = _map.PixelSize.X, h = _map.PixelSize.Y;
             if (_raised && _area != null)
             {
-                var world = _area.WorldSize;
-                return new FlightModel(x, _area.WorldYOf(x, y), world.X, world.Y, heading, altitude);
+                (w, h) = (_area.WorldSize.X, _area.WorldSize.Y);
+                y = _area.WorldYOf(x, y);
             }
-            return new FlightModel(x, y, _map.PixelSize.X, _map.PixelSize.Y, heading, altitude);
+            return onTheGround ? FlightModel.OnTheGround(x, y, w, h, heading) : new FlightModel(x, y, w, h, heading, altitude);
         }
 
         /// <summary>Raised land: the highest ground under the airship's footprint; otherwise 0.</summary>
@@ -225,6 +229,9 @@ namespace Saganrpg.World
                     AlbedoColor = _area != null ? BeyondWorld : Colors.Black,
                 },
             });
+
+            Standing = StandingThings.Create(_map, DebugKeys.DebugBuild ? Game.FlightLook : FlightLook.FaceYou);
+            view.AddChild(Standing);
 
             var tileset = GD.Load<Texture2D>(TilesetPath);
             AirshipSprite = new Sprite3D
@@ -555,6 +562,7 @@ void fragment() {
             };
             var copy = GD.Load<PackedScene>(path).Instantiate<GameMap>();
             if (copy.Actors is { } actors) actors.Visible = false;
+            TallTileScan.LiftFromGround(copy);   // tall tiles stand up as sprites instead
             capture.AddChild(copy);
             AddChild(capture);
 
@@ -576,9 +584,19 @@ void fragment() {
 
         public override void _PhysicsProcess(double delta)
         {
+            if (Input.IsActionJustPressed("flight_look") && Game.CurrentScreen == this) ToggleLook();
             Step(Input.IsActionPressed(MoveUp), Input.IsActionPressed(MoveDown),
                 Input.IsActionPressed(MoveLeft), Input.IsActionPressed(MoveRight),
                 Input.IsActionPressed(FlyUp), Input.IsActionPressed(FlyDown));
+        }
+
+        /// <summary>Debug builds: flips Game.FlightLook and rebuilds the standing things in the new look.</summary>
+        public void ToggleLook()
+        {
+            if (!DebugKeys.DebugBuild) return;
+            Game.FlightLook = Game.FlightLook == FlightLook.FaceYou ? FlightLook.Crossed : FlightLook.FaceYou;
+            Standing.SetLook(Game.FlightLook);
+            Refresh();
         }
 
         /// <summary>Test hook: one physics tick with these keys held.</summary>
@@ -587,9 +605,12 @@ void fragment() {
 
         /// <summary>Test hook: put the airship's centre at (<paramref name="x"/>, <paramref name="y"/>) (clamped like a
         /// tick), heading north at the lowest altitude, and update the view.</summary>
-        internal void TestPlace(float x, float y)
+        internal void TestPlace(float x, float y) => TestPlace(x, y, 0, FlightModel.MinAltitude);
+
+        /// <summary>Test hook: as above, at this heading (radians) and altitude.</summary>
+        internal void TestPlace(float x, float y, float heading, float altitude)
         {
-            Model = ModelAt(x, y, 0, FlightModel.MinAltitude);
+            Model = ModelAt(x, y, heading, altitude);
             Model.Tick(false, false, false, false, false, false);
             _shipBase = GroundUnderShip();
             Refresh();
@@ -606,8 +627,13 @@ void fragment() {
         void Step(bool forward, bool back, bool left, bool right, bool up, bool down)
         {
             if (Game.Instance?.CurrentScreen != this || !InputEnabled || Model == null) return;
-            Model.Tick(forward, back, left, right, up, down);
+            var look = DebugKeys.DebugBuild ? Game.FlightLook : FlightLook.FaceYou;
+            if (Standing.Look != look) Standing.SetLook(look);   // switched in the debug menu over the flight
+            if (_area != null && Game.RaisedLand != _raised && Model.Phase == FlightPhase.Flying)
+                SetRaisedLand(Game.RaisedLand);                  // switched in the debug menu over the flight
+            Model.Tick(forward, back, left, right, up, down, Standing.Obstacles());
             Refresh();
+            if (Model.Phase == FlightPhase.Landed) Land();
         }
 
         /// <summary>The flight model on the map (the map point under the airship): the model itself unless the land is raised.</summary>
@@ -636,9 +662,12 @@ void fragment() {
             float under = GroundUnderShip();
             _shipBase = Mathf.Max(Mathf.Lerp(_shipBase, under, BaseEase), under - BaseLag);
             float floor = _raised && _area != null ? _area.HeightAt(x, y) : 0;
-            var ship = new Vector3(x, _shipBase + Model.Altitude, y);
+            // On the ground the sprite's bottom sits on the ground; by MinAltitude it is centred on the altitude, as in flight.
+            float lift = FlightModel.Half * Mathf.Clamp(1 - Model.Altitude / FlightModel.MinAltitude, 0, 1);
+            var ship = new Vector3(x, _shipBase + Model.Altitude + lift, y);
             AirshipSprite.Position = ship;
             Shadow.Position = new Vector3(x, floor + ShadowHeight, y);
+            Shadow.Rotation = new Vector3(0, -h, 0);   // turns with the camera, so it looks the same on screen as the airship
             float back = CameraBehind + Model.Altitude, pitch = Mathf.DegToRad(CameraPitch);
             var eye = new Vector3(x - back * Mathf.Sin(h), _shipBase + Model.Altitude + CameraAbove, y + back * Mathf.Cos(h));
             var look = new Vector3(Mathf.Sin(h) * Mathf.Cos(pitch), -Mathf.Sin(pitch), -Mathf.Cos(h) * Mathf.Cos(pitch));
@@ -649,6 +678,7 @@ void fragment() {
             Camera.Position = eye;
             Camera.LookAt(aim, Vector3.Up);
             FadeThings(eye.DistanceTo(ship));
+            Standing.Sync(Camera.Position, x, y, Model.Altitude);
 
             var leader = Leader;
             LandingBlocked = !OnMap.CanLand(_map.Collision, leader.FeetLocal, leader.Data.Width, _map.NoLanding);
@@ -657,8 +687,8 @@ void fragment() {
 
         protected override bool OnPress(StringName action)
         {
-            if (action == "accept" && !LandingBlocked) Land();
-            else if (action == "debug_overlay" && DebugKeys.DebugBuild && _area != null) SetRaisedLand(!_raised);
+            if (action == "accept" && !LandingBlocked) Model.StartLanding();   // sinks, then Step lands
+            else if (action == "debug_overlay" && DebugKeys.DebugBuild) Game.OpenOnTop(DebugScreen.Create());
             return true;   // no boxes; cancel and the arrows do nothing here
         }
 

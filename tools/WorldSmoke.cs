@@ -205,8 +205,10 @@ namespace Saganrpg.Tools
             flight.TestPlace(Lumen.X + 2500, 4950);                       // Lumen's south road
             var at = flight.MapPoint;
             Check(!flight.LandingBlocked, $"can't land on the road at {at}");
-            flight.Press("accept");
-            Check(_game.CurrentScreen == null, "still flying after X");
+            flight.Press("accept");                             // sinks, then lands
+            for (int t = 0; t <= FlightModel.LandTicks + 5 && _game.CurrentScreen == flight; t++)
+                flight.SimulateTick(false, false, false, false, false, false);
+            Check(_game.CurrentScreen == null, "still flying after X and the landing");
             var spot = _game.AirshipSpot;
             Check(spot is { Map: "overworld" } s && Mathf.Abs(s.TopLeft.X + 24 - at.X) <= 1 && Mathf.Abs(s.TopLeft.Y + 24 - at.Y) <= 1,
                 $"airship parked at {spot?.TopLeft}, flew over {at}");
@@ -228,14 +230,25 @@ namespace Saganrpg.Tools
             Check(!_game.RaisedLand && maps.ItemLabels[i] == DebugScreen.RaisedLandLabel(false), "a second accept didn't switch it back");
         }
 
+        /// <summary>D over the flight opens the debug menu; its raised-land switch raises the land under the airship once the
+        /// menu closes, keeping the spot.</summary>
         void DSwitchesRaisedLandInFlight()
         {
             if (TakeOff(false) is not { } flight) return;
+            for (int t = 0; t <= FlightModel.TakeOffTicks + 2; t++) flight.SimulateTick(false, false, false, false, false, false);
+            var at = flight.MapPoint;
             flight.Press("debug_overlay");
-            Check(flight.RaisedLand && _game.RaisedLand, "D in flight didn't raise the land");
-            Check(_game.CurrentScreen == flight, "D in flight left the flight");
-            flight.Press("debug_overlay");
-            Check(!flight.RaisedLand && !_game.RaisedLand, "a second D didn't lay it flat");
+            if (_game.CurrentScreen is not DebugScreen screen) { Fail("D in flight opened no debug menu"); return; }
+            var maps = screen.Box("maps");
+            int i = maps.ItemLabels.ToList().IndexOf(DebugScreen.RaisedLandLabel(false));
+            Check(i >= 0 && maps.Select(i), "no raised-land switch over the flight");
+            screen.Press("accept");
+            screen.Press("cancel");
+            Check(_game.CurrentScreen == flight, $"after the menu: {_game.CurrentScreen?.GetType().Name}");
+            _player.SimulateTick(null);
+            flight.SimulateTick(false, false, false, false, false, false);
+            Check(flight.RaisedLand, "the flight didn't raise the land after the switch");
+            Check(flight.MapPoint.DistanceTo(at) <= 4, $"the spot moved: {at} -> {flight.MapPoint}");
         }
 
         void Tap(string action) { _keys.Pressed(action); _keys.Released(action); }

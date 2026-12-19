@@ -138,6 +138,7 @@ namespace Saganrpg.World
             if (ScreenHost == null) { GD.PushError("Game.OpenScreen: no ScreenHost"); s.QueueFree(); return; }
             if (s == CurrentScreen) return;
             if (CurrentScreen != null) Discard(CurrentScreen);
+            if (_under != null) { Discard(_under); _under = null; }
             CurrentScreen = s;
             ScreenHost.AddChild(s);
             InputLocked = true;
@@ -147,11 +148,47 @@ namespace Saganrpg.World
             if (CurrentScreen == s) EmitSignal(SignalName.ScreenChanged, s);
         }
 
-        /// <summary>Frees the open screen and releases the input lock at the end of the tick. No-op if none is open.</summary>
+        /// <summary>The screen under one opened with <see cref="OpenOnTop"/> (the flight under the debug menu): it stays
+        /// in the tree but gets no keys until the top screen closes.</summary>
+        Screen? _under;
+
+        /// <summary>The screen under the current one, if it was opened with <see cref="OpenOnTop"/>.</summary>
+        public Screen? ScreenUnder => _under;
+
+        /// <summary>Shows <paramref name="s"/> over the open screen, which stays as it is and comes back when
+        /// <paramref name="s"/> closes. With no screen open, the same as <see cref="OpenScreen"/>.</summary>
+        public void OpenOnTop(Screen s)
+        {
+            if (CurrentScreen == null || _under != null || ScreenHost == null) { OpenScreen(s); return; }
+            _under = CurrentScreen;
+            CurrentScreen = s;
+            ScreenHost.AddChild(s);
+            InputLocked = true;
+            _unlockPending = false;
+            s.OnOpened();
+            if (CurrentScreen == s) EmitSignal(SignalName.ScreenChanged, s);
+        }
+
+        /// <summary>Closes the open screen and any screen under it.</summary>
+        public void CloseAllScreens()
+        {
+            CloseScreen();
+            CloseScreen();
+        }
+
+        /// <summary>Frees the open screen. If it was opened on top of another, that one is current again (input stays
+        /// locked); otherwise the input lock is released at the end of the tick. No-op if none is open.</summary>
         public void CloseScreen()
         {
             if (CurrentScreen == null) return;
             Discard(CurrentScreen);
+            if (_under != null)
+            {
+                var under = _under;
+                _under = null;
+                CurrentScreen = IsInstanceValid(under) && !under.IsQueuedForDeletion() ? under : null;
+                if (CurrentScreen != null) { EmitSignal(SignalName.ScreenChanged, CurrentScreen); return; }
+            }
             CurrentScreen = null;
             UnlockInput();
             EmitSignal(SignalName.ScreenChanged, default(Variant)); // null screen
@@ -226,8 +263,8 @@ namespace Saganrpg.World
         /// commented out; the 2009 game played it, once, from beside the swf. Here it loops.</summary>
         public AudioStreamPlayer? Music { get; private set; }
 
-        /// <summary>The M switch: false pauses the music where it is. A new game leaves it as it was.</summary>
-        public bool MusicOn { get; private set; } = true;
+        /// <summary>The M switch: false pauses the music where it is. Off when the game starts; a new game leaves it as it was.</summary>
+        public bool MusicOn { get; private set; }
 
         public void ToggleMusic()
         {
@@ -242,6 +279,9 @@ namespace Saganrpg.World
         /// across NewGame.</summary>
         public bool RaisedLand { get; set; }
 
+        /// <summary>How standing things look in Mode 7 flight (debug builds only; releases always face you). A new game leaves it as it was.</summary>
+        public FlightLook FlightLook { get; set; } = FlightLook.FaceYou;
+
         void StartMusic()
         {
             var stream = GD.Load<AudioStreamMP3>(MusicPath);
@@ -250,6 +290,7 @@ namespace Saganrpg.World
             Music = new AudioStreamPlayer { Name = "Music", Stream = stream, Autoplay = false };
             AddChild(Music);
             Music.Play();
+            Music.StreamPaused = !MusicOn;
         }
 
         void OnViewportSizeChanged()

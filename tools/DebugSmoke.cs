@@ -71,6 +71,7 @@ namespace Saganrpg.Tools
             Run(nameof(CameraFollowsAfterLanding), CameraFollowsAfterLanding);
             Run(nameof(MTogglesMusic), MTogglesMusic);
             Run(nameof(PortalMarkersInDebugBuilds), PortalMarkersInDebugBuilds);
+            Run(nameof(FlightLookLine), FlightLookLine);
             Run(nameof(NoPortalMarkersInRelease), NoPortalMarkersInRelease);
             Run(nameof(MenuTurnsRandomFightsOff), MenuTurnsRandomFightsOff);
             Run(nameof(PowerTheShipChoice), PowerTheShipChoice);
@@ -114,9 +115,11 @@ namespace Saganrpg.Tools
             Check(_player.CameraFree, "camera not free after a pan");
             _game.EmitSignal(Game.SignalName.FlightRequested, _game.CurrentMap!.Actors!.GetNode<AirshipObject>("Airship"));
             if (_game.CurrentScreen is not FlightScreen flight) { Fail("flight didn't open"); return; }
+            for (int t = 0; t < FlightModel.TakeOffTicks; t++) flight.SimulateTick(false, false, false, false, false, false);
             for (int t = 0; t < 10; t++) flight.SimulateTick(true, false, false, false, false, false);
             Check(!flight.LandingBlocked, "landing blocked");
             flight.Press("accept");
+            for (int t = 0; t < FlightModel.LandTicks && _game.CurrentScreen == flight; t++) flight.SimulateTick(false, false, false, false, false, false);
             Check(_game.CurrentScreen == null, "didn't land");
             _player.SimulateTick(null);
             Check(!_player.CameraFree, "camera still free after landing");
@@ -179,6 +182,26 @@ namespace Saganrpg.Tools
             Check(((DebugScreen)_game.CurrentScreen!).Box("log").BodyText == "", "empty log has text");
         }
 
+        /// <summary>Item 1 of the maps box switches the flight look; a new game leaves it as it was.</summary>
+        void FlightLookLine()
+        {
+            DebugKeys.ForceDebugBuild = true;
+            Tap("debug_overlay");
+            var screen = (DebugScreen)_game.CurrentScreen!;
+            var maps = screen.Box("maps");
+            try
+            {
+                Check(maps.ItemLabels[1] == "Flight look: face you", $"item 1 reads {maps.ItemLabels[1]}");
+                Check(maps.Select(1), "can't select the flight look");
+                screen.Press("accept");
+                Check(_game.FlightLook == FlightLook.Crossed, $"look {_game.FlightLook}");
+                Check(_game.CurrentScreen == screen && maps.ItemLabels[1] == "Flight look: crossed", $"after: {maps.ItemLabels[1]}");
+                _game.NewGame();
+                Check(_game.FlightLook == FlightLook.Crossed, "NewGame reset the flight look");
+            }
+            finally { _game.FlightLook = FlightLook.FaceYou; }
+        }
+
         void WarpListsEveryMap()
         {
             Tap("debug_overlay");
@@ -187,6 +210,7 @@ namespace Saganrpg.Tools
             var maps = screen.Box("maps");
             var expected = MapList.Names.OrderBy(n => n, StringComparer.Ordinal).ToList();
             expected.Insert(0, DebugScreen.FightLabel);              // then the Fight... entry
+            expected.Insert(0, DebugScreen.FlightLookLabel(FlightLook.FaceYou)); // after the flight look
             expected.Insert(0, DebugScreen.RandomFightsLabel(true)); // the switch comes first, then every map
             expected.Add("Power the ship");                          // then the ship's switch
             expected.Add(DebugScreen.RaisedLandLabel(false));        // and the raised-land switch last
@@ -210,7 +234,7 @@ namespace Saganrpg.Tools
         {
             Tap("debug_overlay");
             screen = (DebugScreen)_game.CurrentScreen!;
-            Check(screen.Box("maps").Select(1), "can't select Fight...");
+            Check(screen.Box("maps").Select(2), "can't select Fight...");
             screen.Press("accept");
         }
 
@@ -310,7 +334,7 @@ namespace Saganrpg.Tools
             var maps = screen.Box("maps");
             screen.Press("cancel");
             Check(_game.CurrentScreen == screen && screen.CurrentBox == maps && maps.Visible && !screen.Box("fights").Visible, "cancel closed the screen instead of going back");
-            Check(maps.ItemLabels.Count == 4 + MapList.Names.Length && maps.ItemLabels[1] == DebugScreen.FightLabel, $"maps after cancel: {string.Join(",", maps.ItemLabels)}");
+            Check(maps.ItemLabels.Count == 5 + MapList.Names.Length && maps.ItemLabels[2] == DebugScreen.FightLabel && maps.SelectedIndex == 2, $"maps after cancel: {string.Join(",", maps.ItemLabels)}");
             screen.Press("cancel");
             Check(_game.CurrentScreen == null, "second cancel did not close");
         }
@@ -356,23 +380,24 @@ namespace Saganrpg.Tools
 
         static InputEventKey KeyUp(Key k) => new() { Keycode = k, Pressed = false };
 
-        /// <summary>M (on key-up, like F) pauses the music and resumes it, in any build and over any screen.</summary>
+        /// <summary>The music starts off (loaded and paused); M (on key-up, like F) resumes and pauses it, in any build
+        /// and over any screen.</summary>
         void MTogglesMusic()
         {
             var music = _game.Music;
-            Check(music != null && music.Playing && !music.StreamPaused && _game.MusicOn, "music not playing at the start");
+            Check(music != null && music.StreamPaused && !_game.MusicOn, $"music not off at the start: paused {music?.StreamPaused} on {_game.MusicOn}");
             if (music == null) return;
             _main._UnhandledInput(KeyUp(Key.M));
-            Check(!_game.MusicOn && music.StreamPaused, $"after M: on {_game.MusicOn} paused {music.StreamPaused}");
+            Check(_game.MusicOn && !music.StreamPaused && music.Playing, $"after M: on {_game.MusicOn} paused {music.StreamPaused} playing {music.Playing}");
             Tap("debug_overlay");
             Check(_game.CurrentScreen is DebugScreen, "no overlay");
             _main._UnhandledInput(KeyUp(Key.M));
-            Check(_game.MusicOn && !music.StreamPaused, "M over a screen did not turn it back on");
+            Check(!_game.MusicOn && music.StreamPaused, "M over a screen did not turn it off");
             _game.NewGame();
-            Check(_game.MusicOn && !music.StreamPaused, "a new game changed the music switch");
+            Check(!_game.MusicOn && music.StreamPaused, "a new game changed the music switch");
             _main._UnhandledInput(KeyUp(Key.M));
             _game.NewGame();
-            Check(!_game.MusicOn && music.StreamPaused, "a new game turned the music back on");
+            Check(_game.MusicOn && !music.StreamPaused, "a new game turned the music off");
             _main._UnhandledInput(KeyUp(Key.M));
         }
 

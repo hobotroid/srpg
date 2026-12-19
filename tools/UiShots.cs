@@ -7,6 +7,7 @@ using Godot;
 using Saganrpg.Combat;
 using Saganrpg.Core.Combat;
 using Saganrpg.Core.Ui;
+using Saganrpg.Core.World;
 using Saganrpg.Data;
 using Saganrpg.Ui;
 using Saganrpg.World;
@@ -55,6 +56,7 @@ namespace Saganrpg.Tools
             await Transition();
             await CombatWin();
             await Flight();
+            await FlightLooks();
             await DebugOverlay();
             await Widescreen();
             await Bosses();
@@ -372,12 +374,17 @@ namespace Saganrpg.Tools
         }
 
         /// <summary>A fresh game on mode7 with the airship's Fly taken: the flight screen, or null (a failure).</summary>
-        FlightScreen? TakeOffFromMode7()
+        FlightScreen? TakeOffFromMode7(ShipPlace shipAt = ShipPlace.Moon)
         {
             _game.NewGame();
+            _game.ShipAt = shipAt;
             _game.ChangeMap("mode7");
             _game.EmitSignal(Game.SignalName.FlightRequested, _game.CurrentMap!.Actors!.GetNode<AirshipObject>("Airship"));
-            if (_game.CurrentScreen is FlightScreen flight) return flight;
+            if (_game.CurrentScreen is FlightScreen flight)
+            {
+                for (int t = 0; t < FlightModel.TakeOffTicks; t++) flight.SimulateTick(false, false, false, false, false, false);
+                return flight;
+            }
             Fail("Fly opened no flight screen");
             return null;
         }
@@ -400,7 +407,7 @@ namespace Saganrpg.Tools
                 await Wait(0.5);
                 await Save("debug.png");
                 var screen = (DebugScreen)_game.CurrentScreen!;
-                screen.Box("maps").Select(1);
+                screen.Box("maps").Select(2);
                 screen.Press("accept");
                 var labels = screen.Box("fights").ItemLabels;
                 int longest = 0;
@@ -445,6 +452,13 @@ namespace Saganrpg.Tools
                 if (_game.CurrentScreen is not FlightScreen again) { Fail("cached flight didn't open"); return; }
                 if ((again.Ground.MaterialOverride as StandardMaterial3D)?.AlbedoTexture is not { } cached || cached.GetWidth() <= 1)
                     Fail("second takeoff did not use the cached ground");
+                again.SetPhysicsProcess(false);   // hold the hop where the test puts it while the shots are taken
+                await Wait(0.3);
+                await Save("flight-takeoff-0.png");   // on the ground, about to rise
+                for (int t = 0; t < FlightModel.TakeOffTicks / 2; t++) again.SimulateTick(false, false, false, false, false, false);
+                await Wait(0.3);
+                await Save("flight-takeoff-1.png");   // halfway up
+                again.SetPhysicsProcess(true);
                 if (again.GetNodeOrNull("GroundCapture") != null) Fail("second takeoff rendered the ground again");
 
                 // closed (by a new game) before its ground is drawn: the pending render must just give up
@@ -459,6 +473,39 @@ namespace Saganrpg.Tools
             }
             finally
             {
+                _game.NewGame();
+                player.SimulateTick(null);
+            }
+        }
+
+        /// <summary>Mode 7 with the ship on the overworld, from three spots (trees and the castle, the big tree and the ship, the
+        /// small trees), as look A (things face you) and then look C (crossed cut-outs). The look is put back to face-you.</summary>
+        async Task FlightLooks()
+        {
+            var player = _main.GetNode<PlayerController>("PlayerController");
+            DebugKeys.ForceDebugBuild = true;
+            try
+            {
+                if (TakeOffFromMode7(ShipPlace.Overworld) is not { } flight) return;
+                var spots = new[]
+                {
+                    (new Vector2(1130, 1250), -0.12f, 200f), (new Vector2(1750, 640), -Mathf.Pi / 2, 150f), (new Vector2(640, 760), -0.22f, 100f),
+                };
+                foreach (var (look, prefix) in new[] { (FlightLook.FaceYou, "flight-a-"), (FlightLook.Crossed, "flight-c-") })
+                {
+                    if (_game.FlightLook != look) flight.ToggleLook();
+                    for (int i = 0; i < spots.Length; i++)
+                    {
+                        flight.TestPlace(spots[i].Item1.X, spots[i].Item1.Y, spots[i].Item2, spots[i].Item3);
+                        await Wait(0.6);
+                        await Save($"{prefix}{i + 1}.png");
+                    }
+                }
+            }
+            finally
+            {
+                _game.FlightLook = FlightLook.FaceYou;
+                DebugKeys.ForceDebugBuild = null;
                 _game.NewGame();
                 player.SimulateTick(null);
             }

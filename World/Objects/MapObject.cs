@@ -12,6 +12,15 @@ namespace Saganrpg.World.Objects
         /// <summary>What kind of blocker this registers in the collision world; null = none.</summary>
         public virtual BlockerKind? Blocker => null;
 
+        /// <summary>Drawn on the ground, so it doesn't stand up in the Mode 7 flight view.</summary>
+        public virtual bool LiesFlat => false;
+
+        /// <summary>Its picture already has a shadow, so the Mode 7 flight view draws none.</summary>
+        public virtual bool HasOwnShadow => false;
+
+        /// <summary>Stands as crossed cutouts in the crossed flight look, not as one that faces you.</summary>
+        public virtual bool Crosses => false;
+
         /// <summary>Handle of this object's blocker in the active map's CollisionWorld; 0 = not registered.</summary>
         public int CollisionHandle { get; set; }
 
