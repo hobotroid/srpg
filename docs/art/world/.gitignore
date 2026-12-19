@@ -1,0 +1,14 @@
+# Not in git: the big renders, data and viewer tiles, which the scripts remake.
+# From src: sh ../out/world/run_all.sh (layout + renders), then python -I views.py (overview, screens, tiles, postcards).
+__pycache__/
+*.pkl
+*.npz
+*.npy
+*.log
+*_full.png
+*_small.png
+out/world/world_ground.png
+out/world/tiles/
+out/world/old/
+out/t[0-9].png
+out/test_terra*.png

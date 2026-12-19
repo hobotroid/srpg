@@ -3,8 +3,8 @@ picture (standing things left out, their shadows kept), a walk grid, a world-spa
 flight view, and every standing sprite as an object (image, anchor, footprint, height), so the game places it,
 sorts it with the player and stands it up as a billboard from the airship.
 
-The prototype (docs/art/world, untracked) must have been rendered: out/world/world.pkl, world_ground.png and
-world_full_info.npz. Run with that prototype's src folder importable (it holds ow.py and terra.py):
+The prototype (docs/art/world; its renders are not in git) must have been rendered (out/world/run_all.sh):
+out/world/world.pkl, world_ground.png and world_full_info.npz. Run with that prototype's src folder importable (it holds ow.py and terra.py):
 
   python -I tools/art/world_export.py [NAME X0 X1 Y1] [--proto=DIR] [--out=DIR]
 
